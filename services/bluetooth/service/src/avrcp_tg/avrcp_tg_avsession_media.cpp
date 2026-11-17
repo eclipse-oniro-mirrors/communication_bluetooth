@@ -39,8 +39,8 @@
 #include "avsession_pixel_map_adapter.h"
 #include "avrcp_cover_art_storage.h"
 #include "system_ability_subscriber.h"
-#ifdef AUDIO_FRAMEWORK
 #include "audio_stream_policy_client.h"
+#ifdef AUDIO_FRAMEWORK
 #include "play_helper.h"
 #endif
 static const size_t MAX_TITLE_LENGTH = 255; // 标题最长255个字符
@@ -48,30 +48,33 @@ constexpr int32_t AVSESSION_SERVICE_ID = 3010;
 constexpr int32_t COVER_ART_STORAGE_MAX_ITEMS = 32;
 namespace OHOS {
 namespace bluetooth {
-#ifdef AUDIO_FRAMEWORK
-namespace {
 constexpr char const *INVALID_BT_MAC = "00:00:00:00:00:00";
 
-bool IsValidBtMac(const std::string &macAddress)
+static bool IsValidBtMac(const std::string &macAddress)
 {
     return !macAddress.empty() && macAddress != INVALID_BT_MAC;
 }
 
-bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
+// 忽略大小写比较两个设备地址，避免上层传入的 mac 与音频侧返回的格式不一致导致漏匹配
+static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
 {
     return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(),
         [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
 }
 
-std::vector<int32_t> CollectUidsOnBtDevice(
+// 从音频播放流信息中筛选出「在本耳机（指定 mac 的 A2DP 设备）上起播」的应用 uid，并按 uid 去重。
+// 只按输出设备匹配，不区分是否分流：同一应用同时分流到多个设备时也属于本设备起播。
+static std::vector<int32_t> CollectUidsOnBtDevice(
     const std::vector<AudioStandard::AudioRendererChangeInfo> &rendererInfos, const std::string &macAddress)
 {
     std::vector<int32_t> uidList;
     std::unordered_set<int32_t> uidSet;
     for (const auto &info : rendererInfos) {
+        // 只关注输出到蓝牙 A2DP 设备的播放流，SCO、扬声器等设备类型不会在耳机上起播
         if (info.deviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
             continue;
         }
+        // 输出设备不是本耳机时跳过，避免暂停其它设备上起播的应用
         if (!IsMacEqualsIgnoreCase(info.deviceInfo.macAddress_, macAddress)) {
             continue;
         }
@@ -81,8 +84,44 @@ std::vector<int32_t> CollectUidsOnBtDevice(
     }
     return uidList;
 }
-} // namespace
-#endif
+
+// 按「本耳机上起播的应用 uid」下发暂停命令。
+// 返回 true：已处理完成（包括 uid 列表为空时跳过暂停）；
+// 返回 false：音频流查询或播控接口异常，调用方需要回退到原有的暂停流程。
+static bool TrySendPauseByUid(const std::string &macAddress)
+{
+    HITRACE_METER(BT_TRACE_TAG);
+    // 无有效设备地址时无法判断应用归属，直接回退到原有暂停流程
+    if (!IsValidBtMac(macAddress)) {
+        HILOGW("invalid device mac, fallback to common pause path");
+        return false;
+    }
+    // 查询当前所有音频播放流（同步 IPC），用于获取每个流所属的应用 uid 和输出设备
+    std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos;
+    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRenderChangeInfos(rendererInfos);
+    if (ret != 0) {
+        HILOGE("GetCurrentRenderChangeInfos failed, ret: %{public}d", ret);
+        return false;
+    }
+    // 只保留输出设备为本耳机的流，得到「在本耳机上起播」的应用 uid 列表
+    std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, macAddress);
+    // uid 列表为空说明本耳机上没有应用起播，跳过暂停，避免误暂停其它设备上起播的应用
+    if (uidList.empty()) {
+        HILOGI("no rendering uid on device %{public}s, skip pause", GET_ENCRYPT_STR_ADDR(macAddress));
+        return true;
+    }
+    // 按 uid 下发暂停，播控只会暂停 uid 匹配的会话
+    AVSession::AVControlCommand command;
+    command.SetCommand(AVSession::AVControlCommand::SESSION_CMD_PAUSE);
+    int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
+    HILOGI("SendSystemControlCommandForUid uid size: %{public}zu, result: %{public}d", uidList.size(), result);
+    // 播控接口异常时回退到原有流程，保证暂停功能可用
+    if (result != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("excute SendSystemControlCommandForUid error");
+        return false;
+    }
+    return true;
+}
 struct AvrcpMediaInterfaceImpl::impl {
 public:
     friend class AvrcpMediaInterfaceImpl;
@@ -259,11 +298,6 @@ private:
     bool CheckPlaybackStateChanged(const AVSession::AVPlaybackState &state);
     bool CheckLoopModeChanged(const AVSession::AVPlaybackState &state);
     void SendKeyEventToAvSession(uint8_t key);
-#ifdef AUDIO_FRAMEWORK
-    // Returns true when the pause has been handled (including skipping when no uid is rendering on the device),
-    // and false when the audio query fails and the caller should fall back to the common pause path.
-    bool TrySendPauseByUid(const std::string &macAddress);
-#endif
 #ifdef MULTI_A2DP_ENABLED
     void SendCtrlCommandToAvSession(uint8_t key, const RawAddress &address);
     void SetAvsessionFilterForController(const std::shared_ptr<AVSession::AVSessionController> &controller);
@@ -382,12 +416,11 @@ private:
             HILOGW("don't deal key %{public}x.", key);
             return;
         }
-#ifdef AUDIO_FRAMEWORK
+        // 多设备耳机按键暂停：优先只暂停在本耳机上起播的应用，失败时继续走下面的原有按键事件流程
         if (key == AVRC_ID_PAUSE && TrySendPauseByUid(address.ToString())) {
             HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(address.ToString()));
             return;
         }
-#endif
         auto keyEvent = OHOS::MMI::KeyEvent::Create();
         if (keyEvent == nullptr) {
             HILOGE("KeyEvent::Create error.");
@@ -980,7 +1013,8 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
     // record last pause session
     if (key == AVRC_ID_PAUSE) {
         lastPauseSessionId_ = avSessionController_->GetSessionId();
-#ifdef AUDIO_FRAMEWORK
+        // 佩戴检测摘下：先记录暂停会话（供佩戴恢复播放时匹配），再尝试按 uid 下发暂停；
+        // 音频查询失败时继续走原有 SendAVKeyEvent 流程
         std::string activeAddr;
         {
             std::lock_guard<std::mutex> addrLock(activeAddrLock_);
@@ -990,7 +1024,6 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
             HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(activeAddr));
             return;
         }
-#endif
     }
     if (key == AVRC_ID_PLAY && avSessionController_->GetSessionId().compare(lastPauseSessionId_) != 0) {
         HILOGI("topSession is not match with last pause session, not send play to topSession");
@@ -1149,12 +1182,11 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetectionByAddr(uint8_t ke
     if (!GetAvsessionControllerByAddr(macAddress, key, controller)) {
         return;
     }
-#ifdef AUDIO_FRAMEWORK
+    // 多设备佩戴检测摘下：只暂停在本耳机上起播的应用，失败时继续走原有 SendAVKeyEvent 流程
     if (key == AVRC_ID_PAUSE && TrySendPauseByUid(macAddress)) {
         HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(macAddress));
         return;
     }
-#endif
 
     auto iter = avrcpToAKeyEventCodeMap_.find(key);
     if (iter == avrcpToAKeyEventCodeMap_.end()) {
@@ -1909,7 +1941,7 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
         HILOGW("don't deal key %{public}x.", key);
         return;
     }
-#ifdef AUDIO_FRAMEWORK
+    // 单设备耳机按键暂停：优先只暂停在本耳机上起播的应用，失败时继续走原有按键事件流程
     if (key == AVRC_ID_PAUSE) {
         std::string activeAddr;
         {
@@ -1921,7 +1953,6 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
             return;
         }
     }
-#endif
     auto keyEvent = OHOS::MMI::KeyEvent::Create();
     if (keyEvent == nullptr) {
         HILOGE("KeyEvent::Create error.");
@@ -1948,37 +1979,6 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
         HILOGE("excute SendSystemAVKeyEvent error");
     }
 }
-
-#ifdef AUDIO_FRAMEWORK
-bool AvrcpMediaInterfaceImpl::impl::TrySendPauseByUid(const std::string &macAddress)
-{
-    HITRACE_METER(BT_TRACE_TAG);
-    if (!IsValidBtMac(macAddress)) {
-        HILOGW("invalid device mac, fallback to common pause path");
-        return false;
-    }
-    std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos;
-    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRenderChangeInfos(rendererInfos);
-    if (ret != 0) {
-        HILOGE("GetCurrentRenderChangeInfos failed, ret: %{public}d", ret);
-        return false;
-    }
-    std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, macAddress);
-    if (uidList.empty()) {
-        HILOGI("no rendering uid on device %{public}s, skip pause", GET_ENCRYPT_STR_ADDR(macAddress));
-        return true;
-    }
-    AVSession::AVControlCommand command;
-    command.SetCommand(AVSession::AVControlCommand::SESSION_CMD_PAUSE);
-    int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
-    HILOGI("SendSystemControlCommandForUid uid size: %{public}zu, result: %{public}d", uidList.size(), result);
-    if (result != AVSession::AVSESSION_SUCCESS) {
-        HILOGE("excute SendSystemControlCommandForUid error");
-        return false;
-    }
-    return true;
-}
-#endif
 
 void AvrcpMediaInterfaceImpl::impl::SubscribeAvsessionSystemAbility()
 {

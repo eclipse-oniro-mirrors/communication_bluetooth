@@ -898,7 +898,7 @@ ohos_shared_library("btavrcp_media") {
       "ability_runtime:wantagent_innerkits",
       "audio_framework:audio_policy_manager",
       "audio_framework:audio_engine_manager",
-      "audio_framework:audio_client",
+      "audio_framework:audio_stream_policy_client",
       "av_session:avsession_client",
       "av_session:avsession_common",
       "input:libmmi-client",
