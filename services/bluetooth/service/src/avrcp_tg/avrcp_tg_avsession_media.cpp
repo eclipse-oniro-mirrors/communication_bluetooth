@@ -85,9 +85,7 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
     return uidList;
 }
 
-// 按「本耳机上起播的应用 uid」下发暂停命令。
-// 返回 true：已处理完成（包括 uid 列表为空时跳过暂停）；
-// 返回 false：音频流查询或播控接口异常，调用方需要回退到原有的暂停流程。
+// 对本耳机上起播的应用uid下发暂停命令。true：已处理完成；false：接口异常，回退到原有的暂停流程。
 static bool TrySendPauseByUid(const std::string &macAddress)
 {
     HITRACE_METER(BT_TRACE_TAG);
@@ -272,6 +270,8 @@ public:
     };
 
 private:
+    // 统一加锁读取当前激活设备地址，避免跨线程读写 activeAddress_ 产生数据竞争
+    std::string GetActiveAddress();
     void RegisterAvSessionListener();
     // avrcp connect after music play, try create avsession controller
     void AttemptCreateAvSessionController();
@@ -956,6 +956,12 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
     activeAddress_ = rawAddr.GetAddress();
 }
 
+std::string AvrcpMediaInterfaceImpl::impl::GetActiveAddress()
+{
+    std::lock_guard<std::mutex> lock(activeAddrLock_);
+    return activeAddress_;
+}
+
 void AvrcpMediaInterfaceImpl::impl::AppSettingsSupport(AppSettingsCallback appCb)
 {
     appSettingsCallback_ = appCb;
@@ -1015,11 +1021,7 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
         lastPauseSessionId_ = avSessionController_->GetSessionId();
         // 佩戴检测摘下：先记录暂停会话（供佩戴恢复播放时匹配），再尝试按 uid 下发暂停；
         // 音频查询失败时继续走原有 SendAVKeyEvent 流程
-        std::string activeAddr;
-        {
-            std::lock_guard<std::mutex> addrLock(activeAddrLock_);
-            activeAddr = activeAddress_;
-        }
+        std::string activeAddr = GetActiveAddress();
         if (TrySendPauseByUid(activeAddr)) {
             HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(activeAddr));
             return;
@@ -1943,11 +1945,7 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
     }
     // 单设备耳机按键暂停：优先只暂停在本耳机上起播的应用，失败时继续走原有按键事件流程
     if (key == AVRC_ID_PAUSE) {
-        std::string activeAddr;
-        {
-            std::lock_guard<std::mutex> addrLock(activeAddrLock_);
-            activeAddr = activeAddress_;
-        }
+        std::string activeAddr = GetActiveAddress();
         if (TrySendPauseByUid(activeAddr)) {
             HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(activeAddr));
             return;
