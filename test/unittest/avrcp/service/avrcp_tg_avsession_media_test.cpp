@@ -438,5 +438,62 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToS
     HILOGI("AvrcpTgAvSessionMediaTest_ConvertMetaDataToSongInfo_002 end");
 }
 
+#ifdef AUDIO_FRAMEWORK
+namespace {
+AudioStandard::AudioRendererChangeInfo BuildRendererChangeInfo(int32_t uid, AudioStandard::DeviceType deviceType,
+    const std::string &macAddress)
+{
+    AudioStandard::AudioRendererChangeInfo info;
+    info.clientUID = uid;
+    info.deviceInfo.deviceType_ = deviceType;
+    info.deviceInfo.macAddress_ = macAddress;
+    return info;
+}
+} // namespace
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001
+ * @tc.desc: only collect uids of renderers outputting on the specified bluetooth device, deduplicated
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001 enter");
+    const std::string targetMac = "AA:BB:CC:DD:EE:FF";
+    std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos = {
+        BuildRendererChangeInfo(1001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac),
+        BuildRendererChangeInfo(1001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac),
+        BuildRendererChangeInfo(1002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, "aa:bb:cc:dd:ee:ff"),
+        BuildRendererChangeInfo(1003, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, "11:22:33:44:55:66"),
+        BuildRendererChangeInfo(1004, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, targetMac),
+        BuildRendererChangeInfo(1005, AudioStandard::DeviceType::DEVICE_TYPE_SPEAKER, targetMac),
+        BuildRendererChangeInfo(1006, AudioStandard::DeviceType::DEVICE_TYPE_NONE, ""),
+    };
+    std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
+    ASSERT_EQ(uidList.size(), 2u);
+    EXPECT_EQ(uidList[0], 1001);
+    EXPECT_EQ(uidList[1], 1002);
+
+    rendererInfos.clear();
+    EXPECT_TRUE(CollectUidsOnBtDevice(rendererInfos, targetMac).empty());
+    HILOGI("AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001
+ * @tc.desc: invalid device mac falls back to the common pause path
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    EXPECT_TRUE(impl != nullptr);
+    EXPECT_FALSE(impl->TrySendPauseByUid(""));
+    EXPECT_FALSE(impl->TrySendPauseByUid("00:00:00:00:00:00"));
+    HILOGI("AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001 end");
+}
+#endif
+
 }  // namespace bluetooth
 }  // namespace OHOS

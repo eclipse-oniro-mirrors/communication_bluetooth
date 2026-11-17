@@ -145,7 +145,11 @@ ohos_unittest("btfw_avrcp_tg_serv_avsession_media_test") {
   }
 
   if (bluetooth_audio_framwwork) {
-    external_deps += [ "audio_framework:audio_renderer" ]
+    defines += [ "AUDIO_FRAMEWORK" ]
+    external_deps += [
+      "audio_framework:audio_client",
+      "audio_framework:audio_renderer",
+    ]
   }
 }
 

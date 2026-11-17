@@ -16,7 +16,10 @@
 #define LOG_TAG "bt_service_avrcp_tg_media"
 #endif
 
+#include <algorithm>
+#include <cctype>
 #include <unordered_map>
+#include <unordered_set>
 #include "avrcp_tg_avsession_media.h"
 #include <set>
 #include <map>
@@ -37,6 +40,7 @@
 #include "avrcp_cover_art_storage.h"
 #include "system_ability_subscriber.h"
 #ifdef AUDIO_FRAMEWORK
+#include "audio_stream_policy_client.h"
 #include "play_helper.h"
 #endif
 static const size_t MAX_TITLE_LENGTH = 255; // 标题最长255个字符
@@ -44,6 +48,41 @@ constexpr int32_t AVSESSION_SERVICE_ID = 3010;
 constexpr int32_t COVER_ART_STORAGE_MAX_ITEMS = 32;
 namespace OHOS {
 namespace bluetooth {
+#ifdef AUDIO_FRAMEWORK
+namespace {
+constexpr char const *INVALID_BT_MAC = "00:00:00:00:00:00";
+
+bool IsValidBtMac(const std::string &macAddress)
+{
+    return !macAddress.empty() && macAddress != INVALID_BT_MAC;
+}
+
+bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
+{
+    return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(),
+        [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
+}
+
+std::vector<int32_t> CollectUidsOnBtDevice(
+    const std::vector<AudioStandard::AudioRendererChangeInfo> &rendererInfos, const std::string &macAddress)
+{
+    std::vector<int32_t> uidList;
+    std::unordered_set<int32_t> uidSet;
+    for (const auto &info : rendererInfos) {
+        if (info.deviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
+            continue;
+        }
+        if (!IsMacEqualsIgnoreCase(info.deviceInfo.macAddress_, macAddress)) {
+            continue;
+        }
+        if (uidSet.insert(info.clientUID).second) {
+            uidList.push_back(info.clientUID);
+        }
+    }
+    return uidList;
+}
+} // namespace
+#endif
 struct AvrcpMediaInterfaceImpl::impl {
 public:
     friend class AvrcpMediaInterfaceImpl;
@@ -220,6 +259,11 @@ private:
     bool CheckPlaybackStateChanged(const AVSession::AVPlaybackState &state);
     bool CheckLoopModeChanged(const AVSession::AVPlaybackState &state);
     void SendKeyEventToAvSession(uint8_t key);
+#ifdef AUDIO_FRAMEWORK
+    // Returns true when the pause has been handled (including skipping when no uid is rendering on the device),
+    // and false when the audio query fails and the caller should fall back to the common pause path.
+    bool TrySendPauseByUid(const std::string &macAddress);
+#endif
 #ifdef MULTI_A2DP_ENABLED
     void SendCtrlCommandToAvSession(uint8_t key, const RawAddress &address);
     void SetAvsessionFilterForController(const std::shared_ptr<AVSession::AVSessionController> &controller);
@@ -338,6 +382,12 @@ private:
             HILOGW("don't deal key %{public}x.", key);
             return;
         }
+#ifdef AUDIO_FRAMEWORK
+        if (key == AVRC_ID_PAUSE && TrySendPauseByUid(address.ToString())) {
+            HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(address.ToString()));
+            return;
+        }
+#endif
         auto keyEvent = OHOS::MMI::KeyEvent::Create();
         if (keyEvent == nullptr) {
             HILOGE("KeyEvent::Create error.");
@@ -930,6 +980,17 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
     // record last pause session
     if (key == AVRC_ID_PAUSE) {
         lastPauseSessionId_ = avSessionController_->GetSessionId();
+#ifdef AUDIO_FRAMEWORK
+        std::string activeAddr;
+        {
+            std::lock_guard<std::mutex> addrLock(activeAddrLock_);
+            activeAddr = activeAddress_;
+        }
+        if (TrySendPauseByUid(activeAddr)) {
+            HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(activeAddr));
+            return;
+        }
+#endif
     }
     if (key == AVRC_ID_PLAY && avSessionController_->GetSessionId().compare(lastPauseSessionId_) != 0) {
         HILOGI("topSession is not match with last pause session, not send play to topSession");
@@ -1088,6 +1149,12 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetectionByAddr(uint8_t ke
     if (!GetAvsessionControllerByAddr(macAddress, key, controller)) {
         return;
     }
+#ifdef AUDIO_FRAMEWORK
+    if (key == AVRC_ID_PAUSE && TrySendPauseByUid(macAddress)) {
+        HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(macAddress));
+        return;
+    }
+#endif
 
     auto iter = avrcpToAKeyEventCodeMap_.find(key);
     if (iter == avrcpToAKeyEventCodeMap_.end()) {
@@ -1842,6 +1909,19 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
         HILOGW("don't deal key %{public}x.", key);
         return;
     }
+#ifdef AUDIO_FRAMEWORK
+    if (key == AVRC_ID_PAUSE) {
+        std::string activeAddr;
+        {
+            std::lock_guard<std::mutex> addrLock(activeAddrLock_);
+            activeAddr = activeAddress_;
+        }
+        if (TrySendPauseByUid(activeAddr)) {
+            HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(activeAddr));
+            return;
+        }
+    }
+#endif
     auto keyEvent = OHOS::MMI::KeyEvent::Create();
     if (keyEvent == nullptr) {
         HILOGE("KeyEvent::Create error.");
@@ -1868,6 +1948,37 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
         HILOGE("excute SendSystemAVKeyEvent error");
     }
 }
+
+#ifdef AUDIO_FRAMEWORK
+bool AvrcpMediaInterfaceImpl::impl::TrySendPauseByUid(const std::string &macAddress)
+{
+    HITRACE_METER(BT_TRACE_TAG);
+    if (!IsValidBtMac(macAddress)) {
+        HILOGW("invalid device mac, fallback to common pause path");
+        return false;
+    }
+    std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos;
+    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRenderChangeInfos(rendererInfos);
+    if (ret != 0) {
+        HILOGE("GetCurrentRenderChangeInfos failed, ret: %{public}d", ret);
+        return false;
+    }
+    std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, macAddress);
+    if (uidList.empty()) {
+        HILOGI("no rendering uid on device %{public}s, skip pause", GET_ENCRYPT_STR_ADDR(macAddress));
+        return true;
+    }
+    AVSession::AVControlCommand command;
+    command.SetCommand(AVSession::AVControlCommand::SESSION_CMD_PAUSE);
+    int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
+    HILOGI("SendSystemControlCommandForUid uid size: %{public}zu, result: %{public}d", uidList.size(), result);
+    if (result != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("excute SendSystemControlCommandForUid error");
+        return false;
+    }
+    return true;
+}
+#endif
 
 void AvrcpMediaInterfaceImpl::impl::SubscribeAvsessionSystemAbility()
 {
