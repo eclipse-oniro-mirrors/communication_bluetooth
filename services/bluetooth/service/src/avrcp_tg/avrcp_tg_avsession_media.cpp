@@ -38,7 +38,7 @@
 #include "avsession_pixel_map_adapter.h"
 #include "avrcp_cover_art_storage.h"
 #include "system_ability_subscriber.h"
-#include "audio_stream_policy_client.h"
+#include "audio_stream_client_policy.h"
 #ifdef AUDIO_FRAMEWORK
 #include "play_helper.h"
 #endif
@@ -47,12 +47,7 @@ constexpr int32_t AVSESSION_SERVICE_ID = 3010;
 constexpr int32_t COVER_ART_STORAGE_MAX_ITEMS = 32;
 namespace OHOS {
 namespace bluetooth {
-constexpr char const *INVALID_BT_MAC = "00:00:00:00:00:00";
-
-static bool IsValidBtMac(const std::string &macAddress)
-{
-    return !macAddress.empty() && macAddress != INVALID_BT_MAC;
-}
+const std::string INVALID_BT_MAC = "00:00:00:00:00:00";
 
 // 忽略大小写比较两个设备地址，避免上层传入的 mac 与音频侧返回的格式不一致导致漏匹配
 static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
@@ -64,25 +59,29 @@ static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs
 // 从音频播放流信息中筛选出「正在本耳机（指定 mac 的 A2DP 设备）上起播」的应用 uid，并按 uid 去重。
 // 只按输出设备匹配，不区分是否分流：同一应用同时分流到多个设备时也属于本设备起播。
 static std::vector<int32_t> CollectUidsOnBtDevice(
-    const std::vector<AudioStandard::AudioRendererChangeInfo> &rendererInfos, const std::string &macAddress)
+    const std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> &rendererInfos,
+    const std::string &macAddress)
 {
     std::vector<int32_t> uidList;
     std::set<int32_t> uidSet;
     for (const auto &info : rendererInfos) {
+        if (info == nullptr) {
+            continue;
+        }
         // 只关注输出到蓝牙 A2DP 设备的播放流，SCO、扬声器等设备类型不会在耳机上起播
-        if (info.outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
+        if (info->outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
             continue;
         }
         // 输出设备不是本耳机时跳过，避免暂停其它设备上起播的应用
-        if (!IsMacEqualsIgnoreCase(info.outputDeviceInfo.macAddress_, macAddress)) {
+        if (!IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress)) {
             continue;
         }
         // 只收集正在播放的流，已暂停/已停止/已释放等状态的流无需再下发暂停
-        if (info.rendererState != AudioStandard::AudioRendererState::RENDERER_RUNNING) {
+        if (info->rendererState != AudioStandard::AudioRendererState::RENDERER_RUNNING) {
             continue;
         }
-        if (uidSet.insert(info.clientUID).second) {
-            uidList.push_back(info.clientUID);
+        if (uidSet.insert(info->clientUID).second) {
+            uidList.push_back(info->clientUID);
         }
     }
     return uidList;
@@ -91,17 +90,16 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
 // 对本耳机上起播的应用uid下发暂停命令。true：已处理完成；false：接口异常，回退到原有的暂停流程。
 static bool TrySendPauseByUid(const std::string &macAddress)
 {
-    HITRACE_METER(BT_TRACE_TAG);
     // 无有效设备地址时无法判断应用归属，直接回退到原有暂停流程
-    if (!IsValidBtMac(macAddress)) {
+    if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
         HILOGW("invalid device mac, fallback to common pause path");
         return false;
     }
     // 查询当前所有音频播放流，用于获取每个流所属的应用 uid 和输出设备
-    std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos;
-    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRenderChangeInfos(rendererInfos);
+    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
+    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRendererChangeInfos(rendererInfos);
     if (ret != 0) {
-        HILOGE("GetCurrentRenderChangeInfos failed, ret: %{public}d", ret);
+        HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
         return false;
     }
     // 只保留输出设备为本耳机的流，得到「在本耳机上起播」的应用 uid 列表

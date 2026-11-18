@@ -450,14 +450,14 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     auto buildRendererChangeInfo = [](int32_t uid, AudioStandard::DeviceType deviceType,
         const std::string &macAddress,
         AudioStandard::AudioRendererState rendererState = AudioStandard::AudioRendererState::RENDERER_RUNNING) {
-        AudioStandard::AudioRendererChangeInfo info;
-        info.clientUID = uid;
-        info.deviceInfo.deviceType_ = deviceType;
-        info.deviceInfo.macAddress_ = macAddress;
-        info.rendererState = rendererState;
+        auto info = std::make_shared<AudioStandard::AudioRendererChangeInfo>();
+        info->clientUID = uid;
+        info->outputDeviceInfo.deviceType_ = deviceType;
+        info->outputDeviceInfo.macAddress_ = macAddress;
+        info->rendererState = rendererState;
         return info;
     };
-    std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos = {
+    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos = {
         buildRendererChangeInfo(1001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac),
         buildRendererChangeInfo(1001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac),
         buildRendererChangeInfo(1002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, "aa:bb:cc:dd:ee:ff"),
@@ -465,6 +465,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
         buildRendererChangeInfo(1004, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, targetMac),
         buildRendererChangeInfo(1005, AudioStandard::DeviceType::DEVICE_TYPE_SPEAKER, targetMac),
         buildRendererChangeInfo(1006, AudioStandard::DeviceType::DEVICE_TYPE_NONE, ""),
+        nullptr,
     };
     std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
     ASSERT_EQ(uidList.size(), 2u);
