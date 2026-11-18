@@ -19,7 +19,6 @@
 #include <algorithm>
 #include <cctype>
 #include <unordered_map>
-#include <unordered_set>
 #include "avrcp_tg_avsession_media.h"
 #include <set>
 #include <map>
@@ -62,20 +61,24 @@ static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs
         [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
 }
 
-// 从音频播放流信息中筛选出「在本耳机（指定 mac 的 A2DP 设备）上起播」的应用 uid，并按 uid 去重。
+// 从音频播放流信息中筛选出「正在本耳机（指定 mac 的 A2DP 设备）上起播」的应用 uid，并按 uid 去重。
 // 只按输出设备匹配，不区分是否分流：同一应用同时分流到多个设备时也属于本设备起播。
 static std::vector<int32_t> CollectUidsOnBtDevice(
     const std::vector<AudioStandard::AudioRendererChangeInfo> &rendererInfos, const std::string &macAddress)
 {
     std::vector<int32_t> uidList;
-    std::unordered_set<int32_t> uidSet;
+    std::set<int32_t> uidSet;
     for (const auto &info : rendererInfos) {
         // 只关注输出到蓝牙 A2DP 设备的播放流，SCO、扬声器等设备类型不会在耳机上起播
-        if (info.deviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
+        if (info.outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
             continue;
         }
         // 输出设备不是本耳机时跳过，避免暂停其它设备上起播的应用
-        if (!IsMacEqualsIgnoreCase(info.deviceInfo.macAddress_, macAddress)) {
+        if (!IsMacEqualsIgnoreCase(info.outputDeviceInfo.macAddress_, macAddress)) {
+            continue;
+        }
+        // 只收集正在播放的流，已暂停/已停止/已释放等状态的流无需再下发暂停
+        if (info.rendererState != AudioStandard::AudioRendererState::RENDERER_RUNNING) {
             continue;
         }
         if (uidSet.insert(info.clientUID).second) {
@@ -94,7 +97,7 @@ static bool TrySendPauseByUid(const std::string &macAddress)
         HILOGW("invalid device mac, fallback to common pause path");
         return false;
     }
-    // 查询当前所有音频播放流（同步 IPC），用于获取每个流所属的应用 uid 和输出设备
+    // 查询当前所有音频播放流，用于获取每个流所属的应用 uid 和输出设备
     std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos;
     int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRenderChangeInfos(rendererInfos);
     if (ret != 0) {
@@ -112,7 +115,6 @@ static bool TrySendPauseByUid(const std::string &macAddress)
     AVSession::AVControlCommand command;
     command.SetCommand(AVSession::AVControlCommand::SESSION_CMD_PAUSE);
     int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
-    HILOGI("SendSystemControlCommandForUid uid size: %{public}zu, result: %{public}d", uidList.size(), result);
     // 播控接口异常时回退到原有流程，保证暂停功能可用
     if (result != AVSession::AVSESSION_SUCCESS) {
         HILOGE("excute SendSystemControlCommandForUid error");
@@ -414,11 +416,6 @@ private:
         auto iter = avrcpToAKeyEventCodeMap_.find(key);
         if (iter == avrcpToAKeyEventCodeMap_.end()) {
             HILOGW("don't deal key %{public}x.", key);
-            return;
-        }
-        // 多设备耳机按键暂停：优先只暂停在本耳机上起播的应用，失败时继续走下面的原有按键事件流程
-        if (key == AVRC_ID_PAUSE && TrySendPauseByUid(address.ToString())) {
-            HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(address.ToString()));
             return;
         }
         auto keyEvent = OHOS::MMI::KeyEvent::Create();
@@ -1019,8 +1016,7 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
     // record last pause session
     if (key == AVRC_ID_PAUSE) {
         lastPauseSessionId_ = avSessionController_->GetSessionId();
-        // 佩戴检测摘下：先记录暂停会话（供佩戴恢复播放时匹配），再尝试按 uid 下发暂停；
-        // 音频查询失败时继续走原有 SendAVKeyEvent 流程
+        // 按 uid 下发暂停；音频查询失败时继续走原有流程
         std::string activeAddr = GetActiveAddress();
         if (TrySendPauseByUid(activeAddr)) {
             HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(activeAddr));
@@ -1182,11 +1178,6 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetectionByAddr(uint8_t ke
     // if avsession released
     std::shared_ptr<AVSession::AVSessionController> controller;
     if (!GetAvsessionControllerByAddr(macAddress, key, controller)) {
-        return;
-    }
-    // 多设备佩戴检测摘下：只暂停在本耳机上起播的应用，失败时继续走原有 SendAVKeyEvent 流程
-    if (key == AVRC_ID_PAUSE && TrySendPauseByUid(macAddress)) {
-        HILOGI("pause already sent by uid, device: %{public}s", GET_ENCRYPT_STR_ADDR(macAddress));
         return;
     }
 

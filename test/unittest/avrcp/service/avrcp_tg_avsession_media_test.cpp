@@ -440,7 +440,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToS
 
 /**
  * @tc.name: AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001
- * @tc.desc: only collect uids of renderers outputting on the specified bluetooth device, deduplicated
+ * @tc.desc: only collect uids of running renderers outputting on the specified bluetooth device, deduplicated
  * @tc.type: FUNC
  */
 HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001, TestSize.Level1)
@@ -448,11 +448,13 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     HILOGI("AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001 enter");
     const std::string targetMac = "AA:BB:CC:DD:EE:FF";
     auto buildRendererChangeInfo = [](int32_t uid, AudioStandard::DeviceType deviceType,
-        const std::string &macAddress) {
+        const std::string &macAddress,
+        AudioStandard::AudioRendererState rendererState = AudioStandard::AudioRendererState::RENDERER_RUNNING) {
         AudioStandard::AudioRendererChangeInfo info;
         info.clientUID = uid;
         info.deviceInfo.deviceType_ = deviceType;
         info.deviceInfo.macAddress_ = macAddress;
+        info.rendererState = rendererState;
         return info;
     };
     std::vector<AudioStandard::AudioRendererChangeInfo> rendererInfos = {
@@ -468,6 +470,19 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     ASSERT_EQ(uidList.size(), 2u);
     EXPECT_EQ(uidList[0], 1001);
     EXPECT_EQ(uidList[1], 1002);
+
+    // 设备匹配但非 RUNNING 状态的流不纳入 uid 列表
+    rendererInfos = {
+        buildRendererChangeInfo(2001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::AudioRendererState::RENDERER_PAUSED),
+        buildRendererChangeInfo(2002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::AudioRendererState::RENDERER_PREPARED),
+        buildRendererChangeInfo(2003, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::AudioRendererState::RENDERER_RUNNING),
+    };
+    uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
+    ASSERT_EQ(uidList.size(), 1u);
+    EXPECT_EQ(uidList[0], 2003);
 
     rendererInfos.clear();
     EXPECT_TRUE(CollectUidsOnBtDevice(rendererInfos, targetMac).empty());
