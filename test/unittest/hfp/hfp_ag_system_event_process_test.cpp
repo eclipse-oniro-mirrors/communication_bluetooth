@@ -25,6 +25,7 @@
 #include "mock/hfp_ag_interface_mock.h"
 #include "btcommon/timer_manager.h"
 #include "bluetooth_state_manager.h"
+#include "vendor_interface.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -33,6 +34,29 @@ using namespace bluetooth::headset;
 
 namespace OHOS {
 namespace bluetooth {
+namespace {
+// 厂商库(libbt_vendor_service.z.so)存在时会定制AT命令前缀,
+// 用例需动态获取前缀拼命令,避免硬编码默认前缀导致匹配失败
+std::string MakeVendorBatteryCmd(const std::string &value)
+{
+    return VendorInterface::GetVendorCommandType(VendorCommandType::VENDOR_BATTERY) + "=" + value;
+}
+
+std::string MakeUpdateVendorBatteryCmd(const std::string &value)
+{
+    return VendorInterface::GetVendorCommandType(VendorCommandType::UPDATE_VENDOR_BATTERY) + "=" + value;
+}
+
+std::string MakeCloseVendorBatteryCmd(const std::string &value)
+{
+    return VendorInterface::GetVendorCommandType(VendorCommandType::CLOSE_VENDOR_BATTERY) + "=" + value;
+}
+
+std::string MakeXsVendorFCmd(const std::string &value)
+{
+    return VendorInterface::GetVendorCommandType(VendorCommandType::XS_VENDOR_F) + "=" + value;
+}
+}  // namespace
 
 const int TIME = 2;
 const int TIME_4 = 4;
@@ -1114,12 +1138,17 @@ HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_IsSupportedAtCommand_0
     EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+IPHONEACCEV"), true);
     EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+TBSF"), true);
     EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+HWCMD"), true);
-    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+VENDORBATTERY"), true);
-    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+UPDATEVENDORBATTERY"), true);
-    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+CLOSEVENDORBATTERY"), true);
+    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand(
+        VendorInterface::GetVendorCommandType(VendorCommandType::VENDOR_BATTERY)), true);
+    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand(
+        VendorInterface::GetVendorCommandType(VendorCommandType::UPDATE_VENDOR_BATTERY)), true);
+    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand(
+        VendorInterface::GetVendorCommandType(VendorCommandType::CLOSE_VENDOR_BATTERY)), true);
     EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+TBIF"), true);
-    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+XVENDORSF"), true);
-    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+XSVENDORF"), true);
+    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand(
+        VendorInterface::GetVendorCommandType(VendorCommandType::X_VENDOR_SF)), true);
+    EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand(
+        VendorInterface::GetVendorCommandType(VendorCommandType::XS_VENDOR_F)), true);
     EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+AAA"), false);
     EXPECT_EQ(hfpAgProcesser_->IsSupportedAtCommand("+BRSF"), false);
     HILOGI("Hfp_Ag_system_event_IsSupportedAtCommand_0001 end");
@@ -1164,10 +1193,11 @@ HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_ProcessXaplAtCommand_0
 HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_ProcessHwBatteryAtCommand_0001, TestSize.Level1)
 {
     HILOGI("Hfp_Ag_system_event_ProcessHwBatteryAtCommand_0001 start");
-    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand("+VENDORBATTERY=?"), true);
-    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand("+VENDORBATTERY=1,1,90"), true);
-    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand("+UPDATEVENDORBATTERY=1,1,90"), true);
-    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand("+CLOSEVENDORBATTERY=2"), true);
+    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand(
+        VendorInterface::GetVendorCommandType(VendorCommandType::VENDOR_BATTERY_QUERY)), true);
+    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand(MakeVendorBatteryCmd("1,1,90")), true);
+    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand(MakeUpdateVendorBatteryCmd("1,1,90")), true);
+    EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand(MakeCloseVendorBatteryCmd("2")), true);
     EXPECT_EQ(hfpAgProcesser_->ProcessHwBatteryAtCommand("+AAA=2"), false);
     HILOGI("Hfp_Ag_system_event_ProcessHwBatteryAtCommand_0001 end");
 }
@@ -1184,7 +1214,7 @@ HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_ProcessAtUnknownEvent_
     hfpAgProcesser_->ProcessAtUnknownEvent("+CSCS=UTF-8", "00:11:22:33:44:55");
     hfpAgProcesser_->ProcessAtUnknownEvent("+CGMM", "00:11:22:33:44:55");
     hfpAgProcesser_->ProcessAtUnknownEvent("+IPHONEACCEV=1,1,8", "00:11:22:33:44:55");
-    hfpAgProcesser_->ProcessAtUnknownEvent("+VENDORBATTERY=1,1,90", "00:11:22:33:44:55");
+    hfpAgProcesser_->ProcessAtUnknownEvent(MakeVendorBatteryCmd("1,1,90"), "00:11:22:33:44:55");
     hfpAgProcesser_->ProcessAtUnknownEvent("+AAAA", "00:11:22:33:44:55");
     HILOGI("Hfp_Ag_system_event_ProcessAtUnknownEvent_0001 end");
 }
@@ -1245,7 +1275,7 @@ HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_ProcessHwDeviceInfo_00
 {
     HILOGI("Hfp_Ag_system_event_ProcessHwDeviceInfo_0001 start");
     std::string cmdStr =
-        "4,0040068116Sound Joy208000000003040001404027d50400006040000704X0A38060000009080014042ca0200b041903";
+        "4,0040068109Sound Joy208000000003040001404027d50400006040000704X0A38060000009080014042ca0200b041903";
     bool parsed = hfpAgProcesser_->ProcessHwDeviceInfo(cmdStr);
     if (!parsed) {
         GTEST_SKIP() << "hardware device info AT format is not accepted in this environment";
@@ -1261,7 +1291,7 @@ HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_ProcessHwDeviceInfo_00
     cmdStr = "4,0040068c041903";
     EXPECT_TRUE(hfpAgProcesser_->ProcessHwDeviceInfo(cmdStr));
 
-    cmdStr = "4,004006c120AI Speaker 2e208000000003040001404027d50400006040000704X0A2806000000";
+    cmdStr = "4,004006c113AI Speaker 2e208000000003040001404027d50400006040000704X0A2806000000";
     cmdStr.append("9080014042ca0200b041902");
     hfpAgProcesser_->deviceTimestamp_ = "";
     EXPECT_TRUE(hfpAgProcesser_->ProcessHwDeviceInfo(cmdStr));
@@ -1507,8 +1537,8 @@ HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_ProcessAtResponseStrin
         .Times(2)
         .WillOnce(Return(BT_STATUS_SUCCESS))
         .WillOnce(Return(BT_STATUS_SUCCESS));
-    hfpAgProcesser_->ProcessAtResponseStringEvent("+XSVENDORF=6,0");
-    hfpAgProcesser_->ProcessAtResponseStringEvent("+XSVENDORF=6,1");
+    hfpAgProcesser_->ProcessAtResponseStringEvent(MakeXsVendorFCmd("6,0"));
+    hfpAgProcesser_->ProcessAtResponseStringEvent(MakeXsVendorFCmd("6,1"));
 
     hfpAgProcesser_->ProcessSendDtmfEvent('A' + 0);
     hfpAgProcesser_->ProcessSendDtmfEvent('D' + 0);
