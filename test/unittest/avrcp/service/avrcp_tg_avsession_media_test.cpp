@@ -449,7 +449,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     const std::string targetMac = "AA:BB:CC:DD:EE:FF";
     auto buildRendererChangeInfo = [](int32_t uid, AudioStandard::DeviceType deviceType,
         const std::string &macAddress,
-        AudioStandard::AudioRendererState rendererState = AudioStandard::AudioRendererState::RENDERER_RUNNING) {
+        AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_RUNNING) {
         auto info = std::make_shared<AudioStandard::AudioRendererChangeInfo>();
         info->clientUID = uid;
         info->outputDeviceInfo.deviceType_ = deviceType;
@@ -475,11 +475,11 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     // 设备匹配但非 RUNNING 状态的流不纳入 uid 列表
     rendererInfos = {
         buildRendererChangeInfo(2001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
-            AudioStandard::AudioRendererState::RENDERER_PAUSED),
+            AudioStandard::RendererState::RENDERER_PAUSED),
         buildRendererChangeInfo(2002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
-            AudioStandard::AudioRendererState::RENDERER_PREPARED),
+            AudioStandard::RendererState::RENDERER_PREPARED),
         buildRendererChangeInfo(2003, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
-            AudioStandard::AudioRendererState::RENDERER_RUNNING),
+            AudioStandard::RendererState::RENDERER_RUNNING),
     };
     uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
     ASSERT_EQ(uidList.size(), 1u);
@@ -491,16 +491,21 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
 }
 
 /**
- * @tc.name: AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001
- * @tc.desc: invalid device mac falls back to the common pause path
+ * @tc.name: AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001
+ * @tc.desc: invalid device mac or unsupported key falls back to the common path
  * @tc.type: FUNC
  */
-HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001, TestSize.Level1)
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001, TestSize.Level1)
 {
-    HILOGI("AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001 enter");
-    EXPECT_FALSE(TrySendPauseByUid(""));
-    EXPECT_FALSE(TrySendPauseByUid("00:00:00:00:00:00"));
-    HILOGI("AvrcpTgAvSessionMediaTest_TrySendPauseByUid_001 end");
+    HILOGI("AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    EXPECT_TRUE(impl != nullptr);
+    // 无有效设备地址
+    EXPECT_FALSE(impl->TrySendKeyEventByUid(AVRC_ID_PAUSE, ""));
+    EXPECT_FALSE(impl->TrySendKeyEventByUid(AVRC_ID_PAUSE, "00:00:00:00:00:00"));
+    // 无对应播控命令的按键
+    EXPECT_FALSE(impl->TrySendKeyEventByUid(AVRC_ID_VENDOR, "AA:BB:CC:DD:EE:FF"));
+    HILOGI("AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001 end");
 }
 
 }  // namespace bluetooth
