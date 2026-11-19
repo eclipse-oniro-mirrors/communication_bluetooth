@@ -1008,20 +1008,6 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
     if (state == KeyState::PUSHED) {
         return;
     }
-    // 摘下时无论后续走哪条路径，只要 controller 存在就记录本次暂停的置顶会话，供佩戴恢复时匹配
-    if (key == AVRC_ID_PAUSE) {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (avSessionController_) {
-            lastPauseSessionId_ = avSessionController_->GetSessionId();
-        }
-    }
-    // 优先按本耳机上播放的应用 uid 下发控制命令，uid 为空或接口异常时退化到原有流程
-    std::string activeAddr = GetActiveAddress();
-    if (TrySendKeyEventByUid(key, activeAddr)) {
-        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddr));
-        return;
-    }
-    // 原有流程：投播中的置顶会话不发送暂停
     bool isNotNeedSendPauseToAvsession = (key == AVRC_ID_PAUSE && IsTopSessionInCast());
     if (isNotNeedSendPauseToAvsession) {
         HILOGI("topSession is in cast, not send pause to topSession");
@@ -1030,6 +1016,16 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
     // if avsession released
     std::lock_guard<std::mutex> lock(avSessionControllerLock_);
     if (!avSessionController_) {
+        return;
+    }
+    // record last pause session
+    if (key == AVRC_ID_PAUSE) {
+        lastPauseSessionId_ = avSessionController_->GetSessionId();
+    }
+    // 优先按本耳机上播放的应用 uid 下发控制命令，uid 为空或接口异常时退化到原有流程
+    std::string activeAddr = GetActiveAddress();
+    if (TrySendKeyEventByUid(key, activeAddr)) {
+        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddr));
         return;
     }
     if (key == AVRC_ID_PLAY && avSessionController_->GetSessionId().compare(lastPauseSessionId_) != 0) {
@@ -1963,12 +1959,12 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
     keyItem.SetPressed(true);
     keyEvent->AddKeyItem(keyItem);
     int32_t result;
-    if (activeAddr.empty() || activeAddr == INVALID_BT_MAC) {
-        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent);
-    } else {
+    if (activeAddress_ != "00:00:00:00:00:00") { // 判断激活设备是否为空
         AAFwk::Want addressParams;
-        addressParams.SetParam("deviceId", activeAddr);
+        addressParams.SetParam("deviceId", activeAddress_);
         result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent, addressParams);
+    } else {
+        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent);
     }
     HILOGI("send avkey event status %{public}d.", result);
     if (result != AVSession::AVSESSION_SUCCESS) {
