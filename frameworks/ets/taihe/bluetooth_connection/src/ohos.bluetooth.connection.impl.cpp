@@ -94,7 +94,6 @@ static bool GetAddressWithTypeFromAddress(const std::string &address, uint8_t ra
     std::string hexAddrStr = std::regex_replace(address, std::regex(":"), "");
     for (size_t i = 0; i + 1 < hexAddrStr.length(); i += HEX_CHAR_PER_BYTE) {
         std::string byteStr = hexAddrStr.substr(i, HEX_CHAR_PER_BYTE);
-        // 防御性校验：非法十六进制字符直接判失败，不走 std::stoul 异常路径
         for (char ch : byteStr) {
             if (std::isxdigit(static_cast<unsigned char>(ch)) == 0) {
                 return false;
