@@ -1055,7 +1055,7 @@ void HwHiechoOutput(uint8_t echoType, const std::vector<uint8_t> &payload, uint1
     std::reverse(std::begin(addrVec), std::end(addrVec));
     std::string address = RawAddress::ConvertToString(addrVec.data()).GetAddress();
 
-    HILOGI("HwHiechoOutput: a2dpOp=%{public}u, addr=%{public}s", a2dpOp, address.c_str());
+    HILOGI("HwHiechoOutput: a2dpOp=%{public}u, addr=%{private}s", a2dpOp, address.c_str());
 
 #ifdef BLUETOOTH_CAR_POLICY_FEATURE
     CarPolicyManager::GetInstance().OnHiechoNotifyOutputPath(a2dpOp, address);

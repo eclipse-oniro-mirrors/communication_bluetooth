@@ -24,6 +24,8 @@
 #include "stdexcept"
 
 
+#include <cctype>
+#include <cstdlib>
 #include <regex>
 #include <sstream>
 #include <iomanip>
@@ -86,16 +88,23 @@ static std::string HexByteToString(uint8_t byte)
     return hexStream.str();
 }
 
-static void GetAddressWithTypeFromAddress(const std::string &address, uint8_t rawAddressType,
+static bool GetAddressWithTypeFromAddress(const std::string &address, uint8_t rawAddressType,
     std::vector<uint8_t> &addressWithType)
 {
     std::string hexAddrStr = std::regex_replace(address, std::regex(":"), "");
     for (size_t i = 0; i + 1 < hexAddrStr.length(); i += HEX_CHAR_PER_BYTE) {
         std::string byteStr = hexAddrStr.substr(i, HEX_CHAR_PER_BYTE);
-        uint8_t byte = static_cast<uint8_t>(std::stoul(byteStr, nullptr, HEX_BASE));
+        // 防御性校验：非法十六进制字符直接判失败，不走 std::stoul 异常路径
+        for (char ch : byteStr) {
+            if (std::isxdigit(static_cast<unsigned char>(ch)) == 0) {
+                return false;
+            }
+        }
+        uint8_t byte = static_cast<uint8_t>(std::strtoul(byteStr.c_str(), nullptr, HEX_BASE));
         addressWithType.push_back(byte);
     }
     addressWithType.push_back(rawAddressType);
+    return true;
 }
 
 static std::string BuildAddressStringFromBytes(const std::vector<uint8_t> &addressBytes)
@@ -162,7 +171,10 @@ static OobData ConvertTaiheOobDataToNative(
         rawAddressType = static_cast<uint8_t>(taiheOobData.deviceId.rawAddressType.value().get_value());
     }
     std::vector<uint8_t> addressWithType;
-    GetAddressWithTypeFromAddress(address, rawAddressType, addressWithType);
+    if (!GetAddressWithTypeFromAddress(address, rawAddressType, addressWithType)) {
+        HILOGE("Invalid oob address for conversion");
+        return OobData();
+    }
     nativeOobData.SetAddressWithType(addressWithType);
 
     std::vector<uint8_t> confirmHash;
