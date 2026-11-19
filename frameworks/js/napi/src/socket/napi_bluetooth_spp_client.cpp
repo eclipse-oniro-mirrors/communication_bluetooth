@@ -187,6 +187,8 @@ void HandleSppConnectResult(napi_env env, SppConnectCallbackInfo* callbackInfo)
 
 napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppConnect", validErrCodes);
     HILOGI("enter");
     std::string deviceId;
     SppConnectCallbackInfo *callbackInfo = new SppConnectCallbackInfo();
@@ -234,6 +236,8 @@ static napi_status CheckSppCloseClientSocketParams(napi_env env, napi_callback_i
 
 napi_value NapiSppClient::SppCloseClientSocket(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppCloseClientSocket", validErrCodes);
     HILOGI("enter");
     std::shared_ptr<NapiSppClient> client = nullptr;
     int id =  -1;
@@ -327,6 +331,8 @@ static bool ShouldRefuseConnect(int32_t pid)
 
 napi_value NapiSppClient::SppWrite(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppWrite", validErrCodes);
     HILOGI("enter");
     uint8_t* totalBuf = nullptr;
     size_t totalSize = 0;
@@ -583,6 +589,8 @@ static int WriteDataLoop(std::shared_ptr<OutputStream> outputStream, uint8_t* to
 
 napi_value NapiSppClient::SppWriteAsync(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppWriteAsync", validErrCodes);
     HILOGD("enter");
     uint8_t* totalBuf = nullptr;
     size_t totalSize = 0;
@@ -609,7 +617,7 @@ napi_value NapiSppClient::SppWriteAsync(napi_env env, napi_callback_info info)
         return NapiAsyncWorkRet(err);
     };
 
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
 
     asyncWork->Run();

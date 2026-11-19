@@ -436,6 +436,8 @@ static napi_status ParseGattClientReadCharacteristicValue(napi_env env, napi_cal
 
 napi_value NapiGattClient::ReadCharacteristicValue(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.ReadCharacteristicValue", validErrCodes);
     HILOGI("enter");
     NapiGattClient *client = nullptr;
     GattCharacteristic *character = nullptr;
@@ -455,7 +457,7 @@ napi_value NapiGattClient::ReadCharacteristicValue(napi_env env, napi_callback_i
         }
         return NapiAsyncWorkRet(ret);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     bool success = client->GetCallback()->asyncWorkMap_.TryPush(NapiAsyncType::GATT_CLIENT_READ_CHARACTER, asyncWork);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, success, BT_ERR_INTERNAL_ERROR);
@@ -490,6 +492,8 @@ static napi_status ParseGattClientReadDescriptorValue(napi_env env, napi_callbac
 
 napi_value NapiGattClient::ReadDescriptorValue(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.ReadDescriptorValue", validErrCodes);
     HILOGI("enter");
     NapiGattClient *client = nullptr;
     GattDescriptor *descriptor = nullptr;
@@ -509,7 +513,7 @@ napi_value NapiGattClient::ReadDescriptorValue(napi_env env, napi_callback_info 
         }
         return NapiAsyncWorkRet(ret);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     bool success = client->GetCallback()->asyncWorkMap_.TryPush(NapiAsyncType::GATT_CLIENT_READ_DESCRIPTOR, asyncWork);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, success, BT_ERR_INTERNAL_ERROR);
@@ -705,6 +709,8 @@ napi_value NapiGattClient::RefreshServices(napi_env env, napi_callback_info info
 
 napi_value NapiGattClient::Close(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.Close", validErrCodes);
     HILOGI("enter");
     NapiGattClient* gattClient = nullptr;
     auto status = CheckGattClientNoArgc(env, info, &gattClient);
@@ -739,6 +745,8 @@ static napi_status CheckSetBLEMtuSize(napi_env env, napi_callback_info info,
 
 napi_value NapiGattClient::SetBLEMtuSize(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.SetBLEMtuSize", validErrCodes);
     HILOGI("enter");
     NapiGattClient* gattClient = nullptr;
     int32_t mtuSize = 0;
@@ -806,6 +814,8 @@ static napi_status ParseGattClientReadRssiValue(napi_env env, napi_callback_info
 
 napi_value NapiGattClient::GetRssiValue(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.GetRssiValue", validErrCodes);
     HILOGI("enter");
     NapiGattClient *napiGattClient = nullptr;
     auto status = ParseGattClientReadRssiValue(env, info, &napiGattClient);
@@ -820,7 +830,7 @@ napi_value NapiGattClient::GetRssiValue(napi_env env, napi_callback_info info)
         }
         return NapiAsyncWorkRet(ret);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     bool success = napiGattClient->GetCallback()->asyncWorkMap_.TryPush(GATT_CLIENT_READ_REMOTE_RSSI_VALUE, asyncWork);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, success, BT_ERR_INTERNAL_ERROR);
@@ -840,6 +850,8 @@ static napi_status CheckGattClientGetDeviceName(napi_env env, napi_callback_info
 
 napi_value NapiGattClient::GetDeviceName(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.GetDeviceName", validErrCodes);
     HILOGD("start");
 
     auto status = CheckGattClientGetDeviceName(env, info);
@@ -858,7 +870,7 @@ napi_value NapiGattClient::GetDeviceName(napi_env env, napi_callback_info info)
         auto object = std::make_shared<NapiNativeString>(deviceName);
         return NapiAsyncWorkRet(err, object);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     asyncWork->Run();
     return asyncWork->GetRet();
@@ -1259,6 +1271,8 @@ static napi_status CheckWriteDescriptorValue(napi_env env, napi_callback_info in
 
 napi_value NapiGattClient::WriteDescriptorValue(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.WriteDescriptorValue", validErrCodes);
     HILOGI("enter");
     GattDescriptor* descriptor = nullptr;
     NapiGattClient* gattClient = nullptr;

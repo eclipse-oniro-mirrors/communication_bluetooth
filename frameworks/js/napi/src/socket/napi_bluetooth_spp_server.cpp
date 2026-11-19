@@ -122,6 +122,8 @@ static napi_status CheckSppListenParams(
 
 napi_value NapiSppServer::SppListen(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppListen", validErrCodes);
     HILOGD("enter");
     string name;
     SppListenCallbackInfo *callbackInfo = new (std::nothrow) SppListenCallbackInfo();
@@ -241,6 +243,8 @@ static napi_status CheckSppAcceptParams(
 
 napi_value NapiSppServer::SppAccept(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppAccept", validErrCodes);
     HILOGD("enter");
     int32_t serverSocketNum = -1;
     SppAcceptCallbackInfo *callbackInfo = new (std::nothrow) SppAcceptCallbackInfo();
@@ -332,6 +336,8 @@ static napi_status CheckSppCloseServerSockeParams(napi_env env, napi_callback_in
 
 napi_value NapiSppServer::SppCloseServerSocket(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppCloseServerSocket", validErrCodes);
     HILOGD("enter");
     int id =  -1;
     auto status = CheckSppCloseServerSockeParams(env, info, id);

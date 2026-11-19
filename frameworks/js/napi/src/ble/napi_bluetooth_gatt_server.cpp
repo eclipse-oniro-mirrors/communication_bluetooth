@@ -207,6 +207,8 @@ static napi_status CheckGattsAddService(napi_env env, napi_callback_info info, s
 
 napi_value NapiGattServer::AddService(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.AddService", validErrCodes);
     HILOGI("enter");
     std::shared_ptr<GattServer> server {nullptr};
     std::unique_ptr<GattService> gattService {nullptr};
@@ -264,6 +266,8 @@ static napi_status CheckGattsServiceUuid(napi_env env, napi_callback_info info,
 
 napi_value NapiGattServer::RemoveGattService(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.RemoveService", validErrCodes);
     HILOGI("enter");
     std::shared_ptr<GattServer> server {nullptr};
     UUID serviceUuid;
@@ -351,6 +355,8 @@ static napi_status CheckGattsSendRsp(napi_env env, napi_callback_info info, std:
 
 napi_value NapiGattServer::SendResponse(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.SendResponse", validErrCodes);
     HILOGI("enter");
     std::shared_ptr<GattServer> server {nullptr};
     NapiGattsServerResponse rsp;
@@ -622,6 +628,8 @@ static napi_status CheckGattsNotify(napi_env env, napi_callback_info info, std::
 
 napi_value NapiGattServer::NotifyCharacteristicChanged(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.NotifyCharacteristicChanged", validErrCodes);
     HILOGI("enter");
     std::shared_ptr<GattServer> server {nullptr};
     std::string deviceId {};
