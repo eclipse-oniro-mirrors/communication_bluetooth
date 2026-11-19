@@ -24,8 +24,7 @@
 #include "stdexcept"
 
 
-#include <cctype>
-#include <cstdlib>
+#include <charconv>
 #include <regex>
 #include <sstream>
 #include <iomanip>
@@ -94,13 +93,12 @@ static bool GetAddressWithTypeFromAddress(const std::string &address, uint8_t ra
     std::string hexAddrStr = std::regex_replace(address, std::regex(":"), "");
     for (size_t i = 0; i + 1 < hexAddrStr.length(); i += HEX_CHAR_PER_BYTE) {
         std::string byteStr = hexAddrStr.substr(i, HEX_CHAR_PER_BYTE);
-        for (char ch : byteStr) {
-            if (std::isxdigit(static_cast<unsigned char>(ch)) == 0) {
-                return false;
-            }
+        unsigned value = 0;
+        std::from_chars_result res = std::from_chars(byteStr.data(), byteStr.data() + byteStr.size(), value, HEX_BASE);
+        if (res.ec != std::errc{} || res.ptr != byteStr.data() + byteStr.size()) {
+            return false;
         }
-        uint8_t byte = static_cast<uint8_t>(std::strtoul(byteStr.c_str(), nullptr, HEX_BASE));
-        addressWithType.push_back(byte);
+        addressWithType.push_back(static_cast<uint8_t>(value));
     }
     addressWithType.push_back(rawAddressType);
     return true;
