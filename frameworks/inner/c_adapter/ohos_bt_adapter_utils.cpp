@@ -22,7 +22,7 @@
 #include "bluetooth_log.h"
 #include "ohos_bt_def.h"
 #include "securec.h"
-#include <cstdlib>
+#include <charconv>
 #include "string"
 
 #ifdef __cplusplus
@@ -54,7 +54,9 @@ void GetAddrFromString(std::string in, unsigned char out[6])
     int j = 0;
     for (unsigned int i = 0; i < in.length(); i++) {
         if (in.at(i) != ':') {
-            out[j] = strtoul(in.substr(i, 2).c_str(), 0, 16); // 2，16 作为截取字符的开始位置或截取长度
+            unsigned value = 0;
+            (void)std::from_chars(in.data() + i, in.data() + in.length(), value, 16);
+            out[j] = static_cast<unsigned char>(value);
             i += 2; // for循环中每轮i值增加2
             j++;
         }
