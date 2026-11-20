@@ -119,7 +119,7 @@ napi_value DefineConnectionFunctions(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("getBtConnectionState", GetBtConnectionState),
         DECLARE_NAPI_FUNCTION("pairDevice", PairDevice),
         DECLARE_NAPI_FUNCTION("cancelPairedDevice", CancelPairedDevice),
-        DECLARE_NAPI_FUNCTION("getProfileConnectionState", GetProfileConnectionState),
+        DECLARE_NAPI_FUNCTION("getProfileConnectionState", GetProfileConnectionStateOld),
         DECLARE_NAPI_FUNCTION("getRemoteDeviceName", GetRemoteDeviceName),
         DECLARE_NAPI_FUNCTION("getRemoteDeviceClass", GetRemoteDeviceClass),
         DECLARE_WRITABLE_NAPI_FUNCTION("getLocalName", GetLocalName),
@@ -579,13 +579,8 @@ napi_value GetPairedDevices(napi_env env, napi_callback_info info)
     return result;
 }
 
-napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
+static napi_value GetProfileConnectionStateInner(napi_env env, napi_callback_info info)
 {
-#ifndef BLUETOOTH_API_SINCE_10
-    std::vector<int32_t> validErrCodes = {};
-    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnectionState", validErrCodes);
-#endif
-    HILOGD("enter");
     int profileId = 0;
     bool checkRet = CheckProfileIdParam(env, info, profileId);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);
@@ -601,8 +596,30 @@ napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
     return ret;
 }
 
+napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
+{
+    // 该入口承载废弃别名 getProfileConnState（新老模块均导出），事件名单独记为 GetProfileConnState，
+    // 与 getProfileConnectionState 区分，避免旧模块下两个 JS 名共用一个事件名。
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnState", validErrCodes);
+    HILOGD("enter");
+    return GetProfileConnectionStateInner(env, info);
+}
+
+#ifndef BLUETOOTH_API_SINCE_10
+napi_value GetProfileConnectionStateOld(napi_env env, napi_callback_info info)
+{
+    // 旧模块（bluetooth/bluetoothmanager）下 getProfileConnectionState 的入口，独立事件名。
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnectionState", validErrCodes);
+    HILOGD("enter");
+    return GetProfileConnectionStateInner(env, info);
+}
+#endif
+
 napi_value GetProfileConnectionStateEx(napi_env env, napi_callback_info info)
 {
+    // 新模块（connection）下 getProfileConnectionState 的入口。
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnectionState", validErrCodes);
     HILOGD("enter");
@@ -611,13 +628,10 @@ napi_value GetProfileConnectionStateEx(napi_env env, napi_callback_info info)
     bool checkRet = CheckProfileIdParamEx(env, info, profileId, argSize);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);
 
-    napi_value ret = nullptr;
     if (argSize == 0) {
-        ret = GetBtConnectionState(env, info);
-    } else {
-        ret = GetProfileConnectionState(env, info);
+        return GetBtConnectionState(env, info);
     }
-    return ret;
+    return GetProfileConnectionStateInner(env, info);
 }
 
 napi_value SetDevicePairingConfirmation(napi_env env, napi_callback_info info)

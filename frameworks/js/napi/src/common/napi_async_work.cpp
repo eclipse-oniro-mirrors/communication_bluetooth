@@ -197,6 +197,10 @@ void NapiAsyncWork::TimeoutCallback(void)
 {
     HILOGI("enter");
     CallFunction(BT_ERR_TIMEOUT, nullptr);
+    if (releaseFunc_) {
+        // 超时后把异步任务从表里摘掉，让打点对象随后销毁并上报；否则这次调用的事件要等下一次同类型调用才会被顶掉。
+        releaseFunc_();
+    }
 }
 
 void NapiAsyncWork::CallFunction(int errCode, std::shared_ptr<NapiNativeObject> object)
@@ -281,6 +285,7 @@ bool NapiAsyncWorkMap::TryPush(NapiAsyncType type, std::shared_ptr<NapiAsyncWork
     }
 
     map_[type] = std::move(asyncWork);
+    map_[type]->releaseFunc_ = [this, type]() { Erase(type); };
     return true;
 }
 
