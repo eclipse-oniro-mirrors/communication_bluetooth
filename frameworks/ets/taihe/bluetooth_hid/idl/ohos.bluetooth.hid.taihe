@@ -47,7 +47,7 @@ interface HidHostProfile : BaseProfile {
 function CreateHidHostProfile(): HidHostProfile;
 
 union UndefinedType {
-    @undefined undefined;
+    undefined: @undefined uint;
 }
 
 interface HidDeviceProfile : BaseProfile {

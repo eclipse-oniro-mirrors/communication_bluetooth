@@ -15,6 +15,7 @@
 
 #include "types/raw_address.h"
 
+#include <charconv>
 #include <cstdio>
 #include <cstring>
 
@@ -103,8 +104,14 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
   }
   RawAddress newaddr;
   const char* ptr = from.c_str();
+  const char* end = from.c_str() + from.size();
   for (unsigned int i = 0; i < kLength; ++i) {
-    newaddr.address[i] = static_cast<uint8_t>(std::strtoul(ptr, nullptr, 16));
+    unsigned value = 0;
+    auto result = std::from_chars(ptr, end, value, 16);
+    if (result.ec != std::errc{}) {
+      return false;
+    }
+    newaddr.address[i] = static_cast<uint8_t>(value);
     ptr += 3;
   }
   to = newaddr;
@@ -114,7 +121,7 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
 bool RawAddress::ConvertAddr(RawAddress& to) const
 {
   RawAddress new_addr;
-  for (int i = 0; i < kLength; i++) {
+  for (unsigned int i = 0; i < kLength; i++) {
     new_addr.address[i] = address[kLength -1 -i];
   }
   to = new_addr;
