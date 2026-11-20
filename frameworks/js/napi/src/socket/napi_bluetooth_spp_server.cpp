@@ -146,7 +146,7 @@ static void HandleSppListenResult(napi_env env, SppListenCallbackInfo* callbackI
         server->id_ = NapiSppServer::count++;
         napi_create_int32(env, server->id_, &result[PARAM1]);
         server->server_ = callbackInfo->server_;
-        serverMap.insert(std::make_pair(server->id_, server));
+        NapiSppServer::serverMap.insert(std::make_pair(server->id_, server));
     } else {
         napi_get_undefined(env, &result[PARAM1]);
     }
