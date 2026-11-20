@@ -127,14 +127,17 @@ static void ExecuteSppListen(SppListenCallbackInfo* callbackInfo)
         callbackInfo->sppOption_->secure_, callbackInfo->sppOption_->psm_);
     int errorCode = callbackInfo->server_->Listen();
     if (callbackInfo->server_->GetStringTag() != "") {
+        HILOGI("SppListen execute listen success");
         callbackInfo->errorCode_ = CODE_SUCCESS;
     } else {
+        HILOGI("SppListen execute listen failed");
         callbackInfo->errorCode_ = errorCode;
     }
 }
 
 static void HandleSppListenResult(napi_env env, SppListenCallbackInfo* callbackInfo)
 {
+    HILOGI("SppListen execute back");
     napi_value result[ARGS_SIZE_TWO] = {0};
     napi_value callback = 0;
     napi_value undefined = 0;
@@ -142,6 +145,7 @@ static void HandleSppListenResult(napi_env env, SppListenCallbackInfo* callbackI
     napi_get_undefined(env, &undefined);
 
     if (callbackInfo->errorCode_ == CODE_SUCCESS) {
+        HILOGI("SppListen execute back listen success");
         std::shared_ptr<NapiSppServer> server = std::make_shared<NapiSppServer>();
         server->id_ = NapiSppServer::count++;
         napi_create_int32(env, server->id_, &result[PARAM1]);
@@ -190,7 +194,7 @@ napi_value NapiSppServer::SppListen(napi_env env, napi_callback_info info)
     napi_value resource = nullptr;
     napi_create_string_utf8(env, "SppListen", NAPI_AUTO_LENGTH, &resource);
 
-    napi_create_async_work(
+    napi_status createStatus = napi_create_async_work(
         env, nullptr, resource,
         [](napi_env env, void* data) {
             ExecuteSppListen(static_cast<SppListenCallbackInfo*>(data));
@@ -200,8 +204,25 @@ napi_value NapiSppServer::SppListen(napi_env env, napi_callback_info info)
         },
         static_cast<void*>(callbackInfo),
         &callbackInfo->asyncWork_);
+    if (createStatus != napi_ok) {
+        HILOGE("SppListen napi_create_async_work failed");
+        if (callbackInfo->haUtils_) {
+            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
+        delete callbackInfo;
+        callbackInfo = nullptr;
+        return NapiGetUndefinedRet(env);
+    }
 
-    napi_queue_async_work(env, callbackInfo->asyncWork_);
+    if (napi_queue_async_work(env, callbackInfo->asyncWork_) != napi_ok) {
+        HILOGE("SppListen napi_queue_async_work failed");
+        napi_delete_async_work(env, callbackInfo->asyncWork_);
+        if (callbackInfo->haUtils_) {
+            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
+        delete callbackInfo;
+        callbackInfo = nullptr;
+    }
 
     return NapiGetUndefinedRet(env);
 }
@@ -247,14 +268,17 @@ static void ExecuteSppAccept(SppAcceptCallbackInfo* callbackInfo)
 {
     callbackInfo->client_ = callbackInfo->server_->Accept(num_20);
     if (callbackInfo->client_ != nullptr) {
+        HILOGI("SppAccept execute success");
         callbackInfo->errorCode_ = CODE_SUCCESS;
     } else {
+        HILOGI("SppAccept execute failed");
         callbackInfo->errorCode_ = CODE_FAILED;
     }
 }
 
 static void HandleSppAcceptResult(napi_env env, SppAcceptCallbackInfo* callbackInfo)
 {
+    HILOGI("SppAccept execute back");
     napi_value result[ARGS_SIZE_TWO] = {0};
     napi_value callback = 0;
     napi_value undefined = 0;
@@ -316,7 +340,7 @@ napi_value NapiSppServer::SppAccept(napi_env env, napi_callback_info info)
     napi_value resource = nullptr;
     napi_create_string_utf8(env, "SppAccept", NAPI_AUTO_LENGTH, &resource);
 
-    napi_create_async_work(
+    napi_status createStatus = napi_create_async_work(
         env, nullptr, resource,
         [](napi_env env, void* data) {
             ExecuteSppAccept(static_cast<SppAcceptCallbackInfo*>(data));
@@ -326,8 +350,25 @@ napi_value NapiSppServer::SppAccept(napi_env env, napi_callback_info info)
         },
         static_cast<void*>(callbackInfo),
         &callbackInfo->asyncWork_);
+    if (createStatus != napi_ok) {
+        HILOGE("SppAccept napi_create_async_work failed");
+        if (callbackInfo->haUtils_) {
+            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
+        delete callbackInfo;
+        callbackInfo = nullptr;
+        return NapiGetUndefinedRet(env);
+    }
 
-    napi_queue_async_work(env, callbackInfo->asyncWork_);
+    if (napi_queue_async_work(env, callbackInfo->asyncWork_) != napi_ok) {
+        HILOGE("SppAccept napi_queue_async_work failed");
+        napi_delete_async_work(env, callbackInfo->asyncWork_);
+        if (callbackInfo->haUtils_) {
+            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
+        delete callbackInfo;
+        callbackInfo = nullptr;
+    }
 
     return NapiGetUndefinedRet(env);
 }

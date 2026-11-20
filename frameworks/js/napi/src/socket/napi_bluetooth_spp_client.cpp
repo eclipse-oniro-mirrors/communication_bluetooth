@@ -219,6 +219,10 @@ napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
         static_cast<void*>(callbackInfo), &callbackInfo->asyncWork_);
     if (napi_queue_async_work(env, callbackInfo->asyncWork_) != napi_ok) {
         HILOGE("SppConnect napi_queue_async_work failed");
+        napi_delete_async_work(env, callbackInfo->asyncWork_);
+        if (callbackInfo->haUtils_) {
+            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
         delete callbackInfo;
         callbackInfo = nullptr;
     }

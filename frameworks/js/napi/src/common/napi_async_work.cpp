@@ -199,6 +199,8 @@ void NapiAsyncWork::TimeoutCallback(void)
     CallFunction(BT_ERR_TIMEOUT, nullptr);
     if (releaseFunc_) {
         // 超时后把异步任务从表里摘掉，让打点对象随后销毁并上报；否则这次调用的事件要等下一次同类型调用才会被顶掉。
+        // 残余风险：releaseFunc_ 只按 type 摘表、不校验身份，若超时与同类型新调用在同一窗口内交替，可能误摘新任务。
+        // 彻底消除需给 NapiAsyncWorkMap 增加「按身份删除」接口，本次不动共享框架，仅在此注明。
         releaseFunc_();
     }
 }
