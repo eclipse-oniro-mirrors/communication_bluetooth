@@ -72,12 +72,16 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
         if (info->outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
             continue;
         }
+        // 只处理分流设备：非分流设备不需要按 uid 区分，交给原有流程处理
+        if (!info->outputDeviceInfo.isSplitDevice_) {
+            continue;
+        }
         // 输出设备不是本耳机时跳过，避免暂停其它设备上起播的应用
         if (!IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress)) {
             continue;
         }
         // 只收集正在播放的流，已暂停/已停止/已释放等状态的流无需再下发暂停
-        if (info->rendererState != AudioStandard::AudioRendererState::RENDERER_RUNNING) {
+        if (info->rendererState != AudioStandard::RendererState::RENDERER_RUNNING) {
             continue;
         }
         if (uidSet.insert(info->clientUID).second) {

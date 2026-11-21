@@ -440,7 +440,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToS
 
 /**
  * @tc.name: AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001
- * @tc.desc: only collect uids of running renderers outputting on the specified bluetooth device, deduplicated
+ * @tc.desc: only collect uids of running renderers on split devices outputting to the specified bluetooth device
  * @tc.type: FUNC
  */
 HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001, TestSize.Level1)
@@ -449,11 +449,13 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     const std::string targetMac = "AA:BB:CC:DD:EE:FF";
     auto buildRendererChangeInfo = [](int32_t uid, AudioStandard::DeviceType deviceType,
         const std::string &macAddress,
-        AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_RUNNING) {
+        AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_RUNNING,
+        bool isSplitDevice = true) {
         auto info = std::make_shared<AudioStandard::AudioRendererChangeInfo>();
         info->clientUID = uid;
         info->outputDeviceInfo.deviceType_ = deviceType;
         info->outputDeviceInfo.macAddress_ = macAddress;
+        info->outputDeviceInfo.isSplitDevice_ = isSplitDevice;
         info->rendererState = rendererState;
         return info;
     };
@@ -484,6 +486,17 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
     ASSERT_EQ(uidList.size(), 1u);
     EXPECT_EQ(uidList[0], 2003);
+
+    // 非分流设备不收集 uid，仅分流设备参与
+    rendererInfos = {
+        buildRendererChangeInfo(3001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::RendererState::RENDERER_RUNNING, false),
+        buildRendererChangeInfo(3002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::RendererState::RENDERER_RUNNING, true),
+    };
+    uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
+    ASSERT_EQ(uidList.size(), 1u);
+    EXPECT_EQ(uidList[0], 3002);
 
     rendererInfos.clear();
     EXPECT_TRUE(CollectUidsOnBtDevice(rendererInfos, targetMac).empty());
