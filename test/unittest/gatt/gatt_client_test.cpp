@@ -1031,7 +1031,8 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_WriteCharacteristic001, TestSize.Le
     HILOGI("GattClient_UnitTest_WriteCharacteristic001 start");
     int32_t appId = 1;
     BluetoothGattCharacteristic characteristic;
-    EXPECT_EQ(proxy_->WriteCharacteristic(appId, &characteristic, false, false), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->WriteCharacteristic(appId, &characteristic, false, false, false),
+        GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("GattClient_UnitTest_WriteCharacteristic001 end");
 }
 

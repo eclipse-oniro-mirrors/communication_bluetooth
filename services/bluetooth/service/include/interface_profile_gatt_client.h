@@ -134,6 +134,15 @@ public:
      */
     virtual void OnMtuChanged(int state, int mtu) = 0;
 
+    /**
+     * @brief The callback function to notify GATT flow control congestion state changed.
+     *
+     * @param congested Whether the connection is congested.
+     * @since 26
+     *
+     */
+    virtual void OnCongestionChanged(bool congested) {}
+
     virtual void OnServicesDiscovered(int status) = 0;
     /**
      * @brief Destroy the IGattClientCallback.
@@ -235,7 +244,8 @@ public:
      * @since 6
      *
      */
-    virtual int WriteCharacteristic(int appId, Characteristic &characteristic, bool withoutRespond = false) = 0;
+    virtual int WriteCharacteristic(int appId, Characteristic &characteristic, bool withoutRespond = false,
+        bool isCongestionReportEnabled = false) = 0;
     /**
      * @brief The function to signed write characteristic.
      *

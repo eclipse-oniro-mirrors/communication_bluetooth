@@ -161,6 +161,8 @@ void NapiGattClient::DefineGattClientJSClass(napi_env env)
         DECLARE_NAPI_FUNCTION("off", Off),
         DECLARE_NAPI_FUNCTION("onBlePhyUpdate", OnBlePhyUpdate),
         DECLARE_NAPI_FUNCTION("offBlePhyUpdate", OffBlePhyUpdate),
+        DECLARE_NAPI_FUNCTION("onCongestionChange", OnCongestionChange),
+        DECLARE_NAPI_FUNCTION("offCongestionChange", OffCongestionChange),
         DECLARE_NAPI_FUNCTION("getConnectedState", GetConnectedState),
         DECLARE_NAPI_FUNCTION("updateConnectionParam", UpdateConnectionParam),
 #ifdef BLUETOOTH_API_SINCE_10
@@ -354,6 +356,28 @@ napi_value NapiGattClient::OffBlePhyUpdate(napi_env env, napi_callback_info info
     if (napiGattClient && napiGattClient->GetCallback()) {
         auto status = napiGattClient->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE);
+        NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    }
+    return NapiGetUndefinedRet(env);
+}
+
+napi_value NapiGattClient::OnCongestionChange(napi_env env, napi_callback_info info)
+{
+    NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
+    if (napiGattClient && napiGattClient->GetCallback()) {
+        auto status = napiGattClient->GetCallback()->eventSubscribe_.RegisterWithName(env, info,
+            STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE);
+        NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    }
+    return NapiGetUndefinedRet(env);
+}
+
+napi_value NapiGattClient::OffCongestionChange(napi_env env, napi_callback_info info)
+{
+    NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
+    if (napiGattClient && napiGattClient->GetCallback()) {
+        auto status = napiGattClient->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
+            STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
     }
     return NapiGetUndefinedRet(env);
@@ -887,8 +911,15 @@ int NapiGattClient::GattStatusFromService(int status)
 
 #ifdef BLUETOOTH_API_SINCE_10
 
+struct NapiWriteCharParams {
+    GattCharacteristic *characteristic {nullptr};
+    NapiGattClient *gattClient {nullptr};
+    std::vector<uint8_t> value {};
+    bool isCongestionReportEnabled {false};
+};
+
 static napi_status CheckWriteCharacteristicValueEx(napi_env env, napi_callback_info info,
-    GattCharacteristic **outCharacteristic, NapiGattClient **outGattClient, std::vector<uint8_t> &outValue)
+    NapiWriteCharParams &outParams)
 {
     size_t argc = ARGS_SIZE_THREE;
     napi_value argv[ARGS_SIZE_THREE] = {0};
@@ -896,20 +927,29 @@ static napi_status CheckWriteCharacteristicValueEx(napi_env env, napi_callback_i
     NAPI_BT_CALL_RETURN(napi_get_cb_info(env, info, &argc, argv, &thisVar, nullptr));
     NAPI_BT_RETURN_IF(argc != ARGS_SIZE_TWO && argc != ARGS_SIZE_THREE, "Requires 2 or 3 arguments.", napi_invalid_arg);
     NapiGattClient *gattClient = NapiGetGattClient(env, thisVar);
-    NAPI_BT_RETURN_IF(gattClient == nullptr || outGattClient == nullptr, "gattClient is nullptr.", napi_invalid_arg);
+    NAPI_BT_RETURN_IF(gattClient == nullptr, "gattClient is nullptr.", napi_invalid_arg);
 
     NapiBleCharacteristic napiCharacter;
     NAPI_BT_CALL_RETURN(NapiParseGattCharacteristic(env, argv[PARAM0], napiCharacter));
     GattCharacteristic *character = GetGattcCharacteristic(gattClient->GetClient(), napiCharacter);
-    NAPI_BT_RETURN_IF(character == nullptr || outCharacteristic == nullptr, "Not found character", napi_invalid_arg);
+    NAPI_BT_RETURN_IF(character == nullptr, "Not found character", napi_invalid_arg);
 
     int writeType = GattCharacteristic::WriteType::DEFAULT;
     NAPI_BT_CALL_RETURN(NapiParseGattWriteType(env, argv[PARAM1], writeType));
     character->SetWriteType(writeType);
 
-    outValue = std::move(napiCharacter.characteristicValue);
-    *outGattClient = gattClient;
-    *outCharacteristic = character;
+    outParams.isCongestionReportEnabled = false;
+    if (argc == ARGS_SIZE_THREE) {
+        napi_valuetype type = napi_undefined;
+        if (napi_typeof(env, argv[PARAM2], &type) == napi_ok && type == napi_boolean) {
+            NAPI_BT_CALL_RETURN(
+                napi_get_value_bool(env, argv[PARAM2], &outParams.isCongestionReportEnabled));
+        }
+    }
+
+    outParams.gattClient = gattClient;
+    outParams.characteristic = character;
+    outParams.value = std::move(napiCharacter.characteristicValue);
 
     return napi_ok;
 }
@@ -918,14 +958,18 @@ napi_value NapiGattClient::WriteCharacteristicValueCommon(napi_env env, napi_cal
     bool isWithContext, const std::string& apiName, const std::vector<int32_t> &validErrCodes)
 {
     NAPI_BT_CONTEXT(env, apiName, validErrCodes);
-    GattCharacteristic* character = nullptr;
-    NapiGattClient* client = nullptr;
     NapiAsyncType asyncType = GATT_CLIENT_WRITE_CHARACTER;
 
-    std::vector<uint8_t> value {};
-    auto status = CheckWriteCharacteristicValueEx(env, info, &character, &client, value);
+    NapiWriteCharParams params {};
+    auto status = CheckWriteCharacteristicValueEx(env, info, params);
     NAPI_BT_ASSERT_RETURN_FALSE_VERIFY(env, status != napi_arraybuffer_expected, BT_ERR_CHARACTER_VALUE_ERROR);
-    NAPI_BT_ASSERT_RETURN_FALSE(env, status == napi_ok && character && client, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_RETURN_FALSE(env, status == napi_ok && params.characteristic && params.gattClient,
+        BT_ERR_INVALID_PARAM);
+    GattCharacteristic *character = params.characteristic;
+    NapiGattClient *client = params.gattClient;
+    bool isCongestionReportEnabled = params.isCongestionReportEnabled;
+    HILOGD("%{public}s, isCongestionReportEnabled: %{public}d", apiName.c_str(),
+        static_cast<int>(isCongestionReportEnabled));
     if (isWithContext) {
         NAPI_BT_ASSERT_RETURN_UNDEF(env, character->GetWriteType() == GattCharacteristic::WriteType::DEFAULT,
             BT_ERR_INVALID_PARAM);
@@ -933,14 +977,14 @@ napi_value NapiGattClient::WriteCharacteristicValueCommon(napi_env env, napi_cal
     }
     NAPI_BT_ASSERT_RETURN_UNDEF(env, client->GetCallback() != nullptr, BT_ERR_INTERNAL_ERROR);
 
-    auto func = [gattClient = client->GetClient(), character, isWithContext]() {
+    auto func = [gattClient = client->GetClient(), character, isWithContext, isCongestionReportEnabled]() {
         if (character == nullptr) {
             HILOGE("character is nullptr");
             return NapiAsyncWorkRet(BT_ERR_GATT_CHARACTER_ERROR);
         }
         int ret = BT_ERR_INTERNAL_ERROR;
         if (gattClient) {
-            ret = gattClient->WriteCharacteristic(*character, isWithContext);
+            ret = gattClient->WriteCharacteristic(*character, isWithContext, isCongestionReportEnabled);
             ret = GetSDKAdaptedStatusCode(GattStatusFromService(ret)); // Adaptation for old sdk
         }
         return NapiAsyncWorkRet(ret);

@@ -16,6 +16,7 @@
 #ifndef GATT_CLIENT_APPLICATION
 #define GATT_CLIENT_APPLICATION
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <vector>
@@ -25,8 +26,8 @@
 #include "igatt_api.h"
 #include "gatt_data.h"
 #include "gatt_service_base.h"
+#include "gatt_sync_result.h"
 #include "interface_profile_gatt_client.h"
-#include "semaphore_utils.h"
 #include "service_util.h"
 
 namespace OHOS {
@@ -72,7 +73,7 @@ public:
     void ReadCharacteristicByUuid(const Uuid &uuid, int32_t startHandle = 0x0001, int32_t endHandle = 0xFFFF);
     void WriteCharacteristic(uint16_t handle, std::vector<uint8_t> value);
     void WriteCharacteristicNoRespond(uint16_t handle, std::vector<uint8_t> value,
-        std::shared_ptr<utility::Semaphore> semaphore);
+        std::shared_ptr<GattSyncResult> result);
     void ReadDescriptor(uint16_t handle);
     void WriteDescriptor(uint16_t handle, const std::vector<uint8_t> &value);
     void RequestExchangeMtu(int mtu);
@@ -101,6 +102,11 @@ public:
         return connState_;
     }
 
+    inline bool IsCongested(void) const
+    {
+        return congested_.load(std::memory_order_acquire);
+    }
+
     void ConnectCallback(
         int connId, int status, int clientIf, const STACK::RawAddress &bda) override;
     void DisconnectCallback(
@@ -115,6 +121,7 @@ public:
     void ReadDescriptorCallback(int connId, int status, const btgatt_read_params_t &data) override;
     void WriteDescriptorCallback(int connId, int status, uint16_t handle) override;
     void ConfigureMtuCallback(int connId, int status, int mtu) override;
+    void CongestionCallback(int connId, bool congested) override;
     void GetGattDbCallback(int connId, const btgatt_db_element_t *db, int count) override;
     void ConnUpdatedCallback(int connId, uint16_t interval, uint16_t latency, uint16_t timeout,
         uint8_t status) override;
@@ -154,7 +161,8 @@ private:
     // Caches the value transferred in WriteDescriptor and WriteCharacteristic.
     std::vector<uint8_t> cacheValue_;
 
-    std::shared_ptr<utility::Semaphore> writeNoRespondSem_ {nullptr};
+    std::shared_ptr<GattSyncResult> writeNoRespondResult_ {nullptr};
+    std::atomic<bool> congested_ {false};
 };
 }  // namespace bluetooth
 }  // namespace OHOS

@@ -102,7 +102,7 @@ struct GattServerService::impl : public GattServiceBase {
     void RegisterApplicationInThread(std::weak_ptr<IGattServerCallback> callback,
         std::shared_ptr<std::promise<int>> promise, uint32_t tokenId, int32_t pid);
     void NotifyClient(const GattDevice &device, uint16_t handle, std::vector<uint8_t> value);
-    void NotifyClientNoCfm(const GattDevice &device, uint16_t handle, std::vector<uint8_t> value);
+    int NotifyClientNoCfm(const GattDevice &device, uint16_t handle, std::vector<uint8_t> value);
 
     std::list<std::shared_ptr<GattServerApplication>>::iterator GetApplicationIter(int appId)
     {
@@ -607,28 +607,31 @@ void GattServerService::impl::NotifyClient(const GattDevice &device, uint16_t ha
         });
 }
 
-void GattServerService::impl::NotifyClientNoCfm(const GattDevice &device, uint16_t handle, std::vector<uint8_t> value)
+int GattServerService::impl::NotifyClientNoCfm(const GattDevice &device, uint16_t handle, std::vector<uint8_t> value)
 {
     // It need lock because this function will be called in multi thread.
     std::lock_guard<std::mutex> lock(notifyNoCfmMutex);
 
-    auto semaphore = std::make_shared<utility::Semaphore>(0);
+    auto result = std::make_shared<GattSyncResult>();
     DoInGattThread(
-        [this, handle, device, semaphore, value = std::move(value)]() {
+        [this, handle, device, result, value = std::move(value)]() {
             auto iter = GetApplicationIter(handle);
             if (iter != servers.end()) {
-                (*iter)->NotifyClientNoCfm(device.addr_, handle, std::move(value), semaphore);
+                (*iter)->NotifyClientNoCfm(device.addr_, handle, std::move(value), result);
             }
         });
 
-    if (!semaphore->WaitForMs(WAIT_TIMEOUT_MS)) {
+    if (!result->WaitDone(WAIT_TIMEOUT_MS)) {
         HILOGE("timeout");
     }
+    return result->GetStatus();
 }
 
-int GattServerService::NotifyClient(const GattDevice &device, Characteristic &characteristic, bool needConfirm)
+int GattServerService::NotifyClient(const GattDevice &device, Characteristic &characteristic, bool needConfirm,
+    bool isCongestionReportEnabled)
 {
-    HILOGD("handle: %{public}#x, needConfirm: %{public}d", characteristic.handle_, needConfirm);
+    HILOGD("handle: %{public}#x, needConfirm: %{public}d, isCongestionReportEnabled: %{public}d",
+        characteristic.handle_, needConfirm, static_cast<int>(isCongestionReportEnabled));
     if (!pimpl->InRunningState()) {
         HILOGE("GattServerService is not start up.");
         return GattStatus::REQUEST_NOT_SUPPORT;
@@ -639,7 +642,11 @@ int GattServerService::NotifyClient(const GattDevice &device, Characteristic &ch
     if (needConfirm) {
         pimpl->NotifyClient(device, characteristic.handle_, std::move(value));
     } else {
-        pimpl->NotifyClientNoCfm(device, characteristic.handle_, std::move(value));
+        int cbRet = pimpl->NotifyClientNoCfm(device, characteristic.handle_, std::move(value));
+        if (isCongestionReportEnabled && cbRet == GattStatus::GATT_CONGESTION) {
+            HILOGE("connection is congested, data not sent");
+            return GattStatus::GATT_CONGESTION;
+        }
     }
 
     return GattStatus::GATT_SUCCESS;

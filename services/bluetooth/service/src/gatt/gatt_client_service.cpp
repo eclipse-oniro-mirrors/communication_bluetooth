@@ -38,7 +38,6 @@
 #include "hw_bt_chr.h"
 #include "hw_bt_hwif.h"
 #include "log.h"
-#include "semaphore_utils.h"
 #include "thread_util.h"
 #include "permission_manager.h"
 #include "ipc_skeleton.h"
@@ -112,13 +111,18 @@ struct GattClientService::impl : public GattServiceBase {
         return std::find_if(clients.begin(), clients.end(),
             [device](const std::shared_ptr<GattClientApplication> app) { return app->GetAddress() == device;});
     }
+    bool IsCongested(int appId)
+    {
+        auto iter = GetApplicationIter(appId);
+        return iter != clients.end() && (*iter)->IsCongested();
+    }
 
     void RegisterApplication(std::weak_ptr<IGattClientCallback> callback, const RawAddress &addr, uint8_t transport,
         std::shared_ptr<std::promise<int>> promise, bool isShared);
     void RegisterClientCallback(int status, int clientIf, const GattClientServiceRegisterObserver::Context &context);
 
     void WriteCharacteristic(int appId, uint16_t handle, std::vector<uint8_t> value);
-    void WriteCharacteristicNoRespond(int appId, uint16_t handle, std::vector<uint8_t> value);
+    int WriteCharacteristicNoRespond(int appId, uint16_t handle, std::vector<uint8_t> value);
 
     // global mutex
     std::mutex mutex;
@@ -561,32 +565,38 @@ void GattClientService::impl::WriteCharacteristic(int appId, uint16_t handle, st
         });
 }
 
-void GattClientService::impl::WriteCharacteristicNoRespond(int appId, uint16_t handle, std::vector<uint8_t> value)
+int GattClientService::impl::WriteCharacteristicNoRespond(int appId, uint16_t handle, std::vector<uint8_t> value)
 {
     // It need lock because this function will be called in multi thread.
     std::lock_guard<std::mutex> lock(writeMutex);
 
-    auto semaphore = std::make_shared<utility::Semaphore>(0);
+    auto result = std::make_shared<GattSyncResult>();
 
     DoInGattThread(
-        [this, appId, handle, semaphore, value = std::move(value)]() {
+        [this, appId, handle, result, value = std::move(value)]() {
             auto iter = GetApplicationIter(appId);
             if (iter != clients.end()) {
-                (*iter)->WriteCharacteristicNoRespond(handle, std::move(value), semaphore);
+                (*iter)->WriteCharacteristicNoRespond(handle, std::move(value), result);
             }
         });
 
-    if (!semaphore->WaitForMs(WAIT_TIMEOUT_MS)) {
+    if (!result->WaitDone(WAIT_TIMEOUT_MS)) {
         HILOGE("timeout");
     }
+    return result->GetStatus();
 }
 
-int GattClientService::WriteCharacteristic(int appId, Characteristic &characteristic, bool withoutRespond)
+int GattClientService::WriteCharacteristic(
+    int appId, Characteristic &characteristic, bool withoutRespond, bool isCongestionReportEnabled)
 {
-    HILOGD("appId: %{public}d, handle: %{public}#x, withoutRespond: %{public}d",
-        appId, characteristic.handle_, withoutRespond);
+    HILOGD("appId: %{public}d, handle: %{public}#x, withoutRespond: %{public}d, isCongestionReportEnabled: %{public}d",
+        appId, characteristic.handle_, withoutRespond, static_cast<int>(isCongestionReportEnabled));
     if (!pimpl->CheckRunningStateAndAppId(appId)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
+    }
+    if (isCongestionReportEnabled && pimpl->IsCongested(appId)) {
+        HILOGE("appId: %{public}d connection is congested, drop the write", appId);
+        return Bluetooth::BT_ERR_GATT_CONNECTION_CONGESTED;
     }
     ControlInterceptMessage msg {
         .addr = pimpl->GetAddressByAppId(appId),
@@ -600,7 +610,11 @@ int GattClientService::WriteCharacteristic(int appId, Characteristic &characteri
     const uint8_t *p = characteristic.value_.get();
     std::vector<uint8_t> value(p, p + characteristic.length_);
     if (withoutRespond) {
-        pimpl->WriteCharacteristicNoRespond(appId, characteristic.handle_, std::move(value));
+        int cbRet = pimpl->WriteCharacteristicNoRespond(appId, characteristic.handle_, std::move(value));
+        if (isCongestionReportEnabled && cbRet == GattStatus::GATT_CONGESTION) {
+            HILOGE("appId: %{public}d write callback reported congestion", appId);
+            return Bluetooth::BT_ERR_GATT_CONNECTION_CONGESTED;
+        }
     } else {
         pimpl->WriteCharacteristic(appId, characteristic.handle_, std::move(value));
     }

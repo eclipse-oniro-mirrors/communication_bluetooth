@@ -85,7 +85,9 @@ static bthwif_interface_t g_btHwIfTest = {
     .size = sizeof(g_btHwIfTest),
     .Init = HwIfInitMock,
     .hwConnAttrSet = HwConnAttrSetMock,
+#ifdef COMM_PROTOCOL_RESOURCE_MGR_ENABLE
     .hwGetBrTransTxRxRate = HwGetBrTransTxRxRate,
+#endif
 };
 } // extern "C"
 
@@ -740,11 +742,11 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_WriteCharacteristicN
         .WillOnce(Return(BT_STATUS_SUCCESS));
     std::vector<uint8_t> value;
     uint16_t handle = 1;
-    std::shared_ptr<utility::Semaphore> semaphore = std::make_shared<utility::Semaphore>(0);
-    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, semaphore);
-    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, semaphore);
+    std::shared_ptr<GattSyncResult> result = std::make_shared<GattSyncResult>();
+    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, result);
+    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, result);
     gattClientApplication_->btIfGattClient_ = nullptr;
-    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, semaphore);
+    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, result);
     HILOGI("gatt_client_application_WriteCharacteristicNoRespond_001 end");
 }
 

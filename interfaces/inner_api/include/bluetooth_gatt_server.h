@@ -146,6 +146,16 @@ public:
     virtual void OnMtuUpdate(const BluetoothRemoteDevice &device, int mtu)
     {}
     /**
+     * @brief The callback function to notify GATT flow control congestion state changed.
+     *
+     * @param device Remote device object.
+     * @param congested Whether the connection is congested.
+     * @since 26
+     *
+     */
+    virtual void OnCongestionChanged(const BluetoothRemoteDevice &device, bool congested)
+    {}
+    /**
      * @brief The callback function to notify characteristic changed.
      *
      * @param device Remote device object.
@@ -316,7 +326,8 @@ public:
      *
      */
     int NotifyCharacteristicChanged(
-        const BluetoothRemoteDevice &device, const GattCharacteristic &characteristic, bool confirm);
+        const BluetoothRemoteDevice &device, const GattCharacteristic &characteristic, bool confirm,
+        bool isCongestionReportEnabled = false);
     /**
      * @brief The function to send responce.
      *
