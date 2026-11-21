@@ -1377,6 +1377,8 @@ ohos_unittest("btfw_common_util_test") {
 ohos_unittest("btfw_bluetooth_device_battery_manager_test") {
   module_out_path = module_output_path
   sources = [ "bluetooth_device_battery_manager_test.cpp" ]
+  # vendor_interface.h/bt_vendor.h: extern "C" APIs returning std types
+  cflags_cc = ["-Wno-return-type-c-linkage",]
 
   configs = [
     ":btservice_public_config",
