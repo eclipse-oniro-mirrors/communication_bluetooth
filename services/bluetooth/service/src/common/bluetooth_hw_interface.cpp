@@ -33,7 +33,6 @@
 #include "hw_bt_hwif.h"
 #include "bluetooth_device.h"
 #include "adapter_manager.h"
-#include "bluetooth_utils.h"
 #include "util/safe_vector.h"
 #include "thread_util.h"
 #include "refuse_play_helper.h"
@@ -1057,7 +1056,7 @@ void HwHiechoOutput(uint8_t echoType, const std::vector<uint8_t> &payload, uint1
     RawAddress rawAddress = RawAddress::ConvertToString(addrVec.data());
     std::string address = rawAddress.GetAddress();
 
-    HILOGI("HwHiechoOutput: a2dpOp=%{public}u, addr=%{public}s", a2dpOp, GET_ENCRYPT_RAW_ADDR(rawAddress));
+    HILOGI("HwHiechoOutput: a2dpOp=%{public}u, addr=%{public}s", a2dpOp, GET_ENCRYPT_ADDR(rawAddress));
 
 #ifdef BLUETOOTH_CAR_POLICY_FEATURE
     CarPolicyManager::GetInstance().OnHiechoNotifyOutputPath(a2dpOp, address);
