@@ -1023,6 +1023,14 @@ static napi_status CheckWriteDescriptorValueEx(napi_env env, napi_callback_info 
 
 napi_value NapiGattClient::WriteDescriptorValueEx(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_SERVICE_DISCONNECTED, BT_ERR_OPERATION_BUSY, BT_ERR_INTERNAL_ERROR, BT_ERR_GATT_WRITE_NOT_PERMITTED,
+        BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED, BT_ERR_GATT_CONNECTION_CONGESTED,
+        BT_ERR_GATT_CONNECTION_NOT_ENCRYPTED, BT_ERR_GATT_CONNECTION_NOT_AUTHENTICATED,
+        BT_ERR_GATT_CONNECTION_NOT_AUTHORIZED
+    };
+    NAPI_BT_CONTEXT(env, "ble.GattClientDevice.WriteDescriptorValueEx", validErrCodes);
     HILOGI("enter");
     NapiGattClient* client = nullptr;
     GattDescriptor* descriptor = nullptr;
@@ -1042,7 +1050,7 @@ napi_value NapiGattClient::WriteDescriptorValueEx(napi_env env, napi_callback_in
         }
         return NapiAsyncWorkRet(ret);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     bool success = client->GetCallback()->asyncWorkMap_.TryPush(GATT_CLIENT_WRITE_DESCRIPTOR, asyncWork);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, success, BT_ERR_INTERNAL_ERROR);

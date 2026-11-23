@@ -130,6 +130,12 @@ void NapiAsyncWork::Info::Complete(void)
         }
         napiAsyncWork->napiAsyncCallback_->CallFunction(errCode, object, errMsg);
     }
+
+    // 错误/无回调分支：把异步任务从 map 摘掉，让打点对象随后销毁并上报 HA 事件。
+    // 成功等待回调分支在上面已 return，不会走到这里（由服务回调或超时兜底释放）。
+    if (napiAsyncWork->releaseFunc_) {
+        napiAsyncWork->releaseFunc_();
+    }
 }
 
 void NapiAsyncWork::Run(void)
