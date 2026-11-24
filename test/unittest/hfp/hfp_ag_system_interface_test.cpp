@@ -529,6 +529,62 @@ HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSlotId_001, TestSi
 }
 
 /*
+ * @tc.number: Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001
+ * @tc.name: GetSimLabelFromCallHistory
+ * @tc.desc: Verify that when no call history record is found, GetSimLabelFromCallHistory returns false
+ *           and leaves the caller-initialized invalid simType/simIndex unchanged.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001 start");
+
+    std::string number = "00000000000";
+    int32_t simType = -1;
+    int32_t simIndex = -1;
+    EXPECT_FALSE(hfpAgInterface_->GetSimLabelFromCallHistory(number, simType, simIndex));
+    EXPECT_EQ(simType, -1);
+    EXPECT_EQ(simIndex, -1);
+
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002
+ * @tc.name: GetSimLabelFromCallHistory
+ * @tc.desc: Verify that an empty number returns false and leaves the caller-initialized
+ *           invalid simType/simIndex unchanged.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002 start");
+
+    std::string number;
+    int32_t simType = -1;
+    int32_t simIndex = -1;
+    EXPECT_FALSE(hfpAgInterface_->GetSimLabelFromCallHistory(number, simType, simIndex));
+    EXPECT_EQ(simType, -1);
+    EXPECT_EQ(simIndex, -1);
+
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_system_interface_GetSlotId_002
+ * @tc.name: GetSlotId
+ * @tc.desc: Verify that GetSlotId falls back to HFP_INVALID_VALUE when the sim label is not found
+ *           in the call history, instead of resolving a slot id from an invalid label.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSlotId_002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetSlotId_002 start");
+
+    std::string number;
+    EXPECT_EQ(hfpAgInterface_->GetSlotId(number), -1);
+
+    HILOGI("Hfp_Ag_system_interface_GetSlotId_002 end");
+}
+
+/*
  * @tc.number: Hfp_Ag_system_interface_GetIndexForCall_001
  * @tc.name: GetIndexForCall
  * @tc.desc:

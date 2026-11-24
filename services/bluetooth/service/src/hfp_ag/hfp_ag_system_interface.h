@@ -375,10 +375,26 @@ private:
 
 #ifdef BLUETOOTH_HFP_AG_ENABLE
     /**
-     * @brief Obtains the slot ID of the phone number when the Bluetooth peripheral makes a call.
+     * @brief Queries the sim label (sim_type, sim_index) of the number from the call history.
+     *        (simType, simIndex) forms a SimLabel: simType distinguishes physical SIM from
+     *        virtual eSIM, and simIndex is the index of the card among cards of the same type
+     *        (which card it is).
      *
      * @param number The number of the call.
-     * @return Returns the SIM card ID of the phone number. 0: SIM1; 1: SIM2.
+     * @param simType The queried sim type of the number, distinguishing physical SIM or eSIM.
+     *        The caller initializes it to HFP_INVALID_VALUE; unchanged on failure.
+     * @param simIndex The queried sim index of the number, indicating which card it is.
+     *        The caller initializes it to HFP_INVALID_VALUE; unchanged on failure.
+     * @return Returns <b>true</b> if a valid sim label is found; returns <b>false</b> otherwise.
+     */
+    bool GetSimLabelFromCallHistory(const std::string &number, int32_t &simType, int32_t &simIndex) const;
+
+    /**
+     * @brief Obtains the slot ID of the phone number from its sim label (sim_type, sim_index)
+     *        in the call history, so the call is placed on the same SIM card recorded in the history.
+     *
+     * @param number The number of the call.
+     * @return Returns the 0-based slot ID, or -1 if no record, label missing or card unavailable.
      */
     int GetSlotId(const std::string &number) const;
 
