@@ -75,7 +75,7 @@ namespace bluetooth {
 const uint64_t DELAY_HFP_REACH_MAX_CONNECT = 1000;
 const uint64_t DELAY_TO_RETRY_CONNECT = 500;
 const uint64_t DELAY_CONNECT_VOIP_SCO = 1000;
-const uint64_t DELAY_CALL_STATE = 100;
+const uint64_t DELAY_CALL_STATE = 300;
 const uint64_t DELAY_CONNECT_CELLULAR_SCO = 1000;
 using namespace OHOS::Bluetooth;
 HfpAgService::HfpAgService() : utility::Context(PROFILE_NAME_HFP_AG, "1.7.1")
@@ -1338,7 +1338,8 @@ void HfpAgService::SendCallStateEvent(bool isDelay, int64_t delayTime, const Hfp
     const std::string &taskName)
 {
     if (isDelay) {
-        HILOGI("delay CIEV 2 0 1s, address:%{public}s", GET_ENCRYPT_STR_ADDR(activeAddr_));
+        HILOGI("delay CIEV, delay:%{public}dms, address:%{public}s",
+            static_cast<int>(delayTime), GET_ENCRYPT_STR_ADDR(activeAddr_));
         ThreadUtil::GetInstance().PostTask(THREAD_ID_HFP, [this, curEvent]() { this->PostEvent(curEvent); },
             delayTime, taskName);
     } else {
