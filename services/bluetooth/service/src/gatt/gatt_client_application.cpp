@@ -105,7 +105,6 @@ void GattClientApplication::ConnectCallback(
     CarKey::CarKeyProcessLogReport(CarKey::GATT_CONNECTED, bda.ToString());
     connId_ = connId;
     connState_ = static_cast<int>(BTConnectState::CONNECTED);
-    congested_.store(false, std::memory_order_release);
     BluetoothStateManager::GetInstance()->AddDeviceProfileConnectState(
         PROFILE_NAME_GATT_CLIENT, bda.ToString(), BTConnectState::CONNECTED);
     WPTR_CBACK(callback_, OnConnectionStateChanged, GattStatus::GATT_SUCCESS, connState_,
@@ -176,7 +175,6 @@ void GattClientApplication::DisconnectCallback(
         "BLEPROFILEDISCONNECTTIME");
     connId_ = GATT_INVALID_CONN_ID;
     connState_ = static_cast<int>(BTConnectState::DISCONNECTED);
-    congested_.store(false, std::memory_order_release);
     WPTR_CBACK(callback_, OnConnectionStateChanged, GattStatus::GATT_SUCCESS, connState_,
         ServiceUtil::AddrFromStack(bda), convertReason, reasonMessage);
 }
@@ -636,7 +634,6 @@ void GattClientApplication::CongestionCallback(int connId, bool congested)
         return;
     }
     HILOGI("connId: %{public}d, congested: %{public}d", connId, static_cast<int>(congested));
-    congested_.store(congested, std::memory_order_release);
     WPTR_CBACK(callback_, OnCongestionChanged, congested);
 }
 

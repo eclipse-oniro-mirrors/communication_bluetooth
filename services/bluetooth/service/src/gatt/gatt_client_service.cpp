@@ -111,11 +111,6 @@ struct GattClientService::impl : public GattServiceBase {
         return std::find_if(clients.begin(), clients.end(),
             [device](const std::shared_ptr<GattClientApplication> app) { return app->GetAddress() == device;});
     }
-    bool IsCongested(int appId)
-    {
-        auto iter = GetApplicationIter(appId);
-        return iter != clients.end() && (*iter)->IsCongested();
-    }
 
     void RegisterApplication(std::weak_ptr<IGattClientCallback> callback, const RawAddress &addr, uint8_t transport,
         std::shared_ptr<std::promise<int>> promise, bool isShared);
@@ -593,10 +588,6 @@ int GattClientService::WriteCharacteristic(
         appId, characteristic.handle_, withoutRespond, static_cast<int>(isCongestionReportEnabled));
     if (!pimpl->CheckRunningStateAndAppId(appId)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
-    }
-    if (isCongestionReportEnabled && pimpl->IsCongested(appId)) {
-        HILOGE("appId: %{public}d connection is congested, drop the write", appId);
-        return Bluetooth::BT_ERR_GATT_CONNECTION_CONGESTED;
     }
     ControlInterceptMessage msg {
         .addr = pimpl->GetAddressByAppId(appId),

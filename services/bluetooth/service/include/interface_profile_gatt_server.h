@@ -245,7 +245,10 @@ public:
      * @param device Remote device object.
      * @param characteristic Characteristic object.
      * @param needConfirm Confirm need status.
-     * @return int api accept status.
+     * @param isCongestionReportEnabled Whether to report GATT flow control congestion. When true,
+     *        the call returns GATT_CONGESTION if the connection is congested during the notify.
+     * @return int api accept status. Returns GATT_CONGESTION when the congestion report is enabled
+     *         and the connection is congested.
      * @since 6
      *
      */

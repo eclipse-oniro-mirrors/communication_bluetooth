@@ -102,11 +102,6 @@ public:
         return connState_;
     }
 
-    inline bool IsCongested(void) const
-    {
-        return congested_.load(std::memory_order_acquire);
-    }
-
     void ConnectCallback(
         int connId, int status, int clientIf, const STACK::RawAddress &bda) override;
     void DisconnectCallback(
@@ -162,7 +157,6 @@ private:
     std::vector<uint8_t> cacheValue_;
 
     std::shared_ptr<GattSyncResult> writeNoRespondResult_ {nullptr};
-    std::atomic<bool> congested_ {false};
 };
 }  // namespace bluetooth
 }  // namespace OHOS

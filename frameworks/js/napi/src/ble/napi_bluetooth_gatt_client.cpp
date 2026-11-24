@@ -911,7 +911,7 @@ int NapiGattClient::GattStatusFromService(int status)
 
 #ifdef BLUETOOTH_API_SINCE_10
 
-struct NapiWriteCharParams {
+struct NapiWriteCharacteristicParams {
     GattCharacteristic *characteristic {nullptr};
     NapiGattClient *gattClient {nullptr};
     std::vector<uint8_t> value {};
@@ -919,7 +919,7 @@ struct NapiWriteCharParams {
 };
 
 static napi_status CheckWriteCharacteristicValueEx(napi_env env, napi_callback_info info,
-    NapiWriteCharParams &outParams)
+    NapiWriteCharacteristicParams &outParams)
 {
     size_t argc = ARGS_SIZE_THREE;
     napi_value argv[ARGS_SIZE_THREE] = {0};
@@ -960,7 +960,7 @@ napi_value NapiGattClient::WriteCharacteristicValueCommon(napi_env env, napi_cal
     NAPI_BT_CONTEXT(env, apiName, validErrCodes);
     NapiAsyncType asyncType = GATT_CLIENT_WRITE_CHARACTER;
 
-    NapiWriteCharParams params {};
+    NapiWriteCharacteristicParams params {};
     auto status = CheckWriteCharacteristicValueEx(env, info, params);
     NAPI_BT_ASSERT_RETURN_FALSE_VERIFY(env, status != napi_arraybuffer_expected, BT_ERR_CHARACTER_VALUE_ERROR);
     NAPI_BT_ASSERT_RETURN_FALSE(env, status == napi_ok && params.characteristic && params.gattClient,

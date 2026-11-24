@@ -321,6 +321,7 @@ public:
      * @param device Remote device object.
      * @param characteristic Characteristic object.
      * @param confirm Confirm the change.
+     * @param isCongestionReportEnabled Whether to report GATT flow control congestion.
      * @return int    api accept status.
      * @since 6
      *

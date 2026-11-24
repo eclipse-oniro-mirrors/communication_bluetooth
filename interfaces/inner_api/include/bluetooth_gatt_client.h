@@ -445,6 +445,7 @@ public:
      *
      * @param characteristic characteristic object.
      * @param isWithContext bool flag to identify WriteCharacteristic and WriteCharacteristicWithContext.
+     * @param isCongestionReportEnabled Whether to report GATT flow control congestion.
      * @return int write characteristic.
      * @since 23
      *
@@ -466,7 +467,7 @@ public:
      *
      * @param characteristic characteristic object.
      * @param value characteristic value.
-     * @param isWithContext bool flag to identify WriteCharacteristic and WriteCharacteristicWithContext.
+     * @param isCongestionReportEnabled Whether to report GATT flow control congestion.
      * @return int write characteristic.
      * @since 23
      *
