@@ -206,7 +206,7 @@ napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
     napi_value resource = nullptr;
     napi_create_string_utf8(env, "SppConnect", NAPI_AUTO_LENGTH, &resource);
 
-    napi_create_async_work(
+    napi_status createStatus = napi_create_async_work(
         env, nullptr, resource,
         [](napi_env env, void* data) {
             HILOGI("SppConnect execute");
@@ -217,6 +217,15 @@ napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
             HandleSppConnectResult(env, static_cast<SppConnectCallbackInfo*>(data));
         },
         static_cast<void*>(callbackInfo), &callbackInfo->asyncWork_);
+    if (createStatus != napi_ok) {
+        HILOGE("SppConnect napi_create_async_work failed");
+        if (callbackInfo->haUtils_) {
+            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
+        delete callbackInfo;
+        callbackInfo = nullptr;
+        return NapiGetUndefinedRet(env);
+    }
     if (napi_queue_async_work(env, callbackInfo->asyncWork_) != napi_ok) {
         HILOGE("SppConnect napi_queue_async_work failed");
         napi_delete_async_work(env, callbackInfo->asyncWork_);

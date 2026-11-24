@@ -51,8 +51,8 @@ void NapiGattServer::DefineGattServerJSClass(napi_env env)
 {
     napi_property_descriptor gattserverDesc[] = {
 #ifdef BLUETOOTH_API_SINCE_10
-        // 新模块下 notifyCharacteristicChanged 走 NotifyCharacteristicChangedEx 实现，HA 打点由该函数内的
-        // 事件名 ble.GattServer.NotifyCharacteristicChangedEx 上报，本函数 NotifyCharacteristicChanged 在新模块无入口。
+        // In the new module, notifyCharacteristicChanged is served by NotifyCharacteristicChangedEx,
+        // whose HA trace uses event name ble.GattServer.NotifyCharacteristicChangedEx; this function has no entry here.
         DECLARE_NAPI_FUNCTION("notifyCharacteristicChanged", NotifyCharacteristicChangedEx),
         DECLARE_NAPI_FUNCTION("setPhy", SetPhy),
         DECLARE_NAPI_FUNCTION("readPhy", ReadPhy),
@@ -60,7 +60,8 @@ void NapiGattServer::DefineGattServerJSClass(napi_env env)
 #else
         DECLARE_NAPI_FUNCTION("startAdvertising", StartAdvertising),
         DECLARE_NAPI_FUNCTION("stopAdvertising", StopAdvertising),
-        // 旧模块下 notifyCharacteristicChanged 走本函数，HA 打点由 BT_MODULE_NAME 前缀 + .GattServer.NotifyCharacteristicChanged 上报。
+        // In the old module, notifyCharacteristicChanged is served by this function, whose HA trace
+        // uses BT_MODULE_NAME prefix + .GattServer.NotifyCharacteristicChanged.
         DECLARE_NAPI_FUNCTION("notifyCharacteristicChanged", NotifyCharacteristicChanged),
 #endif
         DECLARE_NAPI_FUNCTION("addService", AddService),

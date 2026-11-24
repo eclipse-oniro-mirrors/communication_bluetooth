@@ -598,8 +598,8 @@ static napi_value GetProfileConnectionStateInner(napi_env env, napi_callback_inf
 
 napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
 {
-    // 该入口承载废弃别名 getProfileConnState（新老模块均导出），事件名单独记为 GetProfileConnState，
-    // 与 getProfileConnectionState 区分，避免旧模块下两个 JS 名共用一个事件名。
+    // This entry serves the deprecated alias getProfileConnState (exported in both modules); its
+    // event name is recorded separately as GetProfileConnState to avoid sharing with getProfileConnectionState.
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnState", validErrCodes);
     HILOGD("enter");
@@ -609,7 +609,7 @@ napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
 #ifndef BLUETOOTH_API_SINCE_10
 napi_value GetProfileConnectionStateOld(napi_env env, napi_callback_info info)
 {
-    // 旧模块（bluetooth/bluetoothmanager）下 getProfileConnectionState 的入口，独立事件名。
+    // Entry of getProfileConnectionState in the old modules (bluetooth/bluetoothmanager), with a separate event name.
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnectionState", validErrCodes);
     HILOGD("enter");
@@ -619,7 +619,7 @@ napi_value GetProfileConnectionStateOld(napi_env env, napi_callback_info info)
 
 napi_value GetProfileConnectionStateEx(napi_env env, napi_callback_info info)
 {
-    // 新模块（connection）下 getProfileConnectionState 的入口。
+    // Entry of getProfileConnectionState in the new module (connection).
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnectionState", validErrCodes);
     HILOGD("enter");

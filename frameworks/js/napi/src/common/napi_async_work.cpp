@@ -115,6 +115,12 @@ void NapiAsyncWork::Info::Complete(void)
         object = std::make_shared<NapiNativeEmpty>();
     }
 
+    // Erase the async work before invoking the app callback, so a same-type call reissued
+    // inside the error callback won't be erased by this stale entry (erase-by-type).
+    if (napiAsyncWork->releaseFunc_) {
+        napiAsyncWork->releaseFunc_();
+    }
+
     if (napiAsyncWork->napiAsyncCallback_) {
         napiAsyncWork->triggered_ = true;
         auto haUtils = napiAsyncWork->GetHaUtilsPtr();
@@ -129,12 +135,6 @@ void NapiAsyncWork::Info::Complete(void)
             errMsg = result.errMsg;
         }
         napiAsyncWork->napiAsyncCallback_->CallFunction(errCode, object, errMsg);
-    }
-
-    // 错误/无回调分支：把异步任务从 map 摘掉，让打点对象随后销毁并上报 HA 事件。
-    // 成功等待回调分支在上面已 return，不会走到这里（由服务回调或超时兜底释放）。
-    if (napiAsyncWork->releaseFunc_) {
-        napiAsyncWork->releaseFunc_();
     }
 }
 
@@ -204,9 +204,9 @@ void NapiAsyncWork::TimeoutCallback(void)
     HILOGI("enter");
     CallFunction(BT_ERR_TIMEOUT, nullptr);
     if (releaseFunc_) {
-        // 超时后把异步任务从表里摘掉，让打点对象随后销毁并上报；否则这次调用的事件要等下一次同类型调用才会被顶掉。
-        // 残余风险：releaseFunc_ 只按 type 摘表、不校验身份，若超时与同类型新调用在同一窗口内交替，可能误摘新任务。
-        // 彻底消除需给 NapiAsyncWorkMap 增加「按身份删除」接口，本次不动共享框架，仅在此注明。
+        // Erase the async work on timeout so the HA event can be reported; otherwise the
+        // event waits until the next same-type call replaces it. Note releaseFunc_ erases
+        // by type only and does not verify identity.
         releaseFunc_();
     }
 }

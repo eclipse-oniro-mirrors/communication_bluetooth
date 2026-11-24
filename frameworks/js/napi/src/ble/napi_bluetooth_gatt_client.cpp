@@ -1023,13 +1023,7 @@ static napi_status CheckWriteDescriptorValueEx(napi_env env, napi_callback_info 
 
 napi_value NapiGattClient::WriteDescriptorValueEx(napi_env env, napi_callback_info info)
 {
-    std::vector<int32_t> validErrCodes = {
-        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
-        BT_ERR_SERVICE_DISCONNECTED, BT_ERR_OPERATION_BUSY, BT_ERR_INTERNAL_ERROR, BT_ERR_GATT_WRITE_NOT_PERMITTED,
-        BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED, BT_ERR_GATT_CONNECTION_CONGESTED,
-        BT_ERR_GATT_CONNECTION_NOT_ENCRYPTED, BT_ERR_GATT_CONNECTION_NOT_AUTHENTICATED,
-        BT_ERR_GATT_CONNECTION_NOT_AUTHORIZED
-    };
+    std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, "ble.GattClientDevice.WriteDescriptorValueEx", validErrCodes);
     HILOGI("enter");
     NapiGattClient* client = nullptr;

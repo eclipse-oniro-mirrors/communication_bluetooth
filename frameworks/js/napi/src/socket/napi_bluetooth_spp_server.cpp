@@ -152,6 +152,7 @@ static void HandleSppListenResult(napi_env env, SppListenCallbackInfo* callbackI
         server->server_ = callbackInfo->server_;
         NapiSppServer::serverMap.insert(std::make_pair(server->id_, server));
     } else {
+        HILOGI("SppListen execute back listen failed");
         napi_get_undefined(env, &result[PARAM1]);
     }
 
