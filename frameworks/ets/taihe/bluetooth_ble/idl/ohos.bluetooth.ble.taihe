@@ -247,7 +247,7 @@ struct GattPermissions {
 }
 
 union UndefinedType {
-    undefined: @undefined uint;
+    undefined: @undefined unit;
 }
 
 function StopAdvertising(): void;
