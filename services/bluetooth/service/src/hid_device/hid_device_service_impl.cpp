@@ -267,7 +267,7 @@ int HidDeviceServiceImpl::Connect(const RawAddress &device)
     RawAddress hidDevice(device);
     STACK::RawAddress rawAddr = ServiceUtil::AddrToStack(device);
     if (bluetoothHidDeviceInterface == nullptr) {
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
     HILOGI("connect device: %{public}s", GetEncryptAddr(device.GetAddress()).c_str());
     return bluetoothHidDeviceInterface->connect(&rawAddr);
@@ -277,7 +277,7 @@ int HidDeviceServiceImpl::Disconnect(const RawAddress &device)
 {
     if (bluetoothHidDeviceInterface == nullptr) {
         HILOGE("HidDeviceServiceImpl: bluetoothHidInterface is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
     return bluetoothHidDeviceInterface->disconnect();
 }
@@ -292,7 +292,7 @@ int HidDeviceServiceImpl::RegisterHidDevice(BluetoothHidDeviceSdp sdp,  Bluetoot
     SetAppState(true);
     if (bluetoothHidDeviceInterface == nullptr) {
         HILOGE("HidDeviceServiceImpl: bluetoothHidInterface is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
     HILOGI("RegisterHidDevice bundleName = %{public}s", bundleName.c_str());
     hidAppStateObserver_->setBundleName(bundleName);
@@ -305,7 +305,7 @@ int HidDeviceServiceImpl::UnregisterHidDevice()
 {
     if (bluetoothHidDeviceInterface == nullptr) {
         HILOGE("HidDeviceServiceImpl: bluetoothHidInterface is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
     bt_status_t ret = bluetoothHidDeviceInterface->unregister_app();
     if (ret != BT_STATUS_SUCCESS) {
@@ -318,7 +318,7 @@ int32_t HidDeviceServiceImpl::SendReport(int id, const std::vector<uint8_t> &dat
 {
     if (bluetoothHidDeviceInterface == nullptr) {
         HILOGE("HidDeviceServiceImpl: bluetoothHidInterface is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
     uint16_t length = static_cast<uint16_t>(data.size());
     uint8_t *pData = const_cast<uint8_t*>(data.data());
@@ -333,7 +333,7 @@ int32_t HidDeviceServiceImpl::ReplyReport(uint8_t type, int id, const std::vecto
 {
     if (bluetoothHidDeviceInterface == nullptr) {
         HILOGE("HidDeviceServiceImpl: bluetoothHidInterface is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
 
     uint16_t length = static_cast<uint16_t>(data.size());
@@ -350,7 +350,7 @@ int32_t HidDeviceServiceImpl::ReportError(uint8_t type)
 {
     if (bluetoothHidDeviceInterface == nullptr) {
         HILOGE("HidDeviceServiceImpl: bluetoothHidInterface is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
     bt_status_t ret = bluetoothHidDeviceInterface->report_error(type);
     if (ret != BT_STATUS_SUCCESS) {

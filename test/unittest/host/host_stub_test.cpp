@@ -225,6 +225,21 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00100, T
     HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00100 end");
 }
 
+/**
+ * @tc.number: GetVirtualAddressByHashInner_00200
+ * @tc.name:
+ * @tc.desc: empty request parcel is an IPC failure
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00200, TestSize.Level1)
+{
+    HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00200 start");
+
+    MessageParcel data;
+    MessageParcel reply;
+    int32_t ret = hostServer->GetVirtualAddressByHashInner(data, reply);
+    EXPECT_EQ(ret, BT_ERR_IPC_TRANSACTION_FAILED);
+    HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00200 end");
+}
 
 /**
  * @tc.number: IsValidHashValue_00100

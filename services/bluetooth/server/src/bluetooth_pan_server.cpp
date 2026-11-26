@@ -168,14 +168,16 @@ ErrCode BluetoothPanServer::DeregisterObserver(const sptr<IBluetoothPanObserver>
     CHECK_AND_RETURN_LOG_RET(observer, BT_ERR_INTERNAL_ERROR, "observer is null");
     pimpl->observers_.Deregister(observer);
     pimpl->appContainer_->RemoveRemoteObject(observer->AsObject());
-    pimpl->panService_->DeregisterObserver(*pimpl->observerImp_.get());
+    if (pimpl->panService_ != nullptr) {
+        pimpl->panService_->DeregisterObserver(*pimpl->observerImp_.get());
+    }
     return BT_NO_ERROR;
 }
 
 int32_t BluetoothPanServer::GetDevicesByStates(const std::vector<int32_t> &states,
     std::vector<BluetoothRawAddress>& result)
 {
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     std::vector<bluetooth::RawAddress> serviceDeviceList = pimpl->panService_->GetDevicesByStates(states);
     BluetoothDeviceManager::GetInstance()->ConvertToRandomAddress(serviceDeviceList, result);
     return BT_NO_ERROR;
@@ -183,7 +185,7 @@ int32_t BluetoothPanServer::GetDevicesByStates(const std::vector<int32_t> &state
 
 int32_t BluetoothPanServer::GetDeviceState(const BluetoothRawAddress &device, int32_t &state)
 {
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
     state = pimpl->panService_->GetDeviceState(realAddr);
     HILOGI("addr:%{public}s, res:%{public}d", GET_ENCRYPT_ADDR(device), state);
@@ -193,7 +195,7 @@ int32_t BluetoothPanServer::GetDeviceState(const BluetoothRawAddress &device, in
 int32_t BluetoothPanServer::Connect(const BluetoothRawAddress &device)
 {
     HILOGI("addr:%{public}s", GET_ENCRYPT_ADDR(device));
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
     return pimpl->panService_->Connect(realAddr);
 }
@@ -201,7 +203,7 @@ int32_t BluetoothPanServer::Connect(const BluetoothRawAddress &device)
 int32_t BluetoothPanServer::Disconnect(const BluetoothRawAddress &device)
 {
     HILOGI("addr:%{public}s", GET_ENCRYPT_ADDR(device));
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
     return pimpl->panService_->Disconnect(realAddr);
 }
@@ -209,13 +211,13 @@ int32_t BluetoothPanServer::Disconnect(const BluetoothRawAddress &device)
 int32_t BluetoothPanServer::SetTethering(const bool enable)
 {
     HILOGI("enable:%{public}d", enable);
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     return pimpl->panService_->SetTethering(enable);
 }
 
 int32_t BluetoothPanServer::IsTetheringOn(bool& result)
 {
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     result = pimpl->panService_->IsTetheringOn();
     HILOGI("IsTetheringOn:%{public}d", result);
     return BT_NO_ERROR;
@@ -225,7 +227,7 @@ int32_t BluetoothPanServer::SetConnectStrategy(const BluetoothRawAddress &device
 {
     HILOGI("addr: %{public}s, strategy: %{public}d", GET_ENCRYPT_ADDR(device), strategy);
     CHECK_AND_RETURN_LOG_RET(bluetooth::IsValidAddr(device.GetAddress()), BT_ERR_INVALID_PARAM, "addr is invalid.");
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
     return pimpl->panService_->SetConnectStrategy(realAddr, strategy);
 }
@@ -234,7 +236,7 @@ int32_t BluetoothPanServer::GetConnectStrategy(const BluetoothRawAddress &device
 {
     HILOGI("addr: %{public}s", GET_ENCRYPT_ADDR(device));
     CHECK_AND_RETURN_LOG_RET(bluetooth::IsValidAddr(device.GetAddress()), BT_ERR_INVALID_PARAM, "addr is invalid.");
-    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_INTERNAL_ERROR, "not init");
+    CHECK_AND_RETURN_LOG_RET(pimpl && pimpl->panService_, BT_ERR_PAN_SERVICE_UNAVAILABLE, "not init");
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
     strategy = pimpl->panService_->GetConnectStrategy(realAddr);
     return BT_NO_ERROR;

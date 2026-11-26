@@ -58,7 +58,7 @@ public:
         TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT);
         std::string remoteAddr = std::string(deviceId);
         bool checkRet = CheckDeviceIdParam(remoteAddr);
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(checkRet, BT_ERR_INVALID_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(checkRet, BT_ERR_PAN_INVALID_ADDRESS);
 
         Pan *profile = Pan::GetProfile();
         BluetoothRemoteDevice device(remoteAddr, BT_TRANSPORT_BREDR);
@@ -78,7 +78,7 @@ public:
         TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT);
         std::string remoteAddr = std::string(deviceId);
         bool checkRet = CheckDeviceIdParam(remoteAddr);
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(checkRet, BT_ERR_INVALID_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(checkRet, BT_ERR_PAN_INVALID_ADDRESS);
 
         Pan *profile = Pan::GetProfile();
         BluetoothRemoteDevice device(remoteAddr, BT_TRANSPORT_BREDR);
@@ -98,7 +98,9 @@ public:
         bool result = false;
         int32_t errorCode = profile->IsTetheringOn(result);
         HILOGI("errorCode: %{public}d, result: %{public}d", errorCode, result);
-        if (errorCode == BT_ERR_INTERNAL_ERROR) {
+        // IsTetheringOn does not throw 2900099 in its SDK declaration. Keep the
+        // historical behavior of returning false when the underlying IPC fails.
+        if (errorCode == BT_ERR_INTERNAL_ERROR || IsInnerErrorCode(errorCode)) {
             return false;
         }
         TAIHE_BT_HA_ASSERT_RETURN_VERIFY(errorCode == BT_NO_ERROR, errorCode, false);
@@ -145,7 +147,7 @@ public:
             ::ohos::bluetooth::constant::ProfileConnectionState::from_value(0));
         std::string remoteAddr = std::string(deviceId);
         bool checkRet = CheckDeviceIdParam(remoteAddr);
-        TAIHE_BT_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_INVALID_PARAM,
+        TAIHE_BT_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_PAN_INVALID_ADDRESS,
             ::ohos::bluetooth::constant::ProfileConnectionState::from_value(0));
 
         Pan *profile = Pan::GetProfile();
@@ -196,7 +198,7 @@ public:
             ::ohos::bluetooth::baseProfile::ConnectionStrategy::from_value(0));
         std::string remoteAddr = std::string(deviceId);
         bool checkRet = CheckDeviceIdParam(remoteAddr);
-        TAIHE_BT_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_INVALID_PARAM,
+        TAIHE_BT_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_PAN_INVALID_ADDRESS,
             ::ohos::bluetooth::baseProfile::ConnectionStrategy::from_value(0));
 
         BluetoothRemoteDevice remoteDevice(remoteAddr, BT_TRANSPORT_BREDR);
