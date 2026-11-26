@@ -72,6 +72,8 @@ BleRangeImpl::BleRangeImpl()
 
     cachedMacID_ = (defaultMac_ >> DEFAULT_MAC_ID_BIT) & MAC_MASK_BIT;
     cachedAntID_ = 0; // 初始化，缓存ant为0，代表天线默认态
+
+    StoreRangingAntSwitchInfo(cachedMacID_, cachedAntID_);
     int status = hal_util_load_bt_library(&btInterface_);
     if (status != 0 || btInterface_ == nullptr) {
         HILOGE("Failed to load bt library for antenna switch");
