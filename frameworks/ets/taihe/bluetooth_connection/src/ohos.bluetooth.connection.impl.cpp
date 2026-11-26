@@ -87,21 +87,17 @@ static std::string HexByteToString(uint8_t byte)
     return hexStream.str();
 }
 
-static bool GetAddressWithTypeFromAddress(const std::string &address, uint8_t rawAddressType,
+static void GetAddressWithTypeFromAddress(const std::string &address, uint8_t rawAddressType,
     std::vector<uint8_t> &addressWithType)
 {
     std::string hexAddrStr = std::regex_replace(address, std::regex(":"), "");
     for (size_t i = 0; i + 1 < hexAddrStr.length(); i += HEX_CHAR_PER_BYTE) {
         std::string byteStr = hexAddrStr.substr(i, HEX_CHAR_PER_BYTE);
         unsigned value = 0;
-        std::from_chars_result res = std::from_chars(byteStr.data(), byteStr.data() + byteStr.size(), value, HEX_BASE);
-        if (res.ec != std::errc{} || res.ptr != byteStr.data() + byteStr.size()) {
-            return false;
-        }
+        (void)std::from_chars(byteStr.data(), byteStr.data() + byteStr.size(), value, HEX_BASE);
         addressWithType.push_back(static_cast<uint8_t>(value));
     }
     addressWithType.push_back(rawAddressType);
-    return true;
 }
 
 static std::string BuildAddressStringFromBytes(const std::vector<uint8_t> &addressBytes)
@@ -168,10 +164,7 @@ static OobData ConvertTaiheOobDataToNative(
         rawAddressType = static_cast<uint8_t>(taiheOobData.deviceId.rawAddressType.value().get_value());
     }
     std::vector<uint8_t> addressWithType;
-    if (!GetAddressWithTypeFromAddress(address, rawAddressType, addressWithType)) {
-        HILOGE("Invalid oob address for conversion");
-        return OobData();
-    }
+    GetAddressWithTypeFromAddress(address, rawAddressType, addressWithType);
     nativeOobData.SetAddressWithType(addressWithType);
 
     std::vector<uint8_t> confirmHash;
