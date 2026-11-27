@@ -177,6 +177,7 @@ private:
 
     void BuildGattService(const std::vector<btgatt_db_element_t> &svc, Service &service);
     void ReportAddService(int ret, const Service &service);
+    void ReportGattServerConnectingUe(const RawAddress &addr);
     uint16_t PermissionToStack(int perm);
 
     void RequestReadCallback(const RequestReadCallbackContext &ctx, GattElement type);

@@ -387,6 +387,17 @@ void BluetoothBleAdvertiserServer::AdjustTxPowerForWalletService(const std::stri
     settings.SetTxPower(newTxPower);
 }
 
+void BluetoothBleAdvertiserServer::TryCacheAdvPkgName(int32_t advHandle, const std::string &callingName)
+{
+    int32_t pid = IPCSkeleton::GetCallingPid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
+    if (pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
+        BtChr2g4BleAdvPkgNameSet(advHandle, callingName);
+    } else {
+        HILOGW("skip airtime pkg name, advHandle:%{public}d is not owned by caller", advHandle);
+    }
+}
+
 int BluetoothBleAdvertiserServer::StartAdvertising(const BluetoothBleAdvertiserSettings &settings,
     const BluetoothBleAdvertiserData &advData, const BluetoothBleAdvertiserData &scanResponse, int32_t advHandle,
     uint16_t duration, bool isRawData)
@@ -404,13 +415,7 @@ int BluetoothBleAdvertiserServer::StartAdvertising(const BluetoothBleAdvertiserS
     std::string callingName = PermissionManager::GetCallingName();
     std::string logKey = "(StartAdvertising)callingName:" + callingName;
     HILOGI_ACCUMULATE(logKey, "interval:%d, advHandle:%d", settings.GetInterval(), advHandle);
-    int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
-    if (pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
-        BtChr2g4BleAdvPkgNameSet(advHandle, callingName);
-    } else {
-        HILOGW("skip airtime pkg name, advHandle:%{public}d is not owned by caller", advHandle);
-    }
+    TryCacheAdvPkgName(advHandle, callingName);
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService != nullptr) {
         BleAdvertiserSettingsImpl implSettings = pimpl->CovertImplSettingDataInner(callingName, settings);

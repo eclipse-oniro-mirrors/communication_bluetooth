@@ -57,6 +57,11 @@ ohos_shared_library("btchr") {
      "${bluetooth_config_path}:feature_flags",
   ]
 
+  defines = []
+  if (bluetooth_car_policy_feature_switch) {
+    defines += [ "BLUETOOTH_CAR_POLICY_FEATURE" ]
+  }
+
   include_dirs = [
     "include",
     # "$BT_ROOT/service/src/base",
