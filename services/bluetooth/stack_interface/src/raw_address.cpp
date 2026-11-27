@@ -23,6 +23,8 @@
 
 static_assert(sizeof(RawAddress) == RawAddress::kLength, "RawAddress must be layout-compatible");
 
+constexpr int HEX_BASE = 16;
+
 const RawAddress RawAddress::kAny = RawAddress({0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF});
 const RawAddress RawAddress::kEmpty = RawAddress({0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
 
@@ -107,7 +109,7 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
   const char* end = from.c_str() + from.size();
   for (unsigned int i = 0; i < kLength; ++i) {
     unsigned value = 0;
-    auto result = std::from_chars(ptr, end, value, 16);
+    auto result = std::from_chars(ptr, end, value, HEX_BASE);
     if (result.ec != std::errc{}) {
       return false;
     }

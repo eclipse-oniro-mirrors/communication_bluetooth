@@ -37,6 +37,7 @@ constexpr int HEADSET_SUPPORT_VLINK_PRODUCT_ID_MIN = 0x3500;
 constexpr int HEADSET_SUPPORT_VLINK_PRODUCT_ID_MAX = 0x48ff;
 constexpr int GLASSES_SUPPORT_VLINK_PRODUCT_ID_MIN = 0x1700;
 constexpr int GLASSES_SUPPORT_VLINK_PRODUCT_ID_MAX = 0x18ff;
+constexpr int HEX_BASE = 16;
 
 void ConvertAddr(const unsigned char in[6], std::string &out)
 {
@@ -55,7 +56,7 @@ void GetAddrFromString(std::string in, unsigned char out[6])
     for (unsigned int i = 0; i < in.length(); i++) {
         if (in.at(i) != ':') {
             unsigned value = 0;
-            (void)std::from_chars(in.data() + i, in.data() + in.length(), value, 16);
+            (void)std::from_chars(in.data() + i, in.data() + in.length(), value, HEX_BASE);
             out[j] = static_cast<unsigned char>(value);
             i += 2; // for循环中每轮i值增加2
             j++;
