@@ -1351,7 +1351,7 @@ HWTEST_F(BleRangeImplTest, ble_range_impl_Init_001, TestSize.Level1)
     bleRangeImpl_->StoreRangingAntSwitchInfo(1, 2);
     std::string stale = OHOS::system::GetParameter("persist.bluetooth.ranging_ant_info", "");
     EXPECT_EQ(stale, "1:2");
-    std::unique_ptr<bleRangeImpl_> freshInstance = std::make_unique<BleRangeImpl>();
+    std::unique_ptr<BleRangeImpl> freshInstance = std::make_unique<BleRangeImpl>();
     uint8_t expectedDefaultMacId = (freshInstance->defaultMac_ >> 5) & 0x1;
     auto info = freshInstance->GetRangingAntSwitchInfo();
     EXPECT_EQ(info.macID, expectedDefaultMacId);
