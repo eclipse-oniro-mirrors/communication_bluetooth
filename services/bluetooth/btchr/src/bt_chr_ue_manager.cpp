@@ -16,13 +16,21 @@
 #define LOG_TAG "bt_chr_ue_manager"
 #endif
 
+#include <sys/time.h>
+
+#include <ctime>
+#include <utility>
+
 #include "bt_chr_business_event.h"
 #include "bt_chr_ue_manager.h"
+#include "bt_chr_dft_exception.h"
 #include "bt_chr_dft_statictics.h"
 #include "bt_chr_base.h"
 #include "bt_chr_util.h"
 #include "bluetooth_log.h"
 #include "bt_chr_pkgname_manager.h"
+#include "securec.h"
+#include "thread_util.h"
 
 namespace OHOS {
 namespace bluetooth {
@@ -511,6 +519,117 @@ void BtChrUeManager::WriteContactsSynStatusRecordUe(const std::string &pbapConne
     params.push_back(BtChrEventParam("PBAPCLIENTDISCONNECTED", pbapDisconnected));
     BtChrUeEventWrite(CHR_UE_CONTACTS_SYN_STATUS_RECORD, params);
 }
+
+#ifdef BLUETOOTH_CAR_POLICY_FEATURE
+namespace {
+constexpr int64_t CHR_MS_PER_SEC = 1000;
+constexpr int64_t CHR_US_PER_MS = 1000;
+
+std::string FormatBootTimeMs(int64_t bootMs)
+{
+    if (bootMs <= 0) {
+        return "";
+    }
+    struct timeval tv = {};
+    if (gettimeofday(&tv, nullptr) != 0) {
+        return "";
+    }
+    int64_t wallMs = bootMs + static_cast<int64_t>(tv.tv_sec) * CHR_MS_PER_SEC +
+        tv.tv_usec / CHR_US_PER_MS - static_cast<int64_t>(GetNowTimeMs());
+    if (wallMs < 0) {
+        return "";
+    }
+    time_t sec = static_cast<time_t>(wallMs / CHR_MS_PER_SEC);
+    struct tm localTime = {};
+    if (localtime_r(&sec, &localTime) == nullptr) {
+        return "";
+    }
+    char timeBuf[24] = {};
+    if (strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", &localTime) == 0) {
+        return "";
+    }
+    char result[32] = {};
+    int32_t ms = static_cast<int32_t>(wallMs % CHR_MS_PER_SEC);
+    if (snprintf_s(result, sizeof(result), sizeof(result) - 1, "%s.%03d", timeBuf, ms) < 0) {
+        return "";
+    }
+    return result;
+}
+
+struct ContactsSynUeData {
+    bool connectFailed {false};
+    int32_t connectFailReason {0};
+    int64_t connectingTime {0};
+    int64_t connectedTime {0};
+    int64_t syncStartTime {0};
+    int64_t syncEndTime {0};
+    int64_t disconnectTime {0};
+    bool syncStarted {false};
+    bool syncFailed {false};
+    int32_t syncFailReason {0};
+    std::string addr;
+};
+
+void AppendContactsSyncUeResult(std::vector<BtChrEventParam> &params, const ContactsSynUeData &data)
+{
+    if (!data.syncStarted) {
+        return;
+    }
+    if (!data.syncFailed && data.syncEndTime > 0) {
+        params.emplace_back("SYNCRESULT", static_cast<int32_t>(PBAP_PCE_CHR_RESULT_SUCCESS));
+        params.emplace_back("SYNCFAILREASON", static_cast<int32_t>(PBAP_PCE_SYNC_FAIL_NONE));
+        return;
+    }
+    int32_t failReason = data.syncFailed ? data.syncFailReason : PBAP_PCE_SYNC_FAIL_DISCONNECT;
+    if (failReason <= 0) {
+        failReason = PBAP_PCE_SYNC_FAIL_OBEX_ERR;
+    }
+    params.emplace_back("SYNCRESULT", static_cast<int32_t>(PBAP_PCE_CHR_RESULT_FAIL));
+    params.emplace_back("SYNCFAILREASON", static_cast<int32_t>(failReason));
+}
+
+std::vector<BtChrEventParam> BuildContactsSynUeParams(const ContactsSynUeData &data)
+{
+    std::vector<BtChrEventParam> params;
+    params.emplace_back("PBAPCLIENTCONNECTING", FormatBootTimeMs(data.connectingTime));
+    params.emplace_back("PBAPCLIENTCONNECTED", FormatBootTimeMs(data.connectedTime));
+    params.emplace_back("SYNCSTARTTIME", FormatBootTimeMs(data.syncStartTime));
+    params.emplace_back("SYNCENDTIME", FormatBootTimeMs(data.syncEndTime));
+    params.emplace_back("PBAPCLIENTDISCONNECTED", FormatBootTimeMs(data.disconnectTime));
+    params.emplace_back("CONNRESULT", static_cast<int32_t>(data.connectFailed ?
+        PBAP_PCE_CHR_RESULT_FAIL : PBAP_PCE_CHR_RESULT_SUCCESS));
+    params.emplace_back("CONNFAILREASON", static_cast<int32_t>(data.connectFailed ?
+        data.connectFailReason : PBAP_PCE_CONN_FAIL_NONE));
+    AppendContactsSyncUeResult(params, data);
+    params.emplace_back("BTCOMMON", BtChrGetBtCommonJsonStr(data.addr));
+    return params;
+}
+}  // namespace
+
+void BtChrUeManager::WriteContactsSynStatusRecordCarUe(bool connectFailed, int32_t connectFailReason,
+    int64_t connectingTime, int64_t connectedTime, int64_t syncStartTime, int64_t syncEndTime,
+    int64_t disconnectTime, bool syncStarted, bool syncFailed, int32_t syncFailReason,
+    const std::string &addr)
+{
+    ContactsSynUeData data {
+        connectFailed,
+        connectFailReason,
+        connectingTime,
+        connectedTime,
+        syncStartTime,
+        syncEndTime,
+        disconnectTime,
+        syncStarted,
+        syncFailed,
+        syncFailReason,
+        addr
+    };
+    DoInLowPriorityThread([data = std::move(data)]() {
+        auto params = BuildContactsSynUeParams(data);
+        BtChrCarUeEventWrite(CHR_UE_CONTACTS_SYN_STATUS_RECORD, params);
+    });
+}
+#endif
 
 void BtChrUeManager::WriteScanDelayUe(const std::string &startTime, const std::string &foundTime,
     const std::string &finishedTime)

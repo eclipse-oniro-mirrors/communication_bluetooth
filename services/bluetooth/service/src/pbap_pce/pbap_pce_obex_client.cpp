@@ -934,8 +934,8 @@ void PbapPceObexClient::DownloadContactsAndCallLogs()
     if (session == nullptr) {
         HILOGE("[PbapPceObexClient] DownloadContactsAndCallLogs failed, clientSession_ is null");
         isBatchDownloading_.store(false);
-        // 会话已不存在，按断开归因，避免消费端把默认零值误判成 OBEX 报文错误
-        NotifyDownloadFailed(PBAP_PCE_SYNC_FAIL_DISCONNECT);
+        // 本地会话已失效，使用独立归因，避免与真实对端断连混淆
+        NotifyDownloadFailed(PBAP_PCE_SYNC_FAIL_LOCAL_SESSION);
         return;
     }
 

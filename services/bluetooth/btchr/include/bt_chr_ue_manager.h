@@ -207,6 +207,13 @@ public:
         const std::string &callEnd, const std::string &scoSwitch);
     void WriteContactsSynStatusRecordUe(const std::string &pbapConnecting, const std::string &pbapConnected,
         const std::string &syncStart, const std::string &syncEnd, const std::string &pbapDisconnected);
+#ifdef BLUETOOTH_CAR_POLICY_FEATURE
+    // Car-domain contacts sync event; timestamps are boot-time milliseconds.
+    void WriteContactsSynStatusRecordCarUe(bool connectFailed, int32_t connectFailReason,
+        int64_t connectingTime, int64_t connectedTime, int64_t syncStartTime, int64_t syncEndTime,
+        int64_t disconnectTime, bool syncStarted, bool syncFailed, int32_t syncFailReason,
+        const std::string &addr);
+#endif
     void WriteScanDelayUe(const std::string &startTime, const std::string &foundTime,
         const std::string &finishedTime);
 
