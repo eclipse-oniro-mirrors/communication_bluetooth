@@ -26,6 +26,7 @@ namespace Bluetooth {
 const int NUM_20 = 20;
 int SppServerImpl::count = 0;
 std::map<int, std::shared_ptr<SppServerImpl>> SppServerImpl::serverMap;
+std::mutex SppServerImpl::serverMapMutex_;
 
 int32_t SppServerImpl::SppListen(std::string name, SppOption sppOption, int32_t* errCode)
 {
@@ -41,6 +42,7 @@ int32_t SppServerImpl::SppListen(std::string name, SppOption sppOption, int32_t*
         return -1;
     }
     std::shared_ptr<SppServerImpl> server = std::make_shared<SppServerImpl>();
+    std::lock_guard<std::mutex> lock(serverMapMutex_);
     server->id_ = SppServerImpl::count++;
     server->server_ = server_;
     serverMap.insert(std::make_pair(server->id_, server));
@@ -50,13 +52,21 @@ int32_t SppServerImpl::SppListen(std::string name, SppOption sppOption, int32_t*
 int32_t SppServerImpl::SppAccept(int32_t serverSocket, int32_t* errCode)
 {
     HILOGD("enter");
-    std::shared_ptr<SppServerImpl> server = SppServerImpl::serverMap[serverSocket];
-    if (!server) {
+    std::shared_ptr<SppServerImpl> server = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(serverMapMutex_);
+        auto it = serverMap.find(serverSocket);
+        if (it != serverMap.end()) {
+            server = it->second;
+        }
+    }
+    if (server == nullptr) {
         HILOGE("server is null");
         *errCode = BT_ERR_INVALID_PARAM;
         return -1;
     }
     std::shared_ptr<ServerSocket> server_ = server->server_;
+    // Do not hold the map lock while Accept blocks waiting for a connection.
     std::shared_ptr<ClientSocket> client_ = server_->Accept(NUM_20);
     if (client_ == nullptr) {
         HILOGE("client_ is null");
@@ -64,6 +74,7 @@ int32_t SppServerImpl::SppAccept(int32_t serverSocket, int32_t* errCode)
         return -1;
     }
     std::shared_ptr<SppClientImpl> client = std::make_shared<SppClientImpl>();
+    std::lock_guard<std::mutex> clientLock(SppClientImpl::clientMapMutex_);
     client->id_ = SppClientImpl::count++;
     client->client_ = client_;
     SppClientImpl::clientMap.insert(std::make_pair(client->id_, client));
@@ -87,24 +98,34 @@ int32_t SppServerImpl::SppCloseServerSocket(int32_t socket)
 
     std::shared_ptr<SppServerImpl> server = nullptr;
     std::shared_ptr<SppClientImpl> client = nullptr;
-    if (SppClientImpl::clientMap[socket] != nullptr) {
-        client = SppClientImpl::clientMap[socket];
-        if (client->client_) {
-            client->client_->Close();
-            SppClientImpl::clientMap.erase(socket);
+    {
+        std::lock_guard<std::mutex> clientLock(SppClientImpl::clientMapMutex_);
+        auto clientIt = SppClientImpl::clientMap.find(socket);
+        if (clientIt != SppClientImpl::clientMap.end() && clientIt->second != nullptr) {
+            client = clientIt->second;
+            SppClientImpl::clientMap.erase(clientIt);
         }
-    } else {
-        HILOGE("invalid socket.");
     }
-    if (serverMap[socket] != nullptr) {
-        server = serverMap[socket];
-        if (server->server_) {
-            server->server_->Close();
-            serverMap.erase(socket);
-            isOK = true;
+    {
+        std::lock_guard<std::mutex> serverLock(serverMapMutex_);
+        auto serverIt = serverMap.find(socket);
+        if (serverIt != serverMap.end() && serverIt->second != nullptr) {
+            server = serverIt->second;
+            serverMap.erase(serverIt);
         }
-    } else {
+    }
+    if (client == nullptr && server == nullptr) {
         HILOGE("invalid socket.");
+        return BT_ERR_INVALID_PARAM;
+    }
+    // Close the underlying sockets outside the map locks: Close() is an IPC
+    // call and may block, and it also unblocks a pending Accept()/Read().
+    if (client != nullptr && client->client_) {
+        client->client_->Close();
+    }
+    if (server != nullptr && server->server_) {
+        server->server_->Close();
+        isOK = true;
     }
     return isOK ? 0 : BT_ERR_INVALID_PARAM;
 }

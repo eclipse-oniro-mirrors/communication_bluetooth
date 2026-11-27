@@ -16,6 +16,7 @@
 #define BLUETOOTH_SPP_CLIENT_IMPL_H
 
 #include <map>
+#include <mutex>
 #include <queue>
 #include <thread>
 #include <atomic>
@@ -80,6 +81,7 @@ struct SppClientImpl {
 
     static int count;
     static std::map<int, std::shared_ptr<SppClientImpl>> clientMap;
+    static std::mutex clientMapMutex_;
 
     int id_ = -1;
     std::atomic<SppReadState> readState_ = SppReadState::IDLE;
@@ -87,6 +89,24 @@ struct SppClientImpl {
     std::shared_ptr<ClientSocket> client_ = nullptr;
     std::shared_ptr<BluetoothRemoteDevice> device_ = nullptr;
     std::shared_ptr<std::thread> thread_;
+
+    // callbackInfos_ is written by the app threads (On/Off) and read by the
+    // detached SppRead thread, so every access must take callbackMutex_.
+    std::shared_ptr<CjBluetoothCallbackInfo> GetCallbackInfo(const std::string& type)
+    {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
+        auto it = callbackInfos_.find(type);
+        return (it == callbackInfos_.end()) ? nullptr : it->second;
+    }
+
+    void SetCallbackInfo(const std::string& type, std::shared_ptr<CjBluetoothCallbackInfo> info)
+    {
+        std::lock_guard<std::mutex> lock(callbackMutex_);
+        callbackInfos_[type] = std::move(info);
+    }
+
+private:
+    std::mutex callbackMutex_;
 };
 } // namespace Bluetooth
 } // namespace OHOS
