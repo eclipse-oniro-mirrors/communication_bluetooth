@@ -27,30 +27,49 @@
 namespace OHOS {
 namespace bluetooth {
 constexpr uint8_t IMAGE_SUCCESS = 0;
-constexpr uint32_t IMAGE_SIZE = 200;
-constexpr int32_t DEFAULT_BUFFER_SIZE = 1 * 200 * 200;
+// The cover art is a fixed IMAGE_SIZE * IMAGE_SIZE image, as the BIP native format declares.
+constexpr int32_t IMAGE_SIZE = 200;
+// Max size of the JPEG data packed in GetImageData(). It limits the encoded data instead of the pixel size.
+constexpr int32_t MAX_ENCODED_SIZE = IMAGE_SIZE * IMAGE_SIZE;
+
+// Scale the image to IMAGE_SIZE * IMAGE_SIZE pixels, the same as
+// Bitmap.createScaledBitmap(bitmap, IMAGE_SIZE, IMAGE_SIZE, true) does on the AOSP side.
+static bool ScaleToImageSize(std::shared_ptr<Media::PixelMap> &image)
+{
+    Media::ImageInfo imageInfo;
+    image->GetImageInfo(imageInfo);
+    int32_t width = static_cast<int32_t>(imageInfo.size.width);
+    int32_t height = static_cast<int32_t>(imageInfo.size.height);
+    CHECK_AND_RETURN_LOG_RET(width > 0 && height > 0, false,
+        "invalid image size %{public}d*%{public}d", width, height);
+    if (width == IMAGE_SIZE && height == IMAGE_SIZE) {
+        return true;
+    }
+    int32_t originWidth = width;
+    int32_t originHeight = height;
+    image->scale(static_cast<float>(IMAGE_SIZE) / static_cast<float>(width),
+        static_cast<float>(IMAGE_SIZE) / static_cast<float>(height));
+    // PixelMap::scale() returns no error code, so the result is verified by the scaled size.
+    image->GetImageInfo(imageInfo);
+    width = static_cast<int32_t>(imageInfo.size.width);
+    height = static_cast<int32_t>(imageInfo.size.height);
+    CHECK_AND_RETURN_LOG_RET(width == IMAGE_SIZE && height == IMAGE_SIZE, false,
+        "unexpected scaled image size %{public}d*%{public}d", width, height);
+    HILOGI_TIME_LIMIT(__func__, "CoverArt image %{public}d*%{public}d scaled to %{public}d*%{public}d",
+        originWidth, originHeight, width, height);
+    return true;
+}
 
 CoverArt::CoverArt(const std::shared_ptr<Media::PixelMap> &pixelMap)
 {
-    if (pixelMap != nullptr) {
-        int32_t errorCode = Media::ERR_MEDIA_INVALID_VALUE;
-        std::shared_ptr<Media::PixelMap> image = pixelMap->Clone(errorCode);
-        image_ = std::move(image);
-        if (errorCode != Media::SUCCESS || image_ == nullptr) {
-            HILOGE("clone pixelMap failed");
-            return;
-        }
-        int32_t originalPixelMapBytes = image_->GetByteCount();
-        if (originalPixelMapBytes > DEFAULT_BUFFER_SIZE) {
-            int32_t originSize = originalPixelMapBytes;
-            float scaleRatio = sqrt(
-                static_cast<float>(DEFAULT_BUFFER_SIZE) / static_cast<float>(originalPixelMapBytes));
-            image_->scale(scaleRatio, scaleRatio);
-            originalPixelMapBytes = image_->GetByteCount();
-            HILOGI_TIME_LIMIT(__func__, "CoverArt imgBufferSize exceeds limited: %{public}d scaled to %{public}d",
-                originSize, originalPixelMapBytes);
-        }
+    if (pixelMap == nullptr) {
+        return;
     }
+    int32_t errorCode = Media::ERR_MEDIA_INVALID_VALUE;
+    std::shared_ptr<Media::PixelMap> image = pixelMap->Clone(errorCode);
+    CHECK_AND_RETURN_LOG(errorCode == Media::SUCCESS && image != nullptr, "clone pixelMap failed");
+    CHECK_AND_RETURN_LOG(ScaleToImageSize(image), "scale pixelMap failed");
+    image_ = std::move(image);
 }
 
 std::shared_ptr<Media::PixelMap> CoverArt::GetImage()
@@ -59,26 +78,27 @@ std::shared_ptr<Media::PixelMap> CoverArt::GetImage()
     return image_;
 }
 
-static bool IsDescriptorValid(std::shared_ptr<BipImageDescriptor> &descriptor)
+// The descriptor is valid only when it asks for the JPEG image with exactly the size of the stored
+// image, so that the returned data keeps consistent with the size declared by GetImageProperties().
+static bool IsDescriptorValid(const std::shared_ptr<BipImageDescriptor> &descriptor,
+    const std::shared_ptr<Media::PixelMap> &image)
 {
+    if (descriptor == nullptr || image == nullptr) {
+        return false;
+    }
     std::shared_ptr<BipEncoding> encoding = descriptor->GetEncoding();
     std::shared_ptr<Media::PixelMap> pixel = descriptor->GetPixel();
     if (encoding == nullptr || pixel == nullptr) {
         return false;
     }
-    std::string encodingStr = encoding->GetEncodingStr();
-    if (encodingStr.compare("JPEG") == 0 && pixel->GetWidth() == IMAGE_SIZE && pixel->GetHeight() == IMAGE_SIZE) {
-        return true;
-    }
-    return false;
+    return encoding->GetEncodingStr().compare("JPEG") == 0 &&
+        pixel->GetWidth() == image->GetWidth() && pixel->GetHeight() == image->GetHeight();
 }
 
 std::shared_ptr<Media::PixelMap> CoverArt::GetImage(std::shared_ptr<BipImageDescriptor> &descriptor)
 {
-    if (descriptor == nullptr || !IsDescriptorValid(descriptor)) {
-        return nullptr;
-    }
     std::lock_guard<std::mutex> lock(mutex_);
+    CHECK_AND_RETURN_LOG_RET(IsDescriptorValid(descriptor, image_), nullptr, "descriptor is invalid");
     return image_;
 }
 
@@ -139,14 +159,14 @@ void CoverArt::GetImageData(const std::shared_ptr<Media::PixelMap> image, std::v
 {
     CHECK_AND_RETURN_LOG(image, "image is nullptr");
     Media::ImagePacker pack;
-    std::vector<uint8_t> outputTempVec(DEFAULT_BUFFER_SIZE);
+    std::vector<uint8_t> outputTempVec(MAX_ENCODED_SIZE);
     uint8_t* outputData = outputTempVec.data();
     int64_t packedSize = 0;
     Media::PackOption option; // Encode Option Parameters
     option.format = "image/jpeg";
 
     // start packing
-    uint32_t startpc = pack.StartPacking(outputData, DEFAULT_BUFFER_SIZE, option);
+    uint32_t startpc = pack.StartPacking(outputData, MAX_ENCODED_SIZE, option);
     CHECK_AND_RETURN_LOG(startpc == IMAGE_SUCCESS, "packing image is nullptr");
     // add image data
     pack.AddImage(*image);
@@ -156,7 +176,7 @@ void CoverArt::GetImageData(const std::shared_ptr<Media::PixelMap> image, std::v
         HILOGE("packing image error");
         return;
     }
-    if (packedSize < 0 || (packedSize > DEFAULT_BUFFER_SIZE)) {
+    if (packedSize < 0 || (packedSize > MAX_ENCODED_SIZE)) {
         HILOGE("packed size invalid");
         return;
     }
@@ -167,12 +187,19 @@ void CoverArt::GetImageData(const std::shared_ptr<Media::PixelMap> image, std::v
 std::shared_ptr<BipImageProperties> CoverArt::GetImageProperties()
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    CHECK_AND_RETURN_LOG_RET(image_ != nullptr, nullptr, "image is null");
     std::shared_ptr<BipImageProperties> bipImageProperties = std::make_shared<BipImageProperties>();
     CHECK_AND_RETURN_LOG_RET(bipImageProperties, nullptr, "bip image properties is null");
     std::shared_ptr<BipEncoding> encoding = std::make_shared<BipEncoding>("JPEG");
+    // Declare the size of the image that GetImage() actually returns.
+    Media::ImageInfo imageInfo;
+    image_->GetImageInfo(imageInfo);
+    int32_t width = static_cast<int32_t>(imageInfo.size.width);
+    int32_t height = static_cast<int32_t>(imageInfo.size.height);
+    CHECK_AND_RETURN_LOG_RET(width > 0 && height > 0, nullptr, "invalid image size");
     Media::InitializationOptions options;
-    options.size.width = IMAGE_SIZE;
-    options.size.height = IMAGE_SIZE;
+    options.size.width = width;
+    options.size.height = height;
     std::shared_ptr<Media::PixelMap> pixel = Media::PixelMap::Create(options); // Create an empty pixelmap.
     CHECK_AND_RETURN_LOG_RET(pixel, bipImageProperties, "pixel is null");
 
