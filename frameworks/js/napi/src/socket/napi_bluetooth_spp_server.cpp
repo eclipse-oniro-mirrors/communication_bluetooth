@@ -210,6 +210,9 @@ napi_value NapiSppServer::SppListen(napi_env env, napi_callback_info info)
         if (callbackInfo->haUtils_) {
             callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
         }
+        if (callbackInfo->callback_) {
+            napi_delete_reference(env, callbackInfo->callback_);
+        }
         delete callbackInfo;
         callbackInfo = nullptr;
         return NapiGetUndefinedRet(env);
@@ -220,6 +223,9 @@ napi_value NapiSppServer::SppListen(napi_env env, napi_callback_info info)
         napi_delete_async_work(env, callbackInfo->asyncWork_);
         if (callbackInfo->haUtils_) {
             callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
+        if (callbackInfo->callback_) {
+            napi_delete_reference(env, callbackInfo->callback_);
         }
         delete callbackInfo;
         callbackInfo = nullptr;
@@ -356,6 +362,9 @@ napi_value NapiSppServer::SppAccept(napi_env env, napi_callback_info info)
         if (callbackInfo->haUtils_) {
             callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
         }
+        if (callbackInfo->callback_) {
+            napi_delete_reference(env, callbackInfo->callback_);
+        }
         delete callbackInfo;
         callbackInfo = nullptr;
         return NapiGetUndefinedRet(env);
@@ -366,6 +375,9 @@ napi_value NapiSppServer::SppAccept(napi_env env, napi_callback_info info)
         napi_delete_async_work(env, callbackInfo->asyncWork_);
         if (callbackInfo->haUtils_) {
             callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+        }
+        if (callbackInfo->callback_) {
+            napi_delete_reference(env, callbackInfo->callback_);
         }
         delete callbackInfo;
         callbackInfo = nullptr;
