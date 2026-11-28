@@ -340,6 +340,7 @@ int GattClientService::RegisterApplication(std::weak_ptr<IGattClientCallback> ca
 int GattClientService::RegisterSharedApplication(std::weak_ptr<IGattClientCallback> callback, const RawAddress &addr,
     uint8_t transport)
 {
+    std
     if (!pimpl->InRunningState()) {
         HILOGE("not start up");
         return GattStatus::REQUEST_NOT_SUPPORT;
