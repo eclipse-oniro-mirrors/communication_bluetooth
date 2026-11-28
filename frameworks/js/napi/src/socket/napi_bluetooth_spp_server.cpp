@@ -184,6 +184,10 @@ static napi_value CleanupSppServerFailure(napi_env env, T *callbackInfo)
     }
     if (callbackInfo->callback_) {
         napi_delete_reference(env, callbackInfo->callback_);
+    } else if (callbackInfo->deferred_) {
+        napi_value undefined = nullptr;
+        napi_get_undefined(env, &undefined);
+        napi_reject_deferred(env, callbackInfo->deferred_, undefined);
     }
     delete callbackInfo;
     return NapiGetUndefinedRet(env);
