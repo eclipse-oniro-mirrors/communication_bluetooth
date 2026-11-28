@@ -188,6 +188,18 @@ void HandleSppConnectResult(napi_env env, SppConnectCallbackInfo* callbackInfo)
     callbackInfo = nullptr;
 }
 
+static napi_value CleanupSppConnectFailure(napi_env env, SppConnectCallbackInfo *callbackInfo)
+{
+    if (callbackInfo->haUtils_) {
+        callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+    }
+    if (callbackInfo->callback_) {
+        napi_delete_reference(env, callbackInfo->callback_);
+    }
+    delete callbackInfo;
+    return NapiGetUndefinedRet(env);
+}
+
 napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
 {
     std::vector<int32_t> validErrCodes = {};
@@ -217,29 +229,12 @@ napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
             HandleSppConnectResult(env, static_cast<SppConnectCallbackInfo*>(data));
         },
         static_cast<void*>(callbackInfo), &callbackInfo->asyncWork_);
-    if (createStatus != napi_ok) {
-        HILOGE("SppConnect napi_create_async_work failed");
-        if (callbackInfo->haUtils_) {
-            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
-        }
-        if (callbackInfo->callback_) {
-            napi_delete_reference(env, callbackInfo->callback_);
-        }
-        delete callbackInfo;
-        callbackInfo = nullptr;
-        return NapiGetUndefinedRet(env);
-    }
+    CHECK_AND_RETURN_LOG_RET(createStatus == napi_ok, CleanupSppConnectFailure(env, callbackInfo),
+        "SppConnect napi_create_async_work failed");
     if (napi_queue_async_work(env, callbackInfo->asyncWork_) != napi_ok) {
         HILOGE("SppConnect napi_queue_async_work failed");
         napi_delete_async_work(env, callbackInfo->asyncWork_);
-        if (callbackInfo->haUtils_) {
-            callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
-        }
-        if (callbackInfo->callback_) {
-            napi_delete_reference(env, callbackInfo->callback_);
-        }
-        delete callbackInfo;
-        callbackInfo = nullptr;
+        CleanupSppConnectFailure(env, callbackInfo);
     }
     return NapiGetUndefinedRet(env);
 }
