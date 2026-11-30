@@ -1093,6 +1093,13 @@ private:
     */
     bool IsBtProhibitedByEdm(void);
 
+    /**
+     * @brief Check whether the bluetooth system ability is running.
+     *
+     * @return Returns <b>true</b> if the bluetooth system ability is on, returns <b>false</b> otherwise.
+     */
+    bool IsBluetoothSystemAbilityOn(void) const;
+
     BLUETOOTH_DISALLOW_COPY_AND_ASSIGN(BluetoothHost);
     BLUETOOTH_DECLARE_IMPL();
 
