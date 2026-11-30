@@ -982,13 +982,6 @@ public:
      */
     bool IsBluetoothSupported();
 
-    /**
-     * @brief Check whether the bluetooth system ability is running.
-     *
-     * @return Returns <b>true</b> if the bluetooth system ability is running;
-     *         returns <b>false</b> otherwise.
-     * @since 26
-     */
     bool IsBluetoothSystemAbilityOn() const;
 
     /**
