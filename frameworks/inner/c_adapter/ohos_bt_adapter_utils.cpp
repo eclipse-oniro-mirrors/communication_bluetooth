@@ -38,6 +38,7 @@ constexpr int HEADSET_SUPPORT_VLINK_PRODUCT_ID_MAX = 0x48ff;
 constexpr int GLASSES_SUPPORT_VLINK_PRODUCT_ID_MIN = 0x1700;
 constexpr int GLASSES_SUPPORT_VLINK_PRODUCT_ID_MAX = 0x18ff;
 constexpr int HEX_BASE = 16;
+constexpr unsigned int HEX_CHARS_PER_BYTE = 2;
 
 void ConvertAddr(const unsigned char in[6], std::string &out)
 {
@@ -55,10 +56,15 @@ void GetAddrFromString(std::string in, unsigned char out[6])
     int j = 0;
     for (unsigned int i = 0; i < in.length(); i++) {
         if (in.at(i) != ':') {
+            size_t remain = in.length() - i;
+            const char *end = in.data() + i + (remain < HEX_CHARS_PER_BYTE ? remain : HEX_CHARS_PER_BYTE);
             unsigned value = 0;
-            (void)std::from_chars(in.data() + i, in.data() + in.length(), value, HEX_BASE);
+            std::from_chars_result result = std::from_chars(in.data() + i, end, value, HEX_BASE);
+            if (result.ec != std::errc{} || result.ptr != end) {
+                HILOGE("invalid hex char in bt address");
+            }
             out[j] = static_cast<unsigned char>(value);
-            i += 2; // for循环中每轮i值增加2
+            i += HEX_CHARS_PER_BYTE; // for循环中每轮i值增加2
             j++;
         }
     }
