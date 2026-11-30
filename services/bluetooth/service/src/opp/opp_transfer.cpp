@@ -213,7 +213,7 @@ int OppTransfer::OnReceiveIncomingFile(IOppTransferInformation info)
         HILOGI("mutifile file receive notify %{public}d", curReceiveFileCount_);
         oppServiceImpl_->NotifyReceiveIncomingNoConfirmFile(*infoPtr);
         std::unique_lock<std::mutex> lock(receiveFileReadySyncMutex_);
-        if (!receiveFileReadycv_.wait_for(lock, std::chrono::seconds(INCOMING_CONNECT_TIMEOUT_MS),
+        if (!receiveFileReadycv_.wait_for(lock, std::chrono::milliseconds(INCOMING_CONNECT_TIMEOUT_MS),
             [this]() { return receiveFileReady_.load(); })) {
             HILOGE("receive incomingFile timeout");
             receiveFileReady_ = false;
@@ -226,7 +226,7 @@ int OppTransfer::OnReceiveIncomingFile(IOppTransferInformation info)
     if (confirm_.load() == OPP_TRANSFER_CONFIRM_PENDING) {
         std::unique_lock<std::mutex> lock(syncMutex);
         oppServiceImpl_->NotifyReceiveIncomingFile(*infoPtr);
-        if (!cv.wait_for(lock, std::chrono::seconds(INCOMING_FILE_TIMEOUT_MS),
+        if (!cv.wait_for(lock, std::chrono::milliseconds(INCOMING_FILE_TIMEOUT_MS),
             [this]() { return confirm_.load() != OPP_TRANSFER_CONFIRM_PENDING; })) {
             HILOGE("receive incomingFile timeout");
             confirm_ = OPP_TRANSFER_CONFIRM_REJECT;
