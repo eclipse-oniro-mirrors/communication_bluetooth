@@ -35,14 +35,15 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     BluetoothBleAdvertiserSettings *settings = new BluetoothBleAdvertiserSettings();
     BluetoothBleAdvertiserData *advertiserData = new BluetoothBleAdvertiserData();
     BluetoothBleAdvertiserServer bleAdvertiserServer;
-    for (uint32_t code = 0; code < MESSAGE_SIZE + 1; code++) {
+    for (uint32_t round = 0; round < 2; round++) {
+        uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE + 1);
         MessageParcel datas;
         std::u16string descriptor = BluetoothBleAdvertiserStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
         datas.WriteParcelable(settings);
         datas.WriteParcelable(advertiserData);
         datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
-        datas.WriteUint16(*(reinterpret_cast<const uint16_t *>(data)));
+        datas.WriteUint16(provider.ConsumeIntegral<uint16_t>());
         datas.RewindRead(0);
         MessageParcel reply;
         MessageOption option;

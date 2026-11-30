@@ -40,7 +40,8 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     BluetoothGattCharacteristic *characteristic = new BluetoothGattCharacteristic();
 
     BluetoothGattServerServer gattServer;
-    for (uint32_t code = 0; code < MESSAGE_SIZE + 1; code++) {
+    for (uint32_t round = 0; round < 2; round++) {
+        uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE + 1);
         MessageParcel datas;
         std::u16string descriptor = BluetoothGattServerStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
