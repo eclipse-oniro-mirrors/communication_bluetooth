@@ -36,8 +36,8 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     auto addr = BuildAddressString(provider);
     bluetooth::RawAddress rawAddr(addr);
     BluetoothRawAddress bluetoothAddr(rawAddr);
-    BluetoothGattDevice *gattDevice = new BluetoothGattDevice();
-    BluetoothGattCharacteristic *characteristic = new BluetoothGattCharacteristic();
+    BluetoothGattDevice gattDevice;
+    BluetoothGattCharacteristic characteristic;
 
     BluetoothGattServerServer gattServer;
     for (uint32_t round = 0; round < 2; round++) {
@@ -46,8 +46,8 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
         std::u16string descriptor = BluetoothGattServerStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
         datas.WriteString(addr.c_str());
-        datas.WriteParcelable(gattDevice);
-        datas.WriteParcelable(characteristic);
+        datas.WriteParcelable(&gattDevice);
+        datas.WriteParcelable(&characteristic);
         datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
         datas.WriteParcelable(&bluetoothAddr);
         datas.RewindRead(0);

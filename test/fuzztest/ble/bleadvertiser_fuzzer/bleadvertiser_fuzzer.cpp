@@ -32,16 +32,16 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
 {
     HILOGI("start");
     FuzzedDataProvider provider(data, size);
-    BluetoothBleAdvertiserSettings *settings = new BluetoothBleAdvertiserSettings();
-    BluetoothBleAdvertiserData *advertiserData = new BluetoothBleAdvertiserData();
+    BluetoothBleAdvertiserSettings settingsObj;
+    BluetoothBleAdvertiserData advertiserDataObj;
     BluetoothBleAdvertiserServer bleAdvertiserServer;
     for (uint32_t round = 0; round < 2; round++) {
         uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE + 1);
         MessageParcel datas;
         std::u16string descriptor = BluetoothBleAdvertiserStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
-        datas.WriteParcelable(settings);
-        datas.WriteParcelable(advertiserData);
+        datas.WriteParcelable(&settingsObj);
+        datas.WriteParcelable(&advertiserDataObj);
         datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
         datas.WriteUint16(provider.ConsumeIntegral<uint16_t>());
         datas.RewindRead(0);

@@ -33,14 +33,14 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     FuzzedDataProvider provider(data, size);
 
     BluetoothBleCentralManagerServer bleCentralManagerServer;
+    BluetoothBleScanSettings settingsObj;
     for (uint32_t round = 0; round < 2; round++) {
         uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE + 1);
         MessageParcel datas;
         std::u16string descriptor = BluetoothBleCentralManagerStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
         datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
-        BluetoothBleScanSettings *settings = new BluetoothBleScanSettings();
-        datas.WriteParcelable(settings);
+        datas.WriteParcelable(&settingsObj);
         datas.RewindRead(0);
         MessageParcel reply;
         MessageOption option;
