@@ -1378,7 +1378,7 @@ bool BluetoothHost::IsBtProhibitedByEdm(void)
     return false;
 }
 
-bool BluetoothHost::IsBluetoothSystemAbilityOn(void) const
+bool BluetoothHost::IsBluetoothSystemAbilityOn() const
 {
     auto samgrProxy = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     CHECK_AND_RETURN_LOG_RET(samgrProxy != nullptr, false, "samgrProxy is nullptr");

@@ -983,6 +983,15 @@ public:
     bool IsBluetoothSupported();
 
     /**
+     * @brief Check whether the bluetooth system ability is running.
+     *
+     * @return Returns <b>true</b> if the bluetooth system ability is running;
+     *         returns <b>false</b> otherwise.
+     * @since 26
+     */
+    bool IsBluetoothSystemAbilityOn() const;
+
+    /**
      * @brief set the package name of calling app which is pairing or connecting remote bluetooth device.
      *
      * @param address The address of remote bluetooth device.
@@ -1092,13 +1101,6 @@ private:
     * @since 11
     */
     bool IsBtProhibitedByEdm(void);
-
-    /**
-     * @brief Check whether the bluetooth system ability is running.
-     *
-     * @return Returns <b>true</b> if the bluetooth system ability is on, returns <b>false</b> otherwise.
-     */
-    bool IsBluetoothSystemAbilityOn(void) const;
 
     BLUETOOTH_DISALLOW_COPY_AND_ASSIGN(BluetoothHost);
     BLUETOOTH_DECLARE_IMPL();
