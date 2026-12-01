@@ -24,6 +24,7 @@
 static_assert(sizeof(RawAddress) == RawAddress::kLength, "RawAddress must be layout-compatible");
 
 constexpr int HEX_BASE = 16;
+constexpr unsigned int HEX_CHARS_PER_BYTE = 2;
 
 const RawAddress RawAddress::kAny = RawAddress({0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF});
 const RawAddress RawAddress::kEmpty = RawAddress({0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
@@ -106,11 +107,11 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
   }
   RawAddress newaddr;
   const char* ptr = from.c_str();
-  const char* end = from.c_str() + from.size();
   for (unsigned int i = 0; i < kLength; ++i) {
+    const char* byteEnd = ptr + HEX_CHARS_PER_BYTE;
     unsigned value = 0;
-    auto result = std::from_chars(ptr, end, value, HEX_BASE);
-    if (result.ec != std::errc{}) {
+    auto result = std::from_chars(ptr, byteEnd, value, HEX_BASE);
+    if (result.ec != std::errc{} || result.ptr != byteEnd) {
       return false;
     }
     newaddr.address[i] = static_cast<uint8_t>(value);
