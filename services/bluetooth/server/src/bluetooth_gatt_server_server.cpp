@@ -218,7 +218,7 @@ public:
             return;
         }
         int32_t pid = IPCSkeleton::GetCallingPid();
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         if (state == static_cast<int>(BTConnectState::CONNECTED) ||
             state == static_cast<int>(BTConnectState::DISCONNECTED)) {
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_SERVER_CONN_STATE",
@@ -630,7 +630,7 @@ int BluetoothGattServerServer::RegisterApplication(const sptr<IBluetoothGattServ
     if (ret >= 0) {
         HILOGI("appId, %{public}d", ret);
         int pid = OHOS::IPCSkeleton::GetCallingPid();
-        int uid = OHOS::IPCSkeleton::GetCallingUid();
+        int uid = OHOS::IPCSkeleton::GetCallingAppUid();
         (*it)->SetAppId(ret);
         (*it)->SetUid(uid);
         (*it)->SetPid(pid);
@@ -677,14 +677,14 @@ int BluetoothGattServerServer::DeregisterApplication(int32_t appId)
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_APP_REGISTER",
         OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,  "ACTION", "deregister",
         "SIDE", "server", "ADDRESS", "empty", "PID", OHOS::IPCSkeleton::GetCallingPid(),
-        "UID", OHOS::IPCSkeleton::GetCallingUid(), "APPID", appId);
+        "UID", OHOS::IPCSkeleton::GetCallingAppUid(), "APPID", appId);
 #ifdef RES_SCHED_SUPPORT
         std::unordered_map<std::string, std::string> payload;
         payload["ACTION"] = "deregister";
         payload["SIDE"] = "server";
         payload["ADDRESS"] = "empty";
         payload["PID"] = std::to_string(OHOS::IPCSkeleton::GetCallingPid());
-        payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingUid());
+        payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingAppUid());
         payload["APPID"] = std::to_string(appId);
         ResourceSchedule::ResSchedClient::GetInstance().ReportData(
             OHOS::ResourceSchedule::ResType::RES_TYPE_BT_SERVICE_EVENT,

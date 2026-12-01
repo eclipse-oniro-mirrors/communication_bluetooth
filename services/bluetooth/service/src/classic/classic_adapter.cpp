@@ -509,7 +509,7 @@ int32_t ClassicAdapter::StartBtDiscovery()
         return BT_ERR_DISCOVERY_STATE_ERROR;
     }
     pimpl->startDiscoveryPid_ = IPCSkeleton::GetCallingPid();
-    pimpl->startDiscoveryUid_ = IPCSkeleton::GetCallingUid();
+    pimpl->startDiscoveryUid_ = IPCSkeleton::GetCallingAppUid();
     int ret = btInterface->start_discovery();
     if (ret == BT_STATUS_SUCCESS) {
         struct timeval tv {};
@@ -755,7 +755,7 @@ bool ClassicAdapter::StartPair(int32_t transport, const RawAddress &device, cons
     ControlInterceptMessage msg {
         .addr = addr,
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG_RET(ControlInterceptIsAllowedPairConn(msg), false, "Restricted by control intercept");
     ReleaseBtChrInfos();
@@ -969,7 +969,7 @@ int ClassicAdapter::GetDeviceClass(const RawAddress &device) const
             return BluetoothDevice::AUDIO_VIDEO_HEADPHONES;
         }
     }
-    int32_t uid = PermissionManager::GetCallingUid();
+    int32_t uid = PermissionManager::GetCallingAppUid();
     int32_t deviceCustomType = remoteDeviceProperties_->GetCustomType(device);
     if (IsNeededReturnCodForAudio(uid, deviceCustomType)) {
         auto it = customTypeToCod.find(static_cast<DeviceType>(deviceCustomType));

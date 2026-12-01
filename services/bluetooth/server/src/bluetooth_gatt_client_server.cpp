@@ -123,7 +123,7 @@ public:
             return;
         }
         int32_t pid = IPCSkeleton::GetCallingPid();
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         if (state == static_cast<int>(BTConnectState::CONNECTED) ||
             state == static_cast<int>(BTConnectState::DISCONNECTED)) {
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_CLIENT_CONN_STATE",
@@ -421,7 +421,7 @@ int BluetoothGattClientServer::RegisterApplication(
     appId = pimpl->clientService_->RegisterSharedApplication(*it, realAddr, transport);
     if (appId >= 0) {
         int32_t pid = IPCSkeleton::GetCallingPid();
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         std::string name = PermissionManager::GetCallingName();
         (*it)->SetAppId(appId);
         (*it)->SetUid(uid);
@@ -464,14 +464,14 @@ int BluetoothGattClientServer::DeregisterApplication(int32_t appId)
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_APP_REGISTER",
         OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,  "ACTION", "deregister",
         "SIDE", "client", "ADDRESS", "empty", "PID", OHOS::IPCSkeleton::GetCallingPid(),
-        "UID", OHOS::IPCSkeleton::GetCallingUid(), "APPID", appId);
+        "UID", OHOS::IPCSkeleton::GetCallingAppUid(), "APPID", appId);
 #ifdef RES_SCHED_SUPPORT
     std::unordered_map<std::string, std::string> payload;
     payload["ACTION"] = "deregister";
     payload["SIDE"] = "client";
     payload["ADDRESS"] = "empty";
     payload["PID"] = std::to_string(OHOS::IPCSkeleton::GetCallingPid());
-    payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingUid());
+    payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingAppUid());
     payload["APPID"] = std::to_string(appId);
     ResourceSchedule::ResSchedClient::GetInstance().ReportData(
         OHOS::ResourceSchedule::ResType::RES_TYPE_BT_SERVICE_EVENT,
@@ -566,7 +566,7 @@ int BluetoothGattClientServer::ReadCharacteristicByUuid(int32_t appId, const std
         return BT_ERR_INTERNAL_ERROR;
     }
 #ifdef RES_SCHED_SUPPORT
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     int32_t pid = IPCSkeleton::GetCallingPid();
     OHOS::bluetooth::FreezeUtil::GetInstance()->RequestActive(pid, uid, "ReadUsingCharacteristicUuid");
 #endif

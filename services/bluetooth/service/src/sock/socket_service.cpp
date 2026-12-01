@@ -249,7 +249,7 @@ int SocketService::IsLocalDeviceConnectAllowed(const std::string &addr, const Uu
         .isSystemHap = PermissionManager::IsSystemHap(),
         .isNativeCaller = PermissionManager::IsNativeCaller(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG_RET(ControlInterceptIsAllowedSocketConn(msg), SOCK_INVALID_FD,
         "Restricted by control intercept");
@@ -282,7 +282,7 @@ int SocketService::Connect(const std::string &addr, const Uuid &uuid, int securi
     int socketFd = SOCK_INVALID_FD;
     std::string callingName = PermissionManager::GetCallingName();
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     if (!sBluetoothSocketInterface) {
         HILOGE("[SocketService] sBluetoothSocketInterface invalid");
         SocketConnectError(addr, uuid, SOCKET_INTERFACE_INVALID, type, psm);
@@ -322,7 +322,7 @@ int SocketService::Listen(const std::string &name, const Uuid &uuid, int securit
         .isSystemHap = PermissionManager::IsSystemHap(),
         .isNativeCaller = PermissionManager::IsNativeCaller(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG_RET(ControlInterceptIsAllowedSocketListen(msg), SOCK_INVALID_FD,
         "Restricted by control intercept");
@@ -331,7 +331,7 @@ int SocketService::Listen(const std::string &name, const Uuid &uuid, int securit
         HILOGE("[SocketService] sBluetoothSocketInterface invalid");
         return socketFd;
     }
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     int32_t pid = IPCSkeleton::GetCallingPid();
     std::string callingName = PermissionManager::GetCallingName();
     BtChrUeManager::GetInstance()->WriteCommonUe(CHR_UE_SOCKET_SERVER_CONN, RawAddress(""), -1,

@@ -343,7 +343,7 @@ int GattServerService::AddService(int appId, Service &service)
         .isSystemHap = Bluetooth::PermissionManager::IsSystemHap(),
         .isNativeCaller = Bluetooth::PermissionManager::IsNativeCaller(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattAddService(msg)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
@@ -488,7 +488,7 @@ int GattServerService::RespondCharacteristicRead(const GattDevice &device, Chara
     ControlInterceptMessage msg {
         .addr = device.addr_.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattWrite(msg)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
@@ -524,7 +524,7 @@ int GattServerService::RespondDescriptorRead(const GattDevice &device, Descripto
     ControlInterceptMessage msg {
         .addr = device.addr_.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattWrite(msg)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
@@ -553,7 +553,7 @@ int GattServerService::RespondCharacteristicWrite(const GattDevice &device, cons
     ControlInterceptMessage msg {
         .addr = device.addr_.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattWrite(msg)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
@@ -579,7 +579,7 @@ int GattServerService::RespondDescriptorWrite(const GattDevice &device, const De
     ControlInterceptMessage msg {
         .addr = device.addr_.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattWrite(msg)) {
         return GattStatus::REQUEST_NOT_SUPPORT;

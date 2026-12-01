@@ -298,7 +298,7 @@ public:
             HandleAdapterTurnOnOffState(state);
             if (state == BTStateID::STATE_TURN_ON || state == BTStateID::STATE_TURN_OFF) {
                 int32_t pid = IPCSkeleton::GetCallingPid();
-                int32_t uid = IPCSkeleton::GetCallingUid();
+                int32_t uid = IPCSkeleton::GetCallingAppUid();
                 HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "BR_SWITCH_STATE",
                     HiviewDFX::HiSysEvent::EventType::STATISTIC, "PID", pid, "UID", uid, "STATE", state);
             }
@@ -314,7 +314,7 @@ public:
             });
             if (state == BTStateID::STATE_TURN_ON || state == BTStateID::STATE_TURN_OFF) {
                 int32_t pid = IPCSkeleton::GetCallingPid();
-                int32_t uid = IPCSkeleton::GetCallingUid();
+                int32_t uid = IPCSkeleton::GetCallingAppUid();
                 HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "BLE_SWITCH_STATE",
                     HiviewDFX::HiSysEvent::EventType::STATISTIC, "PID", pid, "UID", uid, "STATE", state);
             }
@@ -406,7 +406,7 @@ public:
         });
         if (status == DISCOVERY_STOPED) {
             int32_t pid = IPCSkeleton::GetCallingPid();
-            int32_t uid = IPCSkeleton::GetCallingUid();
+            int32_t uid = IPCSkeleton::GetCallingAppUid();
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "DISCOVERY_STATE",
                 HiviewDFX::HiSysEvent::EventType::STATISTIC, "PID", pid, "UID", uid, "STATE", DISCOVERY_STOPED);
         }
@@ -1387,13 +1387,13 @@ void BluetoothHostServer::OnStop()
 static bool IsFusionConnectivityApp()
 {
     int32_t fusionConnUid = 7035;
-    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingUid() == fusionConnUid);
+    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == fusionConnUid);
 }
 
 static bool IsRssApp()
 {
     int32_t rssUid = 1096;
-    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingUid() == rssUid);
+    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == rssUid);
 }
 
 static bool IsBluetoothSwitchAllowed()
@@ -1983,7 +1983,7 @@ int32_t BluetoothHostServer::SetRemoteDeviceBatteryInfo(const std::string &addre
     HILOGI("callingName(%{public}s), address(%{public}s)", PermissionManager::GetCallingName().c_str(),
         GET_ENCRYPT_STR_ADDR(address));
 
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     if (uid != AUDIO_SERVER_UID) {
         HILOGE("This API is only for audio_server.");
         return BT_ERR_PERMISSION_FAILED;

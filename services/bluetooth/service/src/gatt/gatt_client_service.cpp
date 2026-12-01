@@ -411,7 +411,7 @@ int GattClientService::Connect(int appId, bool autoConnect)
         .isSystemHap = Bluetooth::PermissionManager::IsSystemHap(),
         .isNativeCaller = Bluetooth::PermissionManager::IsNativeCaller(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattConn(msg)) {
         return Bluetooth::BT_ERR_REQUEST_NOT_SUPPORT;
@@ -432,7 +432,7 @@ int GattClientService::Connect(int appId, bool autoConnect)
     }
 
     std::string pkgName = Bluetooth::PermissionManager::GetCallingName();
-    int uid = OHOS::IPCSkeleton::GetCallingUid();
+    int uid = OHOS::IPCSkeleton::GetCallingAppUid();
     DoInGattThread([this, appId, autoConnect, pkgName, uid, isAllowed]() {
         pimpl->Connect(appId, autoConnect, pkgName, uid, isAllowed);
     });
@@ -597,7 +597,7 @@ int GattClientService::WriteCharacteristic(int appId, Characteristic &characteri
     ControlInterceptMessage msg {
         .addr = pimpl->GetAddressByAppId(appId),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattWrite(msg)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
@@ -647,7 +647,7 @@ int GattClientService::WriteDescriptor(int appId, Descriptor &descriptor)
     ControlInterceptMessage msg {
         .addr = pimpl->GetAddressByAppId(appId),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedGattWrite(msg)) {
         return GattStatus::REQUEST_NOT_SUPPORT;
@@ -737,7 +737,7 @@ int GattClientService::RequestFastestConn(const RawAddress &addr)
         .isSystemHap = Bluetooth::PermissionManager::IsSystemHap(),
         .isNativeCaller = Bluetooth::PermissionManager::IsNativeCaller(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedFastestGattConn(msg)) {
         return GATT_ERROR;

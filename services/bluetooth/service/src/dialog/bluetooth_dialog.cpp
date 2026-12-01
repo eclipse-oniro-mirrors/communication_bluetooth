@@ -145,7 +145,7 @@ bool BluetoothDialog::DialogConnectExtensionAbility(const AAFwk::Want &want, con
         return false;
     }
     HILOGI("calling pid is : %{public}d, calling uid is: %{public}d, fullTokenId:0x%{public}lx, userId: %{public}d.",
-        IPCSkeleton::GetCallingPid(), IPCSkeleton::GetCallingUid(), IPCSkeleton::GetCallingFullTokenID(), userId);
+        IPCSkeleton::GetCallingPid(), IPCSkeleton::GetCallingAppUid(), IPCSkeleton::GetCallingFullTokenID(), userId);
     // reset current callingIdentify to bluetooth. (xxxx -> 1002)
     std::string identity = IPCSkeleton::ResetCallingIdentity();
     // Connect the dialog under the initiator's user, so that ams routes it to that user's screen.

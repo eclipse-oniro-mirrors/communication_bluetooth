@@ -84,7 +84,7 @@ struct BluetoothHidDeviceServer::impl {
 
         void AddObject(const sptr<IRemoteObject> &remote)
         {
-            AddRemoteObject(IPCSkeleton::GetCallingPid(), IPCSkeleton::GetCallingUid(), remote);
+            AddRemoteObject(IPCSkeleton::GetCallingPid(), IPCSkeleton::GetCallingAppUid(), remote);
             std::lock_guard<std::mutex> lock(containerMutex_);
             auto it = GetApplicationIter(remote);
             if (it != container_.end() && it->tokenId == 0) {
