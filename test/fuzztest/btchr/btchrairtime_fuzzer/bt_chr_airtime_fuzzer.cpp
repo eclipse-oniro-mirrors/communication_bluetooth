@@ -32,6 +32,7 @@
 #include "../../bt_utils/fuzztest_utils.h"
 #include "bluetooth_log.h"
 #include "fuzzer/FuzzedDataProvider.h"
+#include "btcommon/timer_manager.h"
 
 namespace OHOS {
 namespace bluetooth {
@@ -456,5 +457,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         return 0;
     }
     OHOS::bluetooth::DoSomethingInterestingWithMyAPI(data, size);
+    utility::CloseAllTimer();
     return 0;
 }

@@ -50,6 +50,7 @@ ohos_fuzztest("BtChrAirtimeFuzzTest") {
     "$PART_DIR/btchr:btchr",
     "${bluetooth_fuzztest_utils_path}:fuzztest_utils_static",
     "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "$PART_DIR/common:btservice_common",
   ]
 
   external_deps = [
