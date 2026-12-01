@@ -91,12 +91,12 @@ static void GetAddressWithTypeFromAddress(const std::string &address, uint8_t ra
     std::vector<uint8_t> &addressWithType)
 {
     std::string hexAddrStr = std::regex_replace(address, std::regex(":"), "");
-    for (size_t i = 0; i + 1 < hexAddrStr.length(); i += HEX_CHAR_PER_BYTE) {
-        std::string byteStr = hexAddrStr.substr(i, HEX_CHAR_PER_BYTE);
-        uint8_t value = 0;
+    uint8_t value = 0;
+    for (size_t i = 0; i + HEX_CHAR_PER_BYTE <= hexAddrStr.size(); i = i + HEX_CHAR_PER_BYTE) {
         std::from_chars_result res =
-            std::from_chars(byteStr.data(), byteStr.data() + byteStr.size(), value, HEX_BASE);
-        if (res.ec != std::errc{} || res.ptr != byteStr.data() + byteStr.size()) {
+            std::from_chars(hexAddrStr.data() + i, hexAddrStr.data() + i + HEX_CHAR_PER_BYTE,
+                value, HEX_BASE);
+        if (res.ec != std::errc{} || res.ptr != hexAddrStr.data() + i + HEX_CHAR_PER_BYTE) {
             HILOGE("invalid hex char in bt address");
         }
         addressWithType.push_back(value);
