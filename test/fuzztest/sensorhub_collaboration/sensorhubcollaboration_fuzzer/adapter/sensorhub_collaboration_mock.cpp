@@ -83,6 +83,15 @@ void HwSensorhubCollaborationCb(const std::vector<uint8_t> &notifyValue)
     }
 }
 
+void HwSensorhubResetCb(uint32_t state)
+{
+    if (g_sensorhubObservers) {
+        g_sensorhubObservers->ForEach([state](SensorhubObserver &observer) {
+            observer.SensorhubResetCallback(state);
+        });
+    }
+}
+
 void ConvertBleScanMode(int scanMode, uint16_t &outScanWindow, uint16_t &outScanInterval)
 {
     // scanMode <-> { interval, window }

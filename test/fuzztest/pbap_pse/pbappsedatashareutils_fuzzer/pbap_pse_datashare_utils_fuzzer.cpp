@@ -13,6 +13,13 @@
  * limitations under the License.
  */
 
+#include <cstdint>
+#include <iomanip>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
 #undef private
 #define private public
 
@@ -22,35 +29,136 @@
 #include "pbap_pse_datashare_utils.h"
 #include "bluetooth_log.h"
 #include "securec.h"
+#include "datashare_helper.h"
+#include "datashare_script.h"
 
 using namespace std;
 using namespace OHOS::bluetooth;
 namespace OHOS {
 
-    void PbapPseDatashareUtilsFuzzerTest(std::shared_ptr<PbabPseDataShareUtils> pbabPseDataShareUtils,
-        int32_t vcardType)
-    {
-        std::string uriStr = "testUri";
-        pbabPseDataShareUtils->CreateDataShareHelper(uriStr);
-        pbabPseDataShareUtils->GetCallLogDataShareHelper(uriStr);
-        pbabPseDataShareUtils->GetContactDataShareHelper();
-        DataShare::DataSharePredicates predicates;
-        pbabPseDataShareUtils->ComposeContactVcard(vcardType, predicates);
-        int32_t queryTableType = QUERY_TABLE_TYPE_CONTACT;
-        std::vector<std::string> columns = {"contact_id", "raw_contact_id"};
-        pbabPseDataShareUtils->GetQueryResultCount(queryTableType, uriStr, predicates, columns);
-        queryTableType = QUERY_TABLE_TYPE_CALLLOG;
-        pbabPseDataShareUtils->GetQueryResultCount(queryTableType, uriStr, predicates, columns);
-        int32_t contentType = PbapContentType::FAVORITES;
-        pbabPseDataShareUtils->GenerateCallLogParamByType(contentType, predicates);
-        contentType = INCOMING_CALL_HISTORY;
-        pbabPseDataShareUtils->GenerateCallLogParamByType(contentType, predicates);
-        contentType = OUTGOING_CALL_HISTORY;
-        pbabPseDataShareUtils->GenerateCallLogParamByType(contentType, predicates);
-        contentType = MISSED_CALL_HISTORY;
-        pbabPseDataShareUtils->GenerateCallLogParamByType(contentType, predicates);
-        contentType = COMBINED_CALL_HISTORY;
-        pbabPseDataShareUtils->GenerateCallLogParamByType(contentType, predicates);
+    namespace {
+        constexpr int64_t MAX_CREATE_TIME = 4102444800;   // 2100-01-01: keeps std::localtime in range
+        constexpr size_t MAX_ROW_TEXT_LEN = 64;
+
+        // Printable text of at most maxLen characters
+        std::string ConsumeRowText(FuzzedDataProvider &provider, size_t maxLen)
+        {
+            std::string text = provider.ConsumeRandomLengthString(MAX_ROW_TEXT_LEN);
+            if (text.size() > maxLen) {
+                text.resize(maxLen);
+            }
+            std::string printable;
+            for (char c : text) {
+                auto uc = static_cast<unsigned char>(c);
+                printable.push_back((uc < 0x20 || uc > 0x7E) ? '?' : c);
+            }
+            return printable;
+        }
+
+        std::string ConsumeChoice(FuzzedDataProvider &provider, const std::vector<std::string> &choices)
+        {
+            uint8_t index = provider.ConsumeIntegralInRange<uint8_t>(0, static_cast<uint8_t>(choices.size() - 1));
+            return choices[index];
+        }
+
+        // Scripted call log rows: display_name, phone_number, number_type, number_type_name, call_direction,
+        // answer_state, create_time. Each table is present only when its switch byte says so, so that the
+        // "query error, result is null" branches stay reachable.
+        std::map<std::string, DataShare::Test::ScriptedTable> BuildScriptedTables(FuzzedDataProvider &provider)
+        {
+            std::map<std::string, DataShare::Test::ScriptedTable> tables;
+            if (provider.ConsumeBool()) {
+                DataShare::Test::ScriptedTable calllog;
+                calllog.columns = {"display_name", "phone_number", "number_type", "number_type_name",
+                    "call_direction", "answer_state", "create_time"};
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+                for (uint8_t i = 0; i < rowCount; i++) {
+                    std::vector<std::string> row;
+                    row.push_back(ConsumeRowText(provider, 16));
+                    row.push_back(ConsumeRowText(provider, 20));
+                    row.push_back(ConsumeChoice(provider, {"1", "5", "-1"}));
+                    row.push_back(ConsumeRowText(provider, 8));
+                    row.push_back(ConsumeChoice(provider, {"0", "1", "2"}));
+                    row.push_back(ConsumeChoice(provider, {"0", "1", "2"}));
+                    int64_t createTime = provider.ConsumeIntegral<int64_t>() % MAX_CREATE_TIME;
+                    row.push_back(std::to_string(createTime < 0 ? -createTime : createTime));
+                    calllog.rows.push_back(row);
+                }
+                tables["calllog"] = calllog;
+            }
+            if (provider.ConsumeBool()) {
+                DataShare::Test::ScriptedTable rawContact;
+                rawContact.columns = {"id", "display_name"};
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+                for (uint8_t i = 0; i < rowCount; i++) {
+                    rawContact.rows.push_back({ConsumeChoice(provider, {"1", "2", "100"}), ConsumeRowText(provider, 16)});
+                }
+                tables["raw_contact"] = rawContact;
+            }
+            if (provider.ConsumeBool()) {
+                DataShare::Test::ScriptedTable contactData;
+                contactData.columns = {"raw_contact_id", "detail_info"};
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+                for (uint8_t i = 0; i < rowCount; i++) {
+                    contactData.rows.push_back({ConsumeChoice(provider, {"1", "2"}), ConsumeRowText(provider, 16)});
+                }
+                tables["contact_data"] = contactData;
+            }
+            if (provider.ConsumeBool()) {
+                DataShare::Test::ScriptedTable contact;
+                contact.columns = {"id"};
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+                for (uint8_t i = 0; i < rowCount; i++) {
+                    contact.rows.push_back({"1"});
+                }
+                tables["contact"] = contact;
+            }
+            return tables;
+        }
+
+        // Helper entry points that never hand a DataShare object to the telephony vCard library
+        void CallHelperEntryPoints(const std::shared_ptr<PbabPseDataShareUtils> &utils, const std::string &uriStr)
+        {
+            utils->CreateDataShareHelper(uriStr);
+            std::string callLogUri = uriStr;
+            utils->GetCallLogDataShareHelper(callLogUri);
+            utils->GetContactDataShareHelper();
+            DataShare::DataSharePredicates predicates;
+            int32_t queryTableType = QUERY_TABLE_TYPE_CONTACT;
+            std::vector<std::string> columns = {"contact_id", "raw_contact_id"};
+            utils->GetQueryResultCount(queryTableType, callLogUri, predicates, columns);
+            queryTableType = QUERY_TABLE_TYPE_CALLLOG;
+            utils->GetQueryResultCount(queryTableType, callLogUri, predicates, columns);
+            int32_t contentType = PbapContentType::FAVORITES;
+            utils->GenerateCallLogParamByType(contentType, predicates);
+            contentType = INCOMING_CALL_HISTORY;
+            utils->GenerateCallLogParamByType(contentType, predicates);
+            contentType = OUTGOING_CALL_HISTORY;
+            utils->GenerateCallLogParamByType(contentType, predicates);
+            contentType = MISSED_CALL_HISTORY;
+            utils->GenerateCallLogParamByType(contentType, predicates);
+            contentType = COMBINED_CALL_HISTORY;
+            utils->GenerateCallLogParamByType(contentType, predicates);
+        }
+
+        // Every query path of the utils over whatever helper is installed
+        void CallQueryPaths(const std::shared_ptr<PbabPseDataShareUtils> &utils, int32_t contentType,
+            int32_t vcardType, int32_t number, int32_t offset, const std::string &numberStr, uint8_t orderBy,
+            int64_t timeStamp)
+        {
+            utils->ComposeCallLogVcard(contentType, vcardType, number, offset);
+            utils->GetContactsSize(contentType);
+            utils->GetCallHistorySize(contentType);
+            utils->GetNewMissedCallNum();
+            utils->GetCallHistorySizeByTime(contentType, timeStamp);
+            std::vector<std::string> names = {"testName"};
+            utils->GetCallHistoryList(names, contentType);
+            utils->GetContactNameList(names, orderBy);
+            utils->GetContactNamesByNumber(numberStr, names);
+            std::vector<int32_t> rawContactIds = {1, 2};
+            utils->QueryRawContactIdsByNumber(numberStr, rawContactIds);
+            utils->QueryNameByRawContactId(1, names);
+        }
     }
 
     bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
@@ -58,6 +166,8 @@ namespace OHOS {
         HILOGI("start");
         FuzzedDataProvider provider(data, size);
         std::shared_ptr<PbabPseDataShareUtils> pbabPseDataShareUtils = std::make_shared<PbabPseDataShareUtils>();
+
+        // Phase 1: no DataShare helper can be created, every query path returns early
         int32_t number = provider.ConsumeIntegral<int32_t>();
         int32_t offset = provider.ConsumeIntegral<int32_t>();
         int32_t shareType = provider.ConsumeIntegral<int32_t>();
@@ -85,7 +195,7 @@ namespace OHOS {
         pbabPseDataShareUtils->GetNewMissedCallNum();
         int64_t timeStamp = provider.ConsumeIntegral<int64_t>();
         pbabPseDataShareUtils->GetCallHistorySizeByTime(contentType, timeStamp);
-        PbapPseDatashareUtilsFuzzerTest(pbabPseDataShareUtils, vcardType);
+        CallHelperEntryPoints(pbabPseDataShareUtils, "testUri");
         std::vector<std::string> names = {"testName"};
         pbabPseDataShareUtils->GetCallHistoryList(names, contentType);
         pbabPseDataShareUtils->GetNameListBySet(names, resultSet);
@@ -96,6 +206,22 @@ namespace OHOS {
         pbabPseDataShareUtils->QueryRawContactIdsByNumber(numberStr, rawContactIds);
         int32_t rawContactId = 1;
         pbabPseDataShareUtils->QueryNameByRawContactId(rawContactId, names);
+
+        // Phase 2: release whatever phase 1 produced, then install the scripted helper
+        pbabPseDataShareUtils->ReleaseCallLogDataShareHelper();
+        pbabPseDataShareUtils->ReleaseContactDataShareHelper();
+        std::map<std::string, DataShare::Test::ScriptedTable> tables = BuildScriptedTables(provider);
+        DataShare::Test::SetScriptedTables(tables);
+        pbabPseDataShareUtils->mCallLogDataShareHelper_ = std::make_shared<DataShare::DataShareHelper>();
+        pbabPseDataShareUtils->lastUrl_ = "datashare:///com.ohos.calllogability/calls/calllog";
+        pbabPseDataShareUtils->mCallDataShareHelper_ = std::make_shared<DataShare::DataShareHelper>();
+
+        // Phase 3: the same query paths now run over the scripted tables
+        CallQueryPaths(pbabPseDataShareUtils, contentType, vcardType, number, offset, numberStr, orderBy, timeStamp);
+
+        // Phase 4: release the scripted helper
+        pbabPseDataShareUtils->ReleaseCallLogDataShareHelper();
+        pbabPseDataShareUtils->ReleaseContactDataShareHelper();
         return true;
     }
 }
@@ -112,4 +238,3 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     OHOS::DoSomethingInterestingWithMyAPI(data, size);
     return 0;
 }
-

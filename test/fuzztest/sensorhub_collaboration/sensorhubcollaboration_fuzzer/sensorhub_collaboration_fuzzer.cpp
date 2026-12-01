@@ -13,9 +13,15 @@
  * limitations under the License.
  */
 
+#include <cstdint>
+#include <utility>
+#include <string>
+#include <vector>
+
 #undef private
 #define private public
 
+#include "fuzzer/FuzzedDataProvider.h"
 #include "sensorhub_collaboration_fuzzer.h"
 #include "permission_manager.h"
 #include "sensorhub_collaboration_service.h"
@@ -23,7 +29,6 @@
 #include "ble_scanner_state_machine.h"
 #include "bluetooth_log.h"
 #include "securec.h"
-#include "fuzzer/FuzzedDataProvider.h"
 
 using namespace std;
 using namespace OHOS::bluetooth;
@@ -71,60 +76,167 @@ namespace OHOS {
         }
     };
 
+    class TestShCollaborationObserver : public ISensorhubCollaborationObserver {
+    public:
+        void OnSensorhubStateChanged(SensorhubState state) override {}
+        void OnSensorhubScanCollaborationMsgRecved(const SensorhubScannerInfo &info) override {}
+        void OnSensorhubConnCollaborationCompleted() override {}
+    };
+
+    // Register on construction, deregister on destruction: the observer never outlives its registration
+    class SensorhubObserverGuard {
+    public:
+        SensorhubObserverGuard(SensorhubCollaborationService &svc, ISensorhubCollaborationObserver &observer)
+            : svc_(svc), observer_(observer)
+        {
+            (void)svc_.RegisterShCollaborationObserver(observer_);
+        }
+
+        ~SensorhubObserverGuard()
+        {
+            (void)svc_.DeregisterShCollaborationObserver(observer_);
+        }
+
+    private:
+        SensorhubCollaborationService &svc_;
+        ISensorhubCollaborationObserver &observer_;
+    };
+
+    // Scan collaboration results are taken from this fixed table (the parameter pairs of ConvertBleScanMode
+    // plus one pair outside that table), so that the statistics kept by the service stay bounded.
+    static constexpr std::pair<uint16_t, uint16_t> LP_SCAN_PAIRS[] = {
+        {0, 0},
+        {BLE_SCAN_MODE_LOW_POWER_INTERVAL_MS, BLE_SCAN_MODE_LOW_POWER_WINDOW_MS},
+        {BLE_SCAN_MODE_BALANCED_INTERVAL_MS, BLE_SCAN_MODE_BALANCED_WINDOW_MS},
+        {BLE_SCAN_MODE_LOW_LATENCY_INTERVAL_MS, BLE_SCAN_MODE_LOW_LATENCY_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P2_60_3000_INTERVAL_MS, BLE_SCAN_MODE_OP_P2_60_3000_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P10_60_600_INTERVAL_MS, BLE_SCAN_MODE_OP_P10_60_600_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P25_60_240_INTERVAL_MS, BLE_SCAN_MODE_OP_P25_60_240_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P100_1000_1000_INTERVAL_MS, BLE_SCAN_MODE_OP_P100_1000_1000_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P50_100_200_INTERVAL_MS, BLE_SCAN_MODE_OP_P50_100_200_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P10_30_300_INTERVAL_MS, BLE_SCAN_MODE_OP_P10_30_300_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P2_30_1500_INTERVAL_MS, BLE_SCAN_MODE_OP_P2_30_1500_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P75_30_40_INTERVAL_MS, BLE_SCAN_MODE_OP_P75_30_40_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P50_30_60_INTERVAL_MS, BLE_SCAN_MODE_OP_P50_30_60_WINDOW_MS},
+        {BLE_SCAN_MODE_OP_P10_25_250_INTERVAL_MS, BLE_SCAN_MODE_OP_P10_25_250_WINDOW_MS},
+        {0x1234, 0x0567},
+    };
+    static constexpr uint8_t LP_SCAN_PAIR_COUNT = 15;
+
+    // Build one lpdevice -> AP notification: msgType followed by a payload whose shape depends on the type
+    static std::vector<uint8_t> BuildLpNotify(FuzzedDataProvider &provider)
+    {
+        // 0/1/2 map to the three known message types, 3 keeps whatever byte the input provides
+        uint8_t selector = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+        uint8_t msgType = (selector == 3) ? provider.ConsumeIntegral<uint8_t>() : static_cast<uint8_t>(selector + 1);
+        std::vector<uint8_t> notify;
+        notify.push_back(msgType);
+        switch (msgType) {
+            case BLE_LPDEVICE_MSG_CAPABILITY: {
+                // capability is 4 bytes; shorter payloads exercise the "invalid capability msg length" branch
+                uint8_t payloadLen = provider.ConsumeIntegralInRange<uint8_t>(0, 4);
+                for (uint8_t i = 0; i < payloadLen; i++) {
+                    notify.push_back(provider.ConsumeIntegral<uint8_t>());
+                }
+                break;
+            }
+            case BLE_LPDEVICE_MSG_SCAN_COLLABORATION_NOTIFY_STATUS: {
+                // scanInterval(2 bytes) + scanWindow(2 bytes); shorter payloads exercise the invalid length branch
+                uint8_t lenSelector = provider.ConsumeIntegralInRange<uint8_t>(0, 4);
+                uint8_t pairIndex = provider.ConsumeIntegralInRange<uint8_t>(0, LP_SCAN_PAIR_COUNT - 1);
+                if (lenSelector == 4) {
+                    const std::pair<uint16_t, uint16_t> &pair = LP_SCAN_PAIRS[pairIndex];
+                    notify.push_back(static_cast<uint8_t>(pair.first));
+                    notify.push_back(static_cast<uint8_t>(pair.first >> 8));
+                    notify.push_back(static_cast<uint8_t>(pair.second));
+                    notify.push_back(static_cast<uint8_t>(pair.second >> 8));
+                } else {
+                    for (uint8_t i = 0; i < lenSelector; i++) {
+                        notify.push_back(0);
+                    }
+                }
+                break;
+            }
+            case BLE_LPDEVICE_MSG_GATT_CONN_COLLABORATION_NOTIFY_STATUS:
+                break;
+            default: {
+                uint8_t payloadLen = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+                for (uint8_t i = 0; i < payloadLen; i++) {
+                    notify.push_back(provider.ConsumeIntegral<uint8_t>());
+                }
+                break;
+            }
+        }
+        return notify;
+    }
+
     bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     {
         HILOGI("start");
         FuzzedDataProvider provider(data, size);
         BluetoothHwInterface::GetInstance()->SetBtHwInterface(&g_shCollHwifTestInterface);
-        SensorhubCollaborationService::GetInstance()->Init();
-        SensorhubCollaborationService::GetInstance()->IsScanCollborationEnabled();
+        SensorhubCollaborationService *service = SensorhubCollaborationService::GetInstance();
+        std::string connName = "testName";
+
+        // consume the whole input first so that the call order below never changes what the bytes mean
         uint8_t type = provider.ConsumeIntegral<uint8_t>();
-        std::vector<SensorhubScannerInfo> appInfos;
-        SensorhubCollaborationService::GetInstance()->SendScanCollaborationMsg(type, appInfos);
-        SensorhubCollaborationService::GetInstance()->RegisterScreenStateCallback();
         ScreenState state = static_cast<ScreenState>(provider.ConsumeIntegralInRange<int>(MIN_SCREEN_STATE,
             MAX_SCREEN_STATE));
-        SensorhubCollaborationService::GetInstance()->OnScreenStateChanged(state);
         int32_t scannerId = provider.ConsumeIntegral<int32_t>();
-        bool enable = true;
-        SensorhubCollaborationService::GetInstance()->SetScanReportChannelToLpDevice(scannerId, enable);
-        SensorhubCollaborationService::GetInstance()->QueryCapability();
-        std::string connName = "testName";
-        SensorhubCollaborationService::GetInstance()->AllConnectionComplete(connName);
-        SensorhubCollaborationService::GetInstance()->StartConnCollaboration(connName);
-
-        // Test Register/DeregisterShCollaborationObserver
-        class TestShCollaborationObserver : public ISensorhubCollaborationObserver {
-        public:
-            void OnSensorhubStateChanged(SensorhubState state) override {}
-            void OnSensorhubScanCollaborationMsgRecved(const SensorhubScannerInfo &info) override {}
-            void OnSensorhubConnCollaborationCompleted() override {}
-        };
-        TestShCollaborationObserver observer;
-        SensorhubCollaborationService::GetInstance()->RegisterShCollaborationObserver(observer);
-        SensorhubCollaborationService::GetInstance()->DeregisterShCollaborationObserver(observer);
-
-        // Test OnScreenStateChanged
-        SensorhubCollaborationService::GetInstance()->OnScreenStateChanged(state);
-
-        // Test SendScanCollaborationMsg with different types
+        bool enable = provider.ConsumeBool();
         uint8_t scanType = provider.ConsumeIntegralInRange<uint8_t>(MIN_SCAN_TYPE, MAX_SCAN_TYPE);
         uint16_t scanMode = provider.ConsumeIntegral<uint16_t>();
         uint16_t scanInterval = provider.ConsumeIntegral<uint16_t>();
         uint16_t scanWindow = provider.ConsumeIntegral<uint16_t>();
+        std::vector<uint8_t> notifyA = BuildLpNotify(provider);
+        std::vector<uint8_t> notifyB = BuildLpNotify(provider);
+        uint32_t resetState = provider.ConsumeIntegral<uint32_t>();
+
+        service->Init();
+        TestShCollaborationObserver observer;
+        SensorhubObserverGuard observerGuard(*service, observer);
+
+        // AP -> sensorhub direction
+        service->IsScanCollborationEnabled();
+        std::vector<SensorhubScannerInfo> emptyAppInfos;
+        service->SendScanCollaborationMsg(type, emptyAppInfos);
+        service->RegisterScreenStateCallback();
+        service->OnScreenStateChanged(state);
+        service->SetScanReportChannelToLpDevice(scannerId, enable);
+        service->QueryCapability();
         SensorhubScannerInfo scannerInfo(scannerId, scanMode, scanInterval, scanWindow);
         std::vector<SensorhubScannerInfo> appInfosWithScanner = {scannerInfo};
-        SensorhubCollaborationService::GetInstance()->SendScanCollaborationMsg(scanType, appInfosWithScanner);
-
-        // Test SendScanCollaborationMsg with empty appInfos
-        std::vector<SensorhubScannerInfo> emptyAppInfos;
-        SensorhubCollaborationService::GetInstance()->SendScanCollaborationMsg(scanType, emptyAppInfos);
-
-        // Test additional SendScanCollaborationMsg scenarios
+        service->SendScanCollaborationMsg(scanType, appInfosWithScanner);
         SensorhubScannerInfo scannerInfo2(scanInterval, scanWindow);
         std::vector<SensorhubScannerInfo> appInfos2 = {scannerInfo2};
-        SensorhubCollaborationService::GetInstance()->SendScanCollaborationMsg(scanType, appInfos2);
+        service->SendScanCollaborationMsg(scanType, appInfos2);
+        // before the capability is known both calls return at the capability gate;
+        // once it is latched they run through the whole connection collaboration bookkeeping
+        service->AllConnectionComplete(connName);
+        (void)service->StartConnCollaboration(connName);
 
+        // sensorhub -> AP direction
+        static const std::vector<uint8_t> capabilityScanAndGatt = {0x01, 0x03, 0x00, 0x00, 0x00};
+        HwSensorhubCollaborationCb(capabilityScanAndGatt);
+        HwSensorhubCollaborationCb(notifyA);
+        HwSensorhubCollaborationCb(notifyB);
+        std::vector<uint8_t> emptyNotify;
+        HwSensorhubCollaborationCb(emptyNotify);
+
+        // connection collaboration paths that need the capability
+        (void)service->StartConnCollaboration(connName);
+        HwSensorhubResetCb(resetState);
+        std::vector<uint8_t> gattConnStatus = {0x03};
+        HwSensorhubCollaborationCb(gattConnStatus);
+        service->AllConnectionComplete(connName);
+
+        // screen state and scan collaboration enablement with the capability in place
+        ScreenState otherState = (state == ScreenState::SCREEN_ON) ? ScreenState::SCREEN_OFF : ScreenState::SCREEN_ON;
+        service->OnScreenStateChanged(otherState);
+        service->SetScanReportChannelToLpDevice(scannerId, true);
+        service->OnScreenStateChanged(ScreenState::SCREEN_OFF);
+        service->IsScanCollborationEnabled();
+        service->OnScreenStateChanged(ScreenState::SCREEN_ON);
         return true;
     }
 }
