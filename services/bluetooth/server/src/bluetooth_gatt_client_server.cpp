@@ -193,6 +193,12 @@ public:
         callback_->OnMtuChanged(state, mtu);
     }
 
+    void OnCongestionChanged(bool congested) override
+    {
+        HILOGI("congested: %{public}d", static_cast<int>(congested));
+        callback_->OnCongestionChanged(congested);
+    }
+
     void OnReadRemoteRssiValue(const RawAddress &addr, int rssi, int status) override
     {
         HILOGI("address: %{public}s, rssi: %{public}d, status: %{public}d", GetEncryptAddr(addr.GetAddress()).c_str(),
@@ -575,7 +581,7 @@ int BluetoothGattClientServer::ReadCharacteristicByUuid(int32_t appId, const std
 }
 
 int BluetoothGattClientServer::WriteCharacteristic(int32_t appId, BluetoothGattCharacteristic *characteristic,
-    bool withoutRespond, bool isWithContext)
+    bool withoutRespond, bool isWithContext, bool isCongestionReportEnabled)
 {
     bluetooth::CallerIdentity caller = bluetooth::CallerIdentity::Capture();
     if (isWithContext && !caller.IsSystemHap()) {
@@ -602,7 +608,7 @@ int BluetoothGattClientServer::WriteCharacteristic(int32_t appId, BluetoothGattC
     std::string appName = PermissionManager::GetCallingName(caller.tokenId);
     bluetooth::BtChrAppBehaviorReporter::GetInstance().ReportAppBehavior(
         { .appName = appName, .appUid = uid, .appPid = pid, .businessType = bluetooth::GATT_TRANSFER });
-    return pimpl->clientService_->WriteCharacteristic(appId, character, withoutRespond);
+    return pimpl->clientService_->WriteCharacteristic(appId, character, withoutRespond, isCongestionReportEnabled);
 }
 int BluetoothGattClientServer::SignedWriteCharacteristic(int32_t appId, BluetoothGattCharacteristic *characteristic)
 {

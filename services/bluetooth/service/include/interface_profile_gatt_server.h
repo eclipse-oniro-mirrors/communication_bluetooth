@@ -127,6 +127,16 @@ public:
      *
      */
     virtual void OnMtuChanged(const GattDevice &device, int mtu) {}
+
+    /**
+     * @brief The callback function to notify GATT flow control congestion state changed.
+     *
+     * @param device Remote device object.
+     * @param congested Whether the connection is congested.
+     * @since 26
+     *
+     */
+    virtual void OnCongestionChanged(const GattDevice &device, bool congested) {}
     /**
      * @brief The callback function to notify service add.
      *
@@ -235,11 +245,15 @@ public:
      * @param device Remote device object.
      * @param characteristic Characteristic object.
      * @param needConfirm Confirm need status.
-     * @return int api accept status.
+     * @param isCongestionReportEnabled Whether to report GATT flow control congestion. When true,
+     *        the call returns GATT_CONGESTION if the connection is congested during the notify.
+     * @return int api accept status. Returns GATT_CONGESTION when the congestion report is enabled
+     *         and the connection is congested.
      * @since 6
      *
      */
-    virtual int NotifyClient(const GattDevice &device, Characteristic &characteristic, bool needConfirm = false) = 0;
+    virtual int NotifyClient(const GattDevice &device, Characteristic &characteristic, bool needConfirm = false,
+        bool isCongestionReportEnabled = false) = 0;
     /**
      * @brief The function to respond characteristic read.
      *

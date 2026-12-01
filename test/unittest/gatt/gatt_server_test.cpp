@@ -618,7 +618,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_NotifyClient, TestSize.Level1)
     HILOGI("GattServer_ModuleTest_NotifyClient start");
     BluetoothGattDevice device;
     BluetoothGattCharacteristic characteristic;
-    int ret = proxy_->NotifyClient(device, &characteristic, false);
+    int ret = proxy_->NotifyClient(device, &characteristic, false, false);
     EXPECT_EQ(ret, 0);
     HILOGI("GattServer_ModuleTest_NotifyClient end");
 }

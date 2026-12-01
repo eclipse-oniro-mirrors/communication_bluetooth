@@ -165,7 +165,7 @@ public:
         return bluetooth::GattStatus::GATT_SUCCESS;
     }
     int NotifyClient(const bluetooth::GattDevice &device, bluetooth::Characteristic &characteristic,
-        bool needConfirm) override
+        bool needConfirm, bool isCongestionReportEnabled) override
     {
         return bluetooth::GattStatus::GATT_SUCCESS;
     }
@@ -478,7 +478,7 @@ HWTEST_F(BlueToothGattServerServerTest, GattServer_ModuleTest_NotifyClient001, T
     HILOGI("GattServer_ModuleTest_NotifyClient001 start");
     BluetoothGattDevice device;
     BluetoothGattCharacteristic characteristic;
-    int ret = bluetoothGattServerServer->NotifyClient(device, &characteristic, false);
+    int ret = bluetoothGattServerServer->NotifyClient(device, &characteristic, false, false);
     EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
     HILOGI("GattServer_ModuleTest_NotifyClient001 end");
 }

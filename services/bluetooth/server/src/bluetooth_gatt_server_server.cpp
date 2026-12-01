@@ -253,6 +253,16 @@ public:
         }
         callback_->OnMtuChanged(bluetoothDevice, mtu);
     }
+    void OnCongestionChanged(const bluetooth::GattDevice &device, bool congested) override
+    {
+        HILOGI("addr: %{public}s, congested: %{public}d",
+            GET_ENCRYPT_GATT_ADDR(device), static_cast<int>(congested));
+        BluetoothGattDevice bluetoothDevice;
+        if (!ConvertGattDevice(device, false, bluetoothDevice)) {
+            return;
+        }
+        callback_->OnCongestionChanged(bluetoothDevice, congested);
+    }
     void OnAddService(int ret, const bluetooth::Service &services) override
     {
         HILOGI("ret: %{public}d", ret);
@@ -487,8 +497,8 @@ int BluetoothGattServerServer::CancelConnection(int appId, const BluetoothGattDe
     return pimpl->serverService_->CancelConnection(appId, gattDevice);
 }
 
-int BluetoothGattServerServer::NotifyClient(
-    const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, bool needConfirm)
+int BluetoothGattServerServer::NotifyClient(const BluetoothGattDevice &device,
+    BluetoothGattCharacteristic *characteristic, bool needConfirm, bool isCongestionReportEnabled)
 {
     HILOGI("addr: %{public}s, needConfirm: %{public}d", GET_ENCRYPT_GATT_ADDR(device), needConfirm);
     int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
@@ -507,7 +517,11 @@ int BluetoothGattServerServer::NotifyClient(
     if (!pimpl->ConvertBluetoothGattDevice(device, gattDevice)) {
         return BT_ERR_INTERNAL_ERROR;
     }
-    int ret = pimpl->serverService_->NotifyClient(gattDevice, character, needConfirm);
+    int ret = pimpl->serverService_->NotifyClient(gattDevice, character, needConfirm, isCongestionReportEnabled);
+    if (ret == GattStatus::GATT_CONGESTION) {
+        HILOGE("connection is congested, notify dropped");
+        return BT_ERR_GATT_CONNECTION_CONGESTED;
+    }
     return (ret == GattStatus::GATT_SUCCESS ? BT_NO_ERROR : BT_ERR_INTERNAL_ERROR);
 }
 
