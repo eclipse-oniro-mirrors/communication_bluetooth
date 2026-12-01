@@ -108,13 +108,12 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
   RawAddress newaddr;
   const char* ptr = from.c_str();
   for (unsigned int i = 0; i < kLength; ++i) {
-    const char* byteEnd = ptr + HEX_CHARS_PER_BYTE;
-    unsigned value = 0;
-    auto result = std::from_chars(ptr, byteEnd, value, HEX_BASE);
-    if (result.ec != std::errc{} || result.ptr != byteEnd) {
+    uint8_t value = 0;
+    std::from_chars_result res = std::from_chars(ptr, ptr + HEX_CHARS_PER_BYTE, value, HEX_BASE);
+    if (res.ec != std::errc{} || res.ptr != ptr + HEX_CHARS_PER_BYTE) {
       return false;
     }
-    newaddr.address[i] = static_cast<uint8_t>(value);
+    newaddr.address[i] = value;
     ptr += 3;
   }
   to = newaddr;

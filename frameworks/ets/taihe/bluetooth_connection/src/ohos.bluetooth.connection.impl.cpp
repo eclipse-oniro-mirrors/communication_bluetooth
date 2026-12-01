@@ -93,13 +93,13 @@ static void GetAddressWithTypeFromAddress(const std::string &address, uint8_t ra
     std::string hexAddrStr = std::regex_replace(address, std::regex(":"), "");
     for (size_t i = 0; i + 1 < hexAddrStr.length(); i += HEX_CHAR_PER_BYTE) {
         std::string byteStr = hexAddrStr.substr(i, HEX_CHAR_PER_BYTE);
-        unsigned value = 0;
-        std::from_chars_result result =
+        uint8_t value = 0;
+        std::from_chars_result res =
             std::from_chars(byteStr.data(), byteStr.data() + byteStr.size(), value, HEX_BASE);
-        if (result.ec != std::errc{} || result.ptr != byteStr.data() + byteStr.size()) {
+        if (res.ec != std::errc{} || res.ptr != byteStr.data() + byteStr.size()) {
             HILOGE("invalid hex char in bt address");
         }
-        addressWithType.push_back(static_cast<uint8_t>(value));
+        addressWithType.push_back(value);
     }
     addressWithType.push_back(rawAddressType);
 }

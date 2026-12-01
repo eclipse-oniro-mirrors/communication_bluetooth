@@ -57,13 +57,14 @@ void GetAddrFromString(std::string in, unsigned char out[6])
     for (unsigned int i = 0; i < in.length(); i++) {
         if (in.at(i) != ':') {
             size_t remain = in.length() - i;
-            const char *end = in.data() + i + (remain < HEX_CHARS_PER_BYTE ? remain : HEX_CHARS_PER_BYTE);
-            unsigned value = 0;
-            std::from_chars_result result = std::from_chars(in.data() + i, end, value, HEX_BASE);
-            if (result.ec != std::errc{} || result.ptr != end) {
+            size_t parseLen = remain < HEX_CHARS_PER_BYTE ? remain : HEX_CHARS_PER_BYTE;
+            uint8_t value = 0;
+            std::from_chars_result res =
+                std::from_chars(in.data() + i, in.data() + i + parseLen, value, HEX_BASE);
+            if (res.ec != std::errc{} || res.ptr != in.data() + i + parseLen) {
                 HILOGE("invalid hex char in bt address");
             }
-            out[j] = static_cast<unsigned char>(value);
+            out[j] = value;
             i += HEX_CHARS_PER_BYTE; // for循环中每轮i值增加2
             j++;
         }
