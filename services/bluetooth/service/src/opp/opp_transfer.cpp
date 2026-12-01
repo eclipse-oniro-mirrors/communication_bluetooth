@@ -210,13 +210,13 @@ int OppTransfer::OnReceiveIncomingFile(IOppTransferInformation info)
         return ResponseCodes::OBEX_HTTP_FORBIDDEN;
     }
     if (curReceiveFileCount_ > 1 && confirm_.load() == OPP_TRANSFER_CONFIRM_ACCEPT) {
-        HILOGI("mutifile file receive notify %{public}d", curReceiveFileCount_);
         oppServiceImpl_->NotifyReceiveIncomingNoConfirmFile(*infoPtr);
         std::unique_lock<std::mutex> lock(receiveFileReadySyncMutex_);
         if (!receiveFileReadycv_.wait_for(lock, std::chrono::milliseconds(INCOMING_CONNECT_TIMEOUT_MS),
             [this]() { return receiveFileReady_.load(); })) {
             HILOGE("receive incomingFile timeout");
             receiveFileReady_ = false;
+            confirm_ = OPP_TRANSFER_CONFIRM_REJECT;
             OnTransferStateChangeFaild(OPP_TRANSFER_RESULT_ERROR_UNKNOWN);
         }
         HILOGI("wait here receiveFileReady_ %{public}d", receiveFileReady_.load());
@@ -310,7 +310,7 @@ int OppTransfer::CancelTransfer()
     HILOGI("direction_ is %{public}d", direction_);
     if (direction_ == OPP_TRANSFER_DIRECTION_INBOUND) {
         if (serverSession_ != nullptr) {
-            confirm_ = OPP_TRANSFER_CONFIRM_REJECT;
+            SetConfirm(OPP_TRANSFER_CONFIRM_REJECT);
             receiveFileReady_ = true;
             receiveFileReadycv_.notify_all();
             HILOGI("receiveFileReadycv notify_all.");
