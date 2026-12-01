@@ -25,6 +25,7 @@ static_assert(sizeof(RawAddress) == RawAddress::kLength, "RawAddress must be lay
 
 constexpr int HEX_BASE = 16;
 constexpr unsigned int HEX_CHARS_PER_BYTE = 2;
+constexpr unsigned int ADDRESS_CHARS_PER_BYTE = 3;
 
 const RawAddress RawAddress::kAny = RawAddress({0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF});
 const RawAddress RawAddress::kEmpty = RawAddress({0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
@@ -106,15 +107,16 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
     return false;
   }
   RawAddress newaddr;
-  const char* ptr = from.c_str();
-  for (unsigned int i = 0; i < kLength; ++i) {
+  uint8_t idx = 0;
+  for (size_t i = 0; i < from.size(); i = i + ADDRESS_CHARS_PER_BYTE) {
     uint8_t value = 0;
-    std::from_chars_result res = std::from_chars(ptr, ptr + HEX_CHARS_PER_BYTE, value, HEX_BASE);
-    if (res.ec != std::errc{} || res.ptr != ptr + HEX_CHARS_PER_BYTE) {
+    std::from_chars_result res =
+        std::from_chars(from.data() + i, from.data() + i + HEX_CHARS_PER_BYTE, value, HEX_BASE);
+    if (res.ec != std::errc{} || res.ptr != from.data() + i + HEX_CHARS_PER_BYTE) {
       return false;
     }
-    newaddr.address[i] = value;
-    ptr += 3;
+    newaddr.address[idx] = value;
+    idx++;
   }
   to = newaddr;
   return true;
