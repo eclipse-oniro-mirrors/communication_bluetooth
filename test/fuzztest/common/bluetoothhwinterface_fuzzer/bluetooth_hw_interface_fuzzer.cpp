@@ -193,7 +193,7 @@ namespace OHOS {
 
         bluetooth::ProcessA2dpProfileState(rawAddr, a2dpState);
         bluetooth::ProcessHfpProfileState(rawAddr, hfpState);
-        CapsuleParam capsuleParam {};
+        bluetooth::CapsuleParam capsuleParam {};
         capsuleParam.device = rawAddr;
         capsuleParam.targetBtDevice = addr;
         capsuleParam.isAudioOutputToA2dp = provider.ConsumeBool();
