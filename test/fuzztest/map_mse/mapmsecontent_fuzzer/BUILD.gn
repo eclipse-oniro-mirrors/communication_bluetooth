@@ -53,7 +53,7 @@ ohos_fuzztest("MapMseContentFuzzTest") {
   deps = [
     "$PART_DIR/ipc:bt_service_ipc",
     "$PART_DIR/server:bluetooth_server_static",
-    "$PART_DIR/service:btmap_mse",
+    "$PART_DIR/service:btmap_mse_static",
     "${bluetooth_fuzztest_utils_path}:fuzztest_utils_static",
     "//foundation/communication/bluetooth/frameworks/inner:btcommon",
     "//foundation/communication/bluetooth/frameworks/inner:btframework",
