@@ -14,6 +14,7 @@
  */
 
 #include "blecentralmanager_fuzzer.h"
+#include "../ble_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "../../bt_utils/fuzztest_utils.h"
 #include "bluetooth_ble_central_manager_stub.h"
@@ -32,7 +33,8 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     HILOGI("start");
     FuzzedDataProvider provider(data, size);
 
-    BluetoothBleCentralManagerServer bleCentralManagerServer;
+    // Process-lifetime instance: a per-input stack server leaves one dangling observer registration per input.
+    BluetoothBleCentralManagerServer &bleCentralManagerServer = OHOS::Bluetooth::Fuzz::BleCentralFuzzServer();
     for (uint32_t code = 0; code < MESSAGE_SIZE + 1; code++) {
         MessageParcel datas;
         std::u16string descriptor = BluetoothBleCentralManagerStub::GetDescriptor();
@@ -61,5 +63,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     /* Run your code on data */
     PermissionManager::SetAllGranted();
     OHOS::DoSomethingInterestingWithMyAPI(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzBleCentralHelpers(data, size);
     return 0;
 }

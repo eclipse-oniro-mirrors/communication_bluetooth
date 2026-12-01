@@ -44,6 +44,7 @@ ohos_fuzztest("BleCentralManagerFuzzTest") {
   ]
 
   sources = [ "blecentralmanager_fuzzer.cpp",
+              "../ble_fuzz_helpers.cpp",
               "../../bt_utils/fuzztest_utils.cpp", ]
 
   deps = [

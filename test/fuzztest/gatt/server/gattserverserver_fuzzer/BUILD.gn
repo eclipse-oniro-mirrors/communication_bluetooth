@@ -44,6 +44,7 @@ ohos_fuzztest("GattServerServerFuzzTest") {
   ]
 
   sources = [ "gattserverserver_fuzzer.cpp",
+              "../../gatt_fuzz_helpers.cpp",
               "../../../bt_utils/fuzztest_utils.cpp",  ]
 
   deps = [
