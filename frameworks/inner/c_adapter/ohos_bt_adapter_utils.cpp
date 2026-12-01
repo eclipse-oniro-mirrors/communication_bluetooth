@@ -55,9 +55,9 @@ void ConvertAddr(const unsigned char in[6], std::string &out)
 void GetAddrFromString(std::string in, unsigned char out[6])
 {
     int j = 0;
-    uint8_t value = 0;
     for (size_t i = 0; i + HEX_CHARS_PER_BYTE <= in.size() && j < OHOS_BD_ADDR_LEN;
         i = i + ADDRESS_CHARS_PER_BYTE) {
+        uint8_t value = 0;
         std::from_chars_result res =
             std::from_chars(in.data() + i, in.data() + i + HEX_CHARS_PER_BYTE, value, HEX_BASE);
         if (res.ec != std::errc{} || res.ptr != in.data() + i + HEX_CHARS_PER_BYTE) {

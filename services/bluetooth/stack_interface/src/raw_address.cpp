@@ -108,7 +108,8 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
   }
   RawAddress newaddr;
   uint8_t idx = 0;
-  for (size_t i = 0; i < from.size(); i = i + ADDRESS_CHARS_PER_BYTE) {
+  for (size_t i = 0; i + HEX_CHARS_PER_BYTE <= from.size() && idx < kLength;
+      i = i + ADDRESS_CHARS_PER_BYTE) {
     uint8_t value = 0;
     std::from_chars_result res =
         std::from_chars(from.data() + i, from.data() + i + HEX_CHARS_PER_BYTE, value, HEX_BASE);
