@@ -153,7 +153,7 @@ static bool MayEnableSrm(const std::vector<uint8_t> &script)
 // ObexRequestHandler whose answers are chosen by the fuzz input. It is the "profile" behind the
 // OBEX server actions: its return code drives the response path of each action and its reply
 // headers decide how large the response becomes.
-class FuzzRequestHandler : public ObexRequestHandler {
+class FuzzRequestHandler final : public ObexRequestHandler {
 public:
     FuzzRequestHandler(uint8_t getCode, uint8_t putCode, uint8_t connectCode, uint8_t miscCode, uint8_t replyMask,
         FuzzConnectionIdPolicy connectionIdPolicy, uint8_t getOutputLen, bool putRequestFinished,

@@ -128,7 +128,7 @@ struct FuzzClientConfig {
 };
 
 // ObexResponseHandler that counts what the session reported back.
-class FuzzResponseHandler : public ObexResponseHandler {
+class FuzzResponseHandler final : public ObexResponseHandler {
 public:
     FuzzResponseHandler() = default;
     // ObexResponseHandler has no virtual destructor, so the destructor of a derived class must not
