@@ -75,6 +75,9 @@ static constexpr int FUZZ_UNKNOWN_CMD_MAX = 200;
 static constexpr int FUZZ_CMD_HALF = 2;
 // Upper bound for the commands a single test queues: at most one add plus one remove per fd.
 static constexpr int FUZZ_CMD_DRAIN_ROUNDS = 8;
+// Entry of the pollfd table handed to ProcessDataSock() that is marked readable; index 0 is the
+// command socket, which ProcessDataSock() skips.
+static constexpr int FUZZ_DATA_SLOT = 1;
 // Selectors of PickClosedFd(): -1, or one end of a socketpair that was closed right away.
 static constexpr uint8_t FUZZ_CLOSED_FD_CASES = 2;
 static constexpr int FUZZ_SOCKET_TYPE_RFCOMM = static_cast<int>(SocketType::TYPE_RFCOMM);
@@ -94,6 +97,23 @@ public:
         HILOGI("FuzzSocketObserver::OnConnect called");
     }
 };
+
+// InitThread() starts the poll thread and, on the way, makes the poll slots empty: the member is
+// zero-initialized, so every slot starts with fd 0, and only InitThread() sets them to -1. This
+// driver does not want the thread, so it repeats just that state part here. Without it AddPoll()
+// finds no empty slot, pollCount_ stays 0 and every slot driven branch becomes unreachable.
+static void ResetPollState(ObexServerSocketThread &thread)
+{
+    thread.cmdFdr_ = -1;
+    thread.cmdFdw_ = -1;
+    thread.pollCount_ = 0;
+    for (int i = 0; i < MAX_POLL; i++) {
+        thread.pollSlotArray_[i].pfd.fd = -1;
+        // Identity rather than -1: ProcessDataSock() indexes pollSlotArray_ with this value, and -1
+        // would read one element before the array when a partial PreparePollFds() left it untouched.
+        thread.pollSlotIndex_[i] = i;
+    }
+}
 
 // These tests drive ObexServerSocketThread without the poll thread: InitThread() starts a detached
 // thread that keeps using the object, and starting one per test could crash or hang the fuzzer (a
@@ -236,7 +256,12 @@ static void TestRecvSocketDeviceWithoutFd()
         return;
     }
     const uint8_t plainData[sizeof(sock_connect_info_t)] = {0};
-    (void)send(sv[0], plainData, sizeof(plainData), MSG_NOSIGNAL);
+    // Only receive when the data really is queued: RecvSocketDevice() blocks in recvmsg() otherwise.
+    if (send(sv[0], plainData, sizeof(plainData), MSG_NOSIGNAL) != static_cast<ssize_t>(sizeof(plainData))) {
+        close(sv[0]);
+        close(sv[1]);
+        return;
+    }
     const bool noDevice = thread.RecvSocketDevice(sv[1], SocketType::TYPE_L2CAP) == nullptr;
     HILOGI("device message: noDevice=%{public}d", noDevice);
     close(sv[0]);
@@ -289,6 +314,7 @@ static void TestServerSocketWithoutThread()
 // InitCmdFd + AddPoll + SetPoll + Flags2Pevents + PreparePollFds, without the poll thread.
 static void TestThreadLifecycle(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
+    ResetPollState(thread);
     thread.InitCmdFd();
     thread.InitCmdFd();  // double init, exercises early-return
     MakeCmdFdNonBlocking(thread);
@@ -326,6 +352,7 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
 
     thread.ThreadRemoveFdAndClose(FUZZ_FD_MIN);  // invalid fd, early return
 
+    ResetPollState(thread);
     thread.InitCmdFd();
     MakeCmdFdNonBlocking(thread);
 
@@ -359,6 +386,7 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
 // Poll internals — no poll thread running (InitCmdFd only)
 static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
+    ResetPollState(thread);
     thread.InitCmdFd();
     MakeCmdFdNonBlocking(thread);
 
@@ -458,9 +486,17 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
     struct pollfd dataPfds[MAX_POLL] = {};
     int dataCount = provider.ConsumeIntegralInRange<int>(FUZZ_FD_VALID_MIN, MAX_POLL);
     for (int i = 0; i < MAX_POLL; i++) {
+        // The values are overwritten below; the two consumptions are kept so that the input layout
+        // of this target does not shift.
         dataPfds[i].fd = PickClosedFd(provider);
         dataPfds[i].revents = provider.ConsumeIntegral<short>();
     }
+    // ProcessDataSock() walks pollSlotIndex_ by position, so the table must be filled the way the
+    // poll thread would fill it, never from a partially prepared array.
+    thread.PreparePollFds(dataPfds, MAX_POLL);
+    // A single readable entry is enough to enter the loop. Every failing HandleMsg() costs the
+    // product's 20ms retry delay, so the other entries are left quiet.
+    dataPfds[FUZZ_DATA_SLOT].revents = POLLIN;
     thread.ProcessDataSock(dataPfds, dataCount);
     // Last, as its comment requires: ProcessDataSock() may still send on the command socket through
     // ThreadRemoveFdAndClose().
@@ -488,7 +524,10 @@ static void TestHandleMsgAndRecv(FuzzedDataProvider &provider, ObexServerSocketT
         }
 
         if (SendSocketDeviceMessage(sv[0], sv[1], info)) {
-            int recvType2 = provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX);
+            // Only the two types that take the fd over. RecvSocketDevice() drops the received fd for
+            // any other type (a product defect, tracked in docs/技术证据.md OBEX-010), which would leak
+            // one fd per input.
+            int recvType2 = provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_L2CAP);
             thread.RecvSocketDevice(sv[1], static_cast<SocketType>(recvType2));
         }
         close(sv[0]);
@@ -541,6 +580,9 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
 
 }  // namespace bluetooth
 }  // namespace OHOS
+
+// Only obex_server_socket_thread.h was included with the macro; restore it for the rest of the file.
+#undef private
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
