@@ -13,13 +13,23 @@
  * limitations under the License.
  */
 
-#undef private
-#define private public
+#include <fcntl.h>
+#include <poll.h>
+#include <pthread.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <cstdint>
+#include <future>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
 
 #include "obex_server_socket_thread_fuzzer.h"
 #include "permission_manager.h"
 #include "../../bt_utils/fuzztest_utils.h"
-#include "obex_server_socket_thread.h"
 #include "obex_server_socket.h"
 #include "obex_socket_observer.h"
 #include "obex_socket_device.h"
@@ -28,8 +38,11 @@
 #include "securec.h"
 #include "fuzzer/FuzzedDataProvider.h"
 
-#include <sys/socket.h>
-#include <unistd.h>
+// The driver reads and drives the poll set of the thread, which is private to it. Only this header
+// is pulled in with the macro, so the standard library headers above are parsed normally.
+#undef private
+#define private public
+#include "obex_server_socket_thread.h"
 
 using namespace std;
 using namespace OHOS::Bluetooth;
@@ -60,6 +73,8 @@ static constexpr int FUZZ_UNKNOWN_CMD_MIN = 100;
 static constexpr int FUZZ_UNKNOWN_CMD_MAX = 200;
 // Half of a SockCmd, to leave a command unfinished on the command socket.
 static constexpr int FUZZ_CMD_HALF = 2;
+// Upper bound for the commands a single test queues: at most one add plus one remove per fd.
+static constexpr int FUZZ_CMD_DRAIN_ROUNDS = 8;
 // Selectors of PickClosedFd(): -1, or one end of a socketpair that was closed right away.
 static constexpr uint8_t FUZZ_CLOSED_FD_CASES = 2;
 static constexpr int FUZZ_SOCKET_TYPE_RFCOMM = static_cast<int>(SocketType::TYPE_RFCOMM);
@@ -71,9 +86,6 @@ static constexpr int FUZZ_LISTEN_L2CAP_PSM = 0x1001;
 static constexpr int FUZZ_LISTEN_L2CAP_PSM_DYNAMIC = -2;
 static constexpr char FUZZ_LISTEN_NAME[] = "fuzz_obex_listen";
 static constexpr char FUZZ_LISTEN_SERVICE_UUID[] = "00001105-0000-1000-8000-00805F9B34FB";
-// Wait up to 500ms for poll thread to exit after CMD_EXIT
-static constexpr int FUZZ_THREAD_EXIT_RETRIES = 500;
-static constexpr int FUZZ_THREAD_EXIT_SLEEP_US = 1000;
 
 class FuzzSocketObserver : public IObexSocketObserver {
 public:
@@ -83,18 +95,33 @@ public:
     }
 };
 
-// Wait for poll thread to exit; cmdFdw_ is the last member set in CloseCmdFd,
-// then sleep to allow the thread to fully terminate after CloseCmdFd returns.
-static void WaitForThreadExit(ObexServerSocketThread &thread)
+// These tests drive ObexServerSocketThread without the poll thread: InitThread() starts a detached
+// thread that keeps using the object, and starting one per test could crash or hang the fuzzer (a
+// fast Init/DeInit pair races the thread's first poll). Every branch below is therefore reached by
+// calling the same handlers the poll thread would call, from the fuzzing thread. ProcessCmdSock()
+// uses recv() with MSG_WAITALL, so the command socket is made non-blocking first: it returns
+// whatever is queued instead of waiting for a command that was never sent.
+static void MakeCmdFdNonBlocking(ObexServerSocketThread &thread)
 {
-    for (int i = 0; i < FUZZ_THREAD_EXIT_RETRIES; i++) {
-        if (thread.cmdFdw_ == -1) {
+    if (thread.cmdFdr_ == -1) {
+        return;
+    }
+    int flags = fcntl(thread.cmdFdr_, F_GETFL);
+    if (flags < 0) {
+        return;
+    }
+    (void)fcntl(thread.cmdFdr_, F_SETFL, flags | O_NONBLOCK);
+}
+
+// Drains the queued commands; with a non-blocking socket this stops as soon as the queue is empty.
+static void DrainCmdSock(ObexServerSocketThread &thread, int rounds)
+{
+    for (int i = 0; i < rounds; i++) {
+        if (!thread.ProcessCmdSock()) {
             break;
         }
-        usleep(FUZZ_THREAD_EXIT_SLEEP_US);
     }
-    usleep(FUZZ_THREAD_EXIT_SLEEP_US);
-};
+}
 
 // Sends one "connected device" message the way the socket service does: the connection info as
 // data and the accepted fd as SCM_RIGHTS control data.
@@ -259,12 +286,14 @@ static void TestServerSocketWithoutThread()
     serverSocket.Shutdown();
 }
 
-// Thread lifecycle + InitCmdFd + AddPoll + SetPoll + Flags2Pevents
+// InitCmdFd + AddPoll + SetPoll + Flags2Pevents + PreparePollFds, without the poll thread.
 static void TestThreadLifecycle(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
-    thread.InitThread();
-    thread.InitThread();  // double init, exercises usedIndex_ check
-    thread.InitCmdFd();   // double init, exercises early-return
+    thread.InitCmdFd();
+    thread.InitCmdFd();  // double init, exercises early-return
+    MakeCmdFdNonBlocking(thread);
+
+    thread.DeInitThread();  // usedIndex_ == 0: early return, nothing is sent
 
     thread.AddPoll(FUZZ_FD_MIN, provider.ConsumeIntegralInRange<int>(FUZZ_POLL_SLOT_MIN, FUZZ_POLL_SLOT_MAX),
         FUZZ_FLAGS_RD);
@@ -278,12 +307,16 @@ static void TestThreadLifecycle(FuzzedDataProvider &provider, ObexServerSocketTh
         provider.ConsumeIntegralInRange<int>(FUZZ_POLL_SLOT_MIN, FUZZ_POLL_SLOT_MAX),
         provider.ConsumeIntegral<unsigned int>());
 
-    thread.DeInitThread();  // 2->1, early return
-    thread.DeInitThread();  // 1->0, sends CMD_EXIT
-    WaitForThreadExit(thread);
+    struct pollfd pfds[MAX_POLL];
+    if (memset_s(pfds, sizeof(pfds), 0, sizeof(pfds)) == 0) {
+        thread.PreparePollFds(pfds, provider.ConsumeIntegralInRange<size_t>(FUZZ_PREPARE_SIZE_MIN, MAX_POLL));
+    }
+    thread.DeInitThread();  // still not inited: early return again
+    thread.CloseCmdFd();
 }
 
-// ThreadAddFd + ThreadRemoveFdAndClose
+// ThreadAddFd + ThreadRemoveFdAndClose; the commands they queue are handled here, on the fuzzing
+// thread, instead of by the poll thread.
 static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
     auto observer = std::make_shared<FuzzSocketObserver>();
@@ -293,7 +326,8 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
 
     thread.ThreadRemoveFdAndClose(FUZZ_FD_MIN);  // invalid fd, early return
 
-    thread.InitThread();
+    thread.InitCmdFd();
+    MakeCmdFdNonBlocking(thread);
 
     thread.ThreadAddFd(provider.ConsumeIntegralInRange<int>(FUZZ_FD_VALID_MIN, FUZZ_FD_MAX),
         provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX),
@@ -303,7 +337,7 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, syncFd) == 0) {
         thread.ThreadAddFd(syncFd[0],
             provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX),
-            FUZZ_FLAGS_SYNC | FUZZ_FLAGS_RD, observer);
+            FUZZ_FLAGS_SYNC | FUZZ_FLAGS_RD, observer);  // added right away, no command
         close(syncFd[0]);
         close(syncFd[1]);
     }
@@ -312,20 +346,21 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, asyncFd) == 0) {
         thread.ThreadAddFd(asyncFd[0],
             provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX),
-            FUZZ_FLAGS_RD, observer);
-        // The poll thread owns asyncFd[0] from here on: it closes it while handling CMD_REMOVE_FD.
+            FUZZ_FLAGS_RD, observer);  // queued as CMD_ADD_FD
+        // The queued CMD_REMOVE_FD closes asyncFd[0] below, so the driver does not close it again.
         thread.ThreadRemoveFdAndClose(asyncFd[0]);
+        DrainCmdSock(thread, FUZZ_CMD_DRAIN_ROUNDS);
         close(asyncFd[1]);
     }
-
-    thread.DeInitThread();
-    WaitForThreadExit(thread);
+    DrainCmdSock(thread, FUZZ_CMD_DRAIN_ROUNDS);
+    thread.CloseCmdFd();
 }
 
-// Poll internals — no poll thread running (InitCmdFd, not InitThread)
+// Poll internals — no poll thread running (InitCmdFd only)
 static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
     thread.InitCmdFd();
+    MakeCmdFdNonBlocking(thread);
 
     thread.RemovePoll(nullptr);  // null check
 
@@ -434,11 +469,9 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
     thread.CloseCmdFd();
 }
 
-// HandleMsg + RecvSocketDevice
+// RecvSocketDevice() + HandleMsg(), called directly: no poll thread involved.
 static void TestHandleMsgAndRecv(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
-    thread.InitThread();
-
     int recvType = provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX);
     const int recvFd = PickClosedFd(provider);
     thread.RecvSocketDevice(recvFd, static_cast<SocketType>(recvType));  // closed fd, recvmsg error
@@ -470,9 +503,6 @@ static void TestHandleMsgAndRecv(FuzzedDataProvider &provider, ObexServerSocketT
     int handleType = provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX);
     thread.HandleMsg(handleFd, handleType);
     // The "error times >= threshold" restart branch is exercised in TestRemoveOnHandleMsgFailure().
-
-    thread.DeInitThread();
-    WaitForThreadExit(thread);
 }
 
 bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
