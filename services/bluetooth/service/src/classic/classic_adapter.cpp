@@ -748,6 +748,60 @@ int ClassicAdapter::StartPairInner(const RawAddress &device, int32_t transport,
     return ret;
 }
 
+bool ClassicAdapter::StartPairPreCheck(int32_t transport, const RawAddress &device,
+    const std::shared_ptr<BluetoothDevice> &remoteDevice, const bt_interface_t *&btInterface)
+{
+    std::string addr = device.GetAddress();
+    if (!BluetoothConnectionManager::GetInstance()->IsBrLinkAllowed(addr)) {
+        HILOGE("[ClassicAdapter] Failed connect acl link because of MAX links.");
+        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE6, remoteDevice);
+        SendPairStatusChanged(static_cast<BTTransport>(transport), device, PAIR_NONE,
+            UNBOND_CAUSE_INTERNAL_ERROR, UNBOND_MSG_MAX_LINK);
+        return false;
+    }
+    CHECK_AND_RETURN_LOG_RET(!AdapterManager::GetInstance()->IsBluetoothRestricted(), false,
+        "RestrictBluetooth state, refuse pair device");
+    if (hal_util_load_bt_library(&btInterface)) {
+        HILOGE("[ClassicAdapter] Failed to open the Bluetooth module");
+        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE2, remoteDevice);
+        return false;
+    }
+    return true;
+}
+
+void ClassicAdapter::HandleStartPairCreateBondFailure(const RawAddress &device,
+    const std::shared_ptr<BluetoothDevice> &remoteDevice)
+{
+    std::string addr = device.GetAddress();
+    HILOGE("StartPair failed!");
+    BtChrDftEventWriteInt(CHR_BT_PAIR_EXCEPTION, addr, CHR_SUB_ERRCODE, SUBERRCODE_FAIL_CREATEBOND_NATIVE);
+    WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE5, remoteDevice);
+    if (remoteDeviceProperties_->GetCloudBondState(device) == CLOUD_BOND_BONDED) {
+        remoteDeviceProperties_->SetCloudBondState(device, CLOUD_BOND_NONE);
+    }
+    if (remoteDevice->IsCloudPairInProgress()) {
+        remoteDevice->SetCloudPairInProgress(false);
+        BtChrUeManager::GetInstance()->HwChrReportFinishCloudPair(device,
+            static_cast<int>(UeCloudPairSceneCode::CONNECT_DOWN_CLOUD_DEV),
+            static_cast<int>(UeConnCloudPairSubSceneCode::CREATE_BOND_FAIL));
+    }
+}
+
+void ClassicAdapter::HandleStartPairSuccess(int32_t transport, const RawAddress &device,
+    const std::shared_ptr<BluetoothDevice> &remoteDevice)
+{
+    remoteDevice->SetPairedStatus(PAIR_PAIRING);
+    if (!IsInCloudBondingState(remoteDevice)) {
+        SendPairStatusChanged(static_cast<BTTransport>(transport), device, PAIR_PAIRING,
+            PAIR_COMMON_BOND_CAUSE, BOND_MSG_NO_ERROR);
+    }
+    remoteDevice->SetBondedFromLocal(true);
+    remoteDevice->DialogControlSetActivePair(true);
+    remoteDevice->SetNeedDelayConnectFlag(false);
+    remoteDevice->SetIsConnectFromLocal(true);
+    WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE1, remoteDevice);
+}
+
 bool ClassicAdapter::StartPair(int32_t transport, const RawAddress &device, const Bluetooth::BluetoothOobData &oobData)
 {
     std::string addr = device.GetAddress();
@@ -762,19 +816,8 @@ bool ClassicAdapter::StartPair(int32_t transport, const RawAddress &device, cons
     // Record the pairing initiator's user id, used to route the pair dialog to the initiator's screen.
     remoteDeviceProperties_->SetPairCallerUserId(device, PermissionManager::GetCallingUserId());
     std::shared_ptr<BluetoothDevice> remoteDevice = remoteDeviceProperties_->FindRemoteDevice(device);
-    if (!BluetoothConnectionManager::GetInstance()->IsBrLinkAllowed(addr)) {
-        HILOGE("[ClassicAdapter] Failed connect acl link because of MAX links.");
-        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE6, remoteDevice);
-        SendPairStatusChanged(static_cast<BTTransport> (transport), device, PAIR_NONE, UNBOND_CAUSE_INTERNAL_ERROR,
-            UNBOND_MSG_MAX_LINK);
-        return false;
-    }
-    CHECK_AND_RETURN_LOG_RET(
-        !AdapterManager::GetInstance()->IsBluetoothRestricted(), false, "RestrictBluetooth state, refuse pair device");
     const bt_interface_t *btInterface = nullptr;
-    if (hal_util_load_bt_library(&btInterface)) {
-        HILOGE("[ClassicAdapter] Failed to open the Bluetooth module");
-        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE2, remoteDevice);
+    if (!StartPairPreCheck(transport, device, remoteDevice, btInterface)) {
         return false;
     }
     if (StartCloudPair(device)) {
@@ -798,30 +841,10 @@ bool ClassicAdapter::StartPair(int32_t transport, const RawAddress &device, cons
     BluetoothConnectionManager::GetInstance()->SetVirtualAutoConnectType(device, 0, 0);
     int ret = StartPairInner(device, ServiceUtil::TransportToBlueroid(transport), oobData, btInterface);
     if (ret != BT_STATUS_SUCCESS) {
-        HILOGE("StartPair failed!");
-        BtChrDftEventWriteInt(CHR_BT_PAIR_EXCEPTION, addr, CHR_SUB_ERRCODE, SUBERRCODE_FAIL_CREATEBOND_NATIVE);
-        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE5, remoteDevice);
-        if (remoteDeviceProperties_->GetCloudBondState(device) == CLOUD_BOND_BONDED) {
-            remoteDeviceProperties_->SetCloudBondState(device, CLOUD_BOND_NONE);
-        }
-        if (remoteDevice->IsCloudPairInProgress()) {
-            remoteDevice->SetCloudPairInProgress(false);
-            BtChrUeManager::GetInstance()->HwChrReportFinishCloudPair(device,
-                static_cast<int>(UeCloudPairSceneCode::CONNECT_DOWN_CLOUD_DEV),
-                static_cast<int>(UeConnCloudPairSubSceneCode::CREATE_BOND_FAIL));
-        }
+        HandleStartPairCreateBondFailure(device, remoteDevice);
         return false;
     }
-    remoteDevice->SetPairedStatus(PAIR_PAIRING);
-    if (!IsInCloudBondingState(remoteDevice)) {
-        SendPairStatusChanged(static_cast<BTTransport> (transport), device, PAIR_PAIRING, PAIR_COMMON_BOND_CAUSE,
-            BOND_MSG_NO_ERROR);
-    }
-    remoteDevice->SetBondedFromLocal(true);
-    remoteDevice->DialogControlSetActivePair(true);
-    remoteDevice->SetNeedDelayConnectFlag(false);
-    remoteDevice->SetIsConnectFromLocal(true);
-    WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE1, remoteDevice);
+    HandleStartPairSuccess(transport, device, remoteDevice);
     return true;
 }
 

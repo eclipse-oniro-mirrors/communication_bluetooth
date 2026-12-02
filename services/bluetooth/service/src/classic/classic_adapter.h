@@ -791,6 +791,13 @@ public:
     int32_t SetConnectionPriority(const std::string &address, int32_t priority) override;
     int32_t UpdateSecondaryPhonePairMode(int32_t mode) override;
 private:
+    bool StartPairPreCheck(int32_t transport, const RawAddress &device,
+        const std::shared_ptr<BluetoothDevice> &remoteDevice, const bt_interface_t *&btInterface);
+    void HandleStartPairCreateBondFailure(const RawAddress &device,
+        const std::shared_ptr<BluetoothDevice> &remoteDevice);
+    void HandleStartPairSuccess(int32_t transport, const RawAddress &device,
+        const std::shared_ptr<BluetoothDevice> &remoteDevice);
+
     /**
      * @brief Connects only profiles that the connection strategy is allowed.
      *        Currently, only the hfpAg, hfphf, a2dpsrc, hid, and pan services support connections.
