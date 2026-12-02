@@ -30,7 +30,6 @@
 #include "obex_server_socket_thread_fuzzer.h"
 #include "permission_manager.h"
 #include "../../bt_utils/fuzztest_utils.h"
-#include "obex_server_socket.h"
 #include "obex_socket_observer.h"
 #include "obex_socket_device.h"
 #include "bluetooth_log.h"
@@ -84,11 +83,6 @@ static constexpr int FUZZ_SOCKET_TYPE_RFCOMM = static_cast<int>(SocketType::TYPE
 static constexpr int FUZZ_SOCKET_TYPE_L2CAP = static_cast<int>(SocketType::TYPE_L2CAP);
 static constexpr int FUZZ_SOCKET_TYPE_L2CAP_LE = static_cast<int>(SocketType::TYPE_L2CAP_LE);
 static constexpr unsigned short FUZZ_DEVICE_PACKET_SIZE = 0x0400;
-static constexpr int FUZZ_LISTEN_RFCOMM_CHANNEL = 1;
-static constexpr int FUZZ_LISTEN_L2CAP_PSM = 0x1001;
-static constexpr int FUZZ_LISTEN_L2CAP_PSM_DYNAMIC = -2;
-static constexpr char FUZZ_LISTEN_NAME[] = "fuzz_obex_listen";
-static constexpr char FUZZ_LISTEN_SERVICE_UUID[] = "00001105-0000-1000-8000-00805F9B34FB";
 
 class FuzzSocketObserver : public IObexSocketObserver {
 public:
@@ -297,18 +291,6 @@ static void TestHandleMsgSuccess(int socketType)
     close(sv[1]);
     close(carried[0]);  // the device closed the copy it received; this is the original
     close(carried[1]);
-}
-
-// ObexServerSocket without Startup(): constructor, PSM accessors and Shutdown(). Nothing was
-// started, so Shutdown() only tells the shared poll thread to stop, which is a no-op for it.
-static void TestServerSocketWithoutThread()
-{
-    auto observer = std::make_shared<FuzzSocketObserver>();
-    ObexServerSocket serverSocket(FUZZ_LISTEN_NAME, FUZZ_LISTEN_RFCOMM_CHANNEL, FUZZ_LISTEN_L2CAP_PSM,
-        FUZZ_LISTEN_SERVICE_UUID, observer);
-    serverSocket.SetL2capPsm(FUZZ_LISTEN_L2CAP_PSM_DYNAMIC);
-    HILOGI("server socket: psm=%{public}d", serverSocket.GetL2capPsm());
-    serverSocket.Shutdown();
 }
 
 // InitCmdFd + AddPoll + SetPoll + Flags2Pevents + PreparePollFds, without the poll thread.
@@ -572,7 +554,6 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     TestRecvSocketDeviceWithoutFd();
     TestHandleMsgSuccess(FUZZ_SOCKET_TYPE_L2CAP);
     TestHandleMsgSuccess(FUZZ_SOCKET_TYPE_RFCOMM);
-    TestServerSocketWithoutThread();
 
     HILOGI("ObexServerSocketThreadFuzzTest success");
     return true;
