@@ -788,7 +788,7 @@ void ClassicAdapter::HandleStartPairCreateBondFailure(const RawAddress &device,
 }
 
 void ClassicAdapter::HandleStartPairSuccess(int32_t transport, const RawAddress &device,
-    const std::shared_ptr<BluetoothDevice> &remoteDevice)
+    std::shared_ptr<BluetoothDevice> &remoteDevice)
 {
     remoteDevice->SetPairedStatus(PAIR_PAIRING);
     if (!IsInCloudBondingState(remoteDevice)) {

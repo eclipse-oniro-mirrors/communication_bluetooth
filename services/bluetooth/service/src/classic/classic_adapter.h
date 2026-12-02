@@ -796,7 +796,7 @@ private:
     void HandleStartPairCreateBondFailure(const RawAddress &device,
         const std::shared_ptr<BluetoothDevice> &remoteDevice);
     void HandleStartPairSuccess(int32_t transport, const RawAddress &device,
-        const std::shared_ptr<BluetoothDevice> &remoteDevice);
+        std::shared_ptr<BluetoothDevice> &remoteDevice);
 
     /**
      * @brief Connects only profiles that the connection strategy is allowed.
