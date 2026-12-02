@@ -110,10 +110,10 @@ HWTEST_F(CoverArtTest, CoverArt_CoverArt_001, TestSize.Level1)
     options.size.width = SIZE * 2;
     options.size.height = SIZE;
     std::shared_ptr<Media::PixelMap> pixelMap = Media::PixelMap::Create(options);
-    ASSERT_NE(pixelMap, nullptr);
+    EXPECT_NE(pixelMap, nullptr);
     std::shared_ptr<CoverArt> coverArt = std::make_shared<CoverArt>(pixelMap);
     std::shared_ptr<Media::PixelMap> image = coverArt->GetImage();
-    ASSERT_NE(image, nullptr);
+    EXPECT_NE(image, nullptr);
     EXPECT_EQ(image->GetWidth(), SIZE);
     EXPECT_EQ(image->GetHeight(), SIZE);
     HILOGI("CoverArt_CoverArt_001 end");
