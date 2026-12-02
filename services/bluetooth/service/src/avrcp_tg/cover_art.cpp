@@ -29,8 +29,8 @@ namespace bluetooth {
 constexpr uint8_t IMAGE_SUCCESS = 0;
 // The cover art is a fixed IMAGE_SIZE * IMAGE_SIZE image, as the BIP native format declares.
 constexpr int32_t IMAGE_SIZE = 200;
-// Max size of the JPEG data packed in GetImageData(). It limits the encoded data instead of the pixel size.
-constexpr int32_t MAX_ENCODED_SIZE = IMAGE_SIZE * IMAGE_SIZE;
+// Max size of the JPEG data packed (200 KB). It limits the encoded data instead of the pixel size.
+constexpr int32_t MAX_ENCODED_SIZE = 200 * 1024;
 
 // Scale the image to IMAGE_SIZE * IMAGE_SIZE pixels, the same as
 // Bitmap.createScaledBitmap(bitmap, IMAGE_SIZE, IMAGE_SIZE, true) does on the AOSP side.
