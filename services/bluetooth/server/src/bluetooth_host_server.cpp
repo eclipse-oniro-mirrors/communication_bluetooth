@@ -101,6 +101,7 @@ namespace Bluetooth {
 using namespace OHOS::bluetooth;
 
 static constexpr int32_t CONNECT_ALL_TIMEOUT = 30000; // 30s
+// audio_server 为 native 系统进程，1041 与 OHOS::AudioStandard::UID_AUDIO 一致。
 static constexpr int32_t AUDIO_SERVER_UID = 1041;
 const std::string CALLING_NAME_RESOURCE_SCHEDULE = "resource_schedule_service";
 static int64_t GetNowTimestamp(void)
@@ -1384,16 +1385,19 @@ void BluetoothHostServer::OnStop()
 }
 
 #ifdef FUSION_CONNECTIVITY_SUPPORTED
+// 融合短距应用（系统 HAP）的固定 uid，7035 为既有身份号。
+static constexpr int32_t FUSION_CONNECTIVITY_UID = 7035;
+// 资源调度服务（native）的 uid，1096 对应 resource_schedule_service。
+static constexpr int32_t RSS_UID = 1096;
+
 static bool IsFusionConnectivityApp()
 {
-    int32_t fusionConnUid = 7035;
-    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == fusionConnUid);
+    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == FUSION_CONNECTIVITY_UID);
 }
 
 static bool IsRssApp()
 {
-    int32_t rssUid = 1096;
-    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == rssUid);
+    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == RSS_UID);
 }
 
 static bool IsBluetoothSwitchAllowed()
