@@ -366,7 +366,7 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
 }
 
 // Poll internals — no poll thread running (InitCmdFd only)
-static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+static void TestPollSlotOps(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
     ResetPollState(thread);
     thread.InitCmdFd();
@@ -423,7 +423,11 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
             close(extraFds[i]);
         }
     }
+}
 
+// PreparePollFds() and the command socket command handlers.
+static void TestPollCmdSock(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+{
     struct pollfd pfds[MAX_POLL];
     if (memset_s(pfds, sizeof(pfds), 0, sizeof(pfds)) == 0) {
         size_t prepareSize = provider.ConsumeIntegralInRange<size_t>(FUZZ_PREPARE_SIZE_MIN, MAX_POLL);
@@ -464,7 +468,11 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
             thread.ProcessCmdSock();
         }
     }
+}
 
+// ProcessDataSock() plus the short-read command socket path.
+static void TestPollDataSock(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+{
     struct pollfd dataPfds[MAX_POLL] = {};
     int dataCount = provider.ConsumeIntegralInRange<int>(FUZZ_FD_VALID_MIN, MAX_POLL);
     for (int i = 0; i < MAX_POLL; i++) {
@@ -485,6 +493,13 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
     TestCmdSockShortRead(thread);
 
     thread.CloseCmdFd();
+}
+
+static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+{
+    TestPollSlotOps(provider, thread);
+    TestPollCmdSock(provider, thread);
+    TestPollDataSock(provider, thread);
 }
 
 // RecvSocketDevice() + HandleMsg(), called directly: no poll thread involved.

@@ -38,12 +38,39 @@ namespace bluetooth {
 //   entryCount | (idSelector, lengthSelector) x 8 | findStartSelector | findMaxSelector
 static constexpr size_t FUZZ_DATA_LEN = 19;
 static constexpr int FUZZ_MAX_ENTRIES = 8;
+// Reserved/unknown header ids: they exercise the default branch of the id switch.
+static constexpr uint8_t FUZZ_UNKNOWN_HEADER_ID_30 = 0x30;
+static constexpr uint8_t FUZZ_UNKNOWN_HEADER_ID_70 = 0x70;
+static constexpr uint8_t FUZZ_UNKNOWN_HEADER_ID_B0 = 0xB0;
+static constexpr uint8_t FUZZ_UNKNOWN_HEADER_ID_F0 = 0xF0;
+// Packet-size samples for FindHeaderEnd(), from "nothing fits" up to the protocol maximum.
+static constexpr uint32_t FUZZ_FIND_SIZE_TWO = 2;
+static constexpr uint32_t FUZZ_FIND_SIZE_THREE = 3;
+static constexpr uint32_t FUZZ_FIND_SIZE_FIVE = 5;
+static constexpr uint32_t FUZZ_FIND_SIZE_SIXTEEN = 0x10;
+static constexpr uint32_t FUZZ_FIND_SIZE_255 = 0xFF;
+static constexpr uint32_t FUZZ_FIND_SIZE_65535 = 0xFFFF;
+static constexpr uint32_t FUZZ_FIND_SIZE_MAX = 0xFFFFFFFFU;
+static constexpr uint16_t FUZZ_BYTE_MASK = 0xFF;
+static constexpr uint16_t FUZZ_DECLARED_LEN_TWO = 2;
+// UTF-16BE NAME values: empty, lone byte, embedded terminator, a lone surrogate.
+static constexpr uint8_t FUZZ_UTF16_ZERO = 0x00;
+static constexpr uint8_t FUZZ_UTF16_A = 0x61;
+static constexpr uint8_t FUZZ_UTF16_CJK_30 = 0x30;
+static constexpr uint8_t FUZZ_UTF16_CJK_42 = 0x42;
+static constexpr uint8_t FUZZ_UTF16_CJK_44 = 0x44;
+static constexpr uint8_t FUZZ_UTF16_SURROGATE_HIGH = 0xD8;
+static constexpr uint8_t FUZZ_UTF16_SURROGATE_LOW = 0xD7;
+static constexpr uint8_t FUZZ_UTF16_FF = 0xFF;
+static constexpr uint8_t FUZZ_TYPE_BYTE_A = 0x61;
+static constexpr uint8_t FUZZ_TYPE_BYTE_B = 0x62;
 // Selector below the table size picks a known header id, anything else is used as the raw id, so
 // that all four encodings and the reserved ranges stay reachable.
 static constexpr uint8_t FUZZ_KNOWN_HEADER_IDS[] = {
     NAME, TYPE, LENGTH, TIME_ISO_8601, TIME_4_BYTE, DESCRIPTION, TARGET, HTTP, BODY, END_OF_BODY, WHO,
     CONNECTION_ID, APPLICATION_PARAMETER, AUTH_CHALLENGE, AUTH_RESPONSE, OBJECT_CLASS, COUNT,
-    SINGLE_RESPONSE_MODE, SINGLE_RESPONSE_MODE_PARAMETER, 0x30, 0x70, 0xB0, 0xF0,
+    SINGLE_RESPONSE_MODE, SINGLE_RESPONSE_MODE_PARAMETER, FUZZ_UNKNOWN_HEADER_ID_30,
+    FUZZ_UNKNOWN_HEADER_ID_70, FUZZ_UNKNOWN_HEADER_ID_B0, FUZZ_UNKNOWN_HEADER_ID_F0,
 };
 static constexpr uint8_t FUZZ_KNOWN_HEADER_ID_COUNT = sizeof(FUZZ_KNOWN_HEADER_IDS) / sizeof(FUZZ_KNOWN_HEADER_IDS[0]);
 static constexpr uint8_t FUZZ_MAX_PAYLOAD_LEN = 16;  // modulus: value length 0..15
@@ -66,7 +93,8 @@ enum FuzzLengthMode {
 // of this translation unit.
 static constexpr uint32_t FUZZ_MAX_PACKET_SIZE = 0xFFFE;
 static constexpr uint32_t FUZZ_FIND_MAX_TABLE[] = {
-    0, 1, 2, 3, 5, 0x10, 0xFF, 0xFFFF, FUZZ_MAX_PACKET_SIZE, 0xFFFFFFFFU,
+    0, 1, FUZZ_FIND_SIZE_TWO, FUZZ_FIND_SIZE_THREE, FUZZ_FIND_SIZE_FIVE, FUZZ_FIND_SIZE_SIXTEEN,
+    FUZZ_FIND_SIZE_255, FUZZ_FIND_SIZE_65535, FUZZ_MAX_PACKET_SIZE, FUZZ_FIND_SIZE_MAX,
 };
 static constexpr uint8_t FUZZ_FIND_MAX_COUNT = 10;
 static constexpr uint32_t FUZZ_FIND_START_RANGE = 3;
@@ -82,6 +110,7 @@ static constexpr uint32_t FUZZ_SETTER_CONNECTION_ID = 0x01020304;
 static constexpr uint32_t FUZZ_SETTER_LENGTH = 4096;
 static constexpr uint32_t FUZZ_SETTER_COUNT = 3;
 static constexpr int FUZZ_SETTER_RECV_TIMEOUT_MS = 5;
+
 
 static uint8_t NextPoolByte(const std::vector<uint8_t> &pool, size_t &poolPos)
 {
@@ -130,7 +159,7 @@ static void AppendHeaderEntry(std::vector<uint8_t> &stream, const std::vector<ui
                     declaredLen = 1;
                     break;
                 case FUZZ_LENGTH_TWO:
-                    declaredLen = 2;
+                    declaredLen = FUZZ_DECLARED_LEN_TWO;
                     break;
                 case FUZZ_LENGTH_EMPTY:
                     declaredLen = HEADER_PREFIX_LENGTH;
@@ -142,7 +171,7 @@ static void AppendHeaderEntry(std::vector<uint8_t> &stream, const std::vector<ui
                     break;
             }
             stream.push_back(static_cast<uint8_t>(declaredLen >> BIT_LEN_8));
-            stream.push_back(static_cast<uint8_t>(declaredLen & 0xFF));
+            stream.push_back(static_cast<uint8_t>(declaredLen & FUZZ_BYTE_MASK));
             if (mode != FUZZ_LENGTH_EMPTY) {
                 for (uint8_t i = 0; i < valueLen; i++) {
                     stream.push_back(NextPoolByte(pool, poolPos));
@@ -211,6 +240,38 @@ static void TestRawHeaderBytes(const std::vector<uint8_t> &pool)
     (void)ObexHeader::FindHeaderEnd(pool, 0, FUZZ_MAX_PACKET_SIZE);
 }
 
+// Raw NAME values, UTF-16BE: odd lengths, an embedded terminator, a lone surrogate.
+static void TestHeaderRawNames(ObexHeader &header)
+{
+    const std::vector<uint8_t> rawNames[] = {
+        {FUZZ_UTF16_ZERO},
+        {FUZZ_UTF16_ZERO, FUZZ_UTF16_A},
+        {FUZZ_UTF16_ZERO, FUZZ_UTF16_A, FUZZ_UTF16_ZERO},
+        {FUZZ_UTF16_ZERO, FUZZ_UTF16_A, FUZZ_UTF16_ZERO, FUZZ_UTF16_ZERO},
+        {FUZZ_UTF16_CJK_30, FUZZ_UTF16_CJK_42, FUZZ_UTF16_CJK_30, FUZZ_UTF16_CJK_44},
+        {FUZZ_UTF16_SURROGATE_HIGH, FUZZ_UTF16_ZERO},
+        {FUZZ_UTF16_ZERO, FUZZ_UTF16_SURROGATE_LOW, FUZZ_UTF16_FF, FUZZ_UTF16_FF},
+    };
+    for (size_t i = 0; i < sizeof(rawNames) / sizeof(rawNames[0]); i++) {
+        header.SetHeader(NAME, rawNames[i]);
+        (void)header.GetName();
+    }
+}
+
+// Empty and long BODY/END_OF_BODY values.
+static void TestHeaderBodies(ObexHeader &header)
+{
+    uint16_t bodyLen = 0;
+    header.SetBody(std::vector<uint8_t>(), 0);
+    (void)header.GetBody(bodyLen);
+    header.SetEndOfBody(std::vector<uint8_t>(), 0);
+    (void)header.GetEndOfBody(bodyLen);
+    header.SetBody(std::vector<uint8_t>(FUZZ_LONG_BODY_LEN, FUZZ_SETTER_FILL), 0);
+    (void)header.GetBody(bodyLen);
+    header.SetEndOfBody(std::vector<uint8_t>(FUZZ_LONG_BODY_LEN, FUZZ_SETTER_FILL), 0);
+    (void)header.GetEndOfBody(bodyLen);
+}
+
 // Setters and getters with boundary values: names of every shape, LENGTH/COUNT/CONNECTION_ID with
 // too few and too many value bytes, empty and long bodies.
 static void TestHeaderSetters(uint8_t seed)
@@ -223,20 +284,7 @@ static void TestHeaderSetters(uint8_t seed)
         header.SetName(std::string(FUZZ_LONG_NAME_LEN, 'x'));
     }
     (void)header.GetName();
-    // Raw NAME values, UTF-16BE: odd lengths, an embedded terminator, a lone surrogate.
-    const std::vector<uint8_t> rawNames[] = {
-        {0x00},
-        {0x00, 0x61},
-        {0x00, 0x61, 0x00},
-        {0x00, 0x61, 0x00, 0x00},
-        {0x30, 0x42, 0x30, 0x44},
-        {0xD8, 0x00},
-        {0x00, 0xD7, 0xFF, 0xFF},
-    };
-    for (size_t i = 0; i < sizeof(rawNames) / sizeof(rawNames[0]); i++) {
-        header.SetHeader(NAME, rawNames[i]);
-        (void)header.GetName();
-    }
+    TestHeaderRawNames(header);
     for (size_t valueLen = 0; valueLen <= static_cast<size_t>(UINT32_LENGTH) + 1; valueLen++) {
         const std::vector<uint8_t> value(valueLen, FUZZ_SETTER_FILL);
         header.SetHeader(LENGTH, value);
@@ -249,17 +297,10 @@ static void TestHeaderSetters(uint8_t seed)
         header.SetHeader(TYPE, value);
         (void)header.GetType();
     }
-    header.SetHeader(TYPE, {0x61, 0x00, 0x62});  // zero bytes are skipped by GetType()
+    // zero bytes are skipped by GetType()
+    header.SetHeader(TYPE, {FUZZ_TYPE_BYTE_A, FUZZ_UTF16_ZERO, FUZZ_TYPE_BYTE_B});
     (void)header.GetType();
-    uint16_t bodyLen = 0;
-    header.SetBody(std::vector<uint8_t>(), 0);
-    (void)header.GetBody(bodyLen);
-    header.SetEndOfBody(std::vector<uint8_t>(), 0);
-    (void)header.GetEndOfBody(bodyLen);
-    header.SetBody(std::vector<uint8_t>(FUZZ_LONG_BODY_LEN, FUZZ_SETTER_FILL), 0);
-    (void)header.GetBody(bodyLen);
-    header.SetEndOfBody(std::vector<uint8_t>(FUZZ_LONG_BODY_LEN, FUZZ_SETTER_FILL), 0);
-    (void)header.GetEndOfBody(bodyLen);
+    TestHeaderBodies(header);
     header.SetSrm(true);
     header.SetSrm(false);
     header.SetSingleResponseMode(FUZZ_SRM_ENABLED);

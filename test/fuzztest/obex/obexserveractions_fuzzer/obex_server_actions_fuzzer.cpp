@@ -139,6 +139,22 @@ static constexpr uint8_t FUZZ_GET_OUTPUT_MAX = 200;
 static constexpr uint8_t FUZZ_GET_OUTPUT_FILL = 0x5A;
 // Only ever handed to FuzzMemoryBody::OpenFile(), which ignores it.
 static constexpr int FUZZ_HELPER_FD = 7;
+// Reply TARGET and APPLICATION_PARAMETER payloads.
+static constexpr uint8_t FUZZ_REPLY_TARGET_BYTE_A = 0x01;
+static constexpr uint8_t FUZZ_REPLY_TARGET_BYTE_B = 0x02;
+static constexpr uint8_t FUZZ_APP_PARAM_TAG = 0x0A;
+static constexpr uint8_t FUZZ_APP_PARAM_LEN = 0x02;
+static constexpr uint8_t FUZZ_APP_PARAM_LOW = 0x00;
+static constexpr uint8_t FUZZ_APP_PARAM_HIGH = 0x01;
+// CONNECT packet: version 1.0, no flags, maximum 16-bit packet size.
+static constexpr uint8_t FUZZ_CONNECT_LEN = 0x07;
+static constexpr uint8_t FUZZ_CONNECT_VERSION = 0x10;
+static constexpr uint8_t FUZZ_CONNECT_FLAGS = 0x00;
+static constexpr uint8_t FUZZ_MAX_PACKET_BYTE = 0xFF;
+// Packet sizes and body chunk sizes used by the fixed scripts.
+static constexpr uint32_t FUZZ_PACKET_LEN_64 = 64;
+static constexpr uint32_t FUZZ_PACKET_LEN_16 = 16;
+static constexpr size_t FUZZ_BODY_CHUNK_LEN = 16;
 
 // Whether the request stream may switch SRM on. The product enables it for a SINGLE_RESPONSE_MODE
 // header of any non-zero value, and such a header always reaches the stream as the two bytes
@@ -359,10 +375,11 @@ private:
             reply.SetHeader(TYPE, {'t', 'x', 't'});
         }
         if (replyMask_ & FUZZ_REPLY_TARGET) {
-            reply.SetHeader(TARGET, {0x01, 0x02});
+            reply.SetHeader(TARGET, {FUZZ_REPLY_TARGET_BYTE_A, FUZZ_REPLY_TARGET_BYTE_B});
         }
         if (replyMask_ & FUZZ_REPLY_APP_PARAMETER) {
-            reply.SetHeader(APPLICATION_PARAMETER, {0x0A, 0x02, 0x00, 0x01});
+            reply.SetHeader(APPLICATION_PARAMETER, {FUZZ_APP_PARAM_TAG, FUZZ_APP_PARAM_LEN, FUZZ_APP_PARAM_LOW,
+                FUZZ_APP_PARAM_HIGH});
         }
     }
 
@@ -418,12 +435,12 @@ static void AppendRequest(std::vector<uint8_t> &script, uint8_t opcode, const st
 static void AppendConnect(std::vector<uint8_t> &script)
 {
     script.push_back(OBEX_OPCODE_CONNECT);
-    script.push_back(0x00);
-    script.push_back(0x07);
-    script.push_back(0x10);  // OBEX version 1.0
-    script.push_back(0x00);  // flags
-    script.push_back(0xFF);  // max packet size: 65535
-    script.push_back(0xFF);
+    script.push_back(0);
+    script.push_back(FUZZ_CONNECT_LEN);
+    script.push_back(FUZZ_CONNECT_VERSION);  // OBEX version 1.0
+    script.push_back(FUZZ_CONNECT_FLAGS);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);  // max packet size: 65535
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
 }
 
 static std::shared_ptr<FuzzRequestHandler> MakeFixedHandler(uint8_t getCode, uint8_t putCode,
@@ -481,7 +498,7 @@ static void TestSrmGetTwoContinues()
     AppendRequest(script, OBEX_OPCODE_GET_FINAL, std::vector<uint8_t>{});
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_CONTINUE, ResponseCodes::OBEX_HTTP_OK,
         0, 0, true, false, true);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // Non-SRM GET_FINAL answered with CONTINUE, then a GET_FINAL longer than the receive packet.
@@ -491,11 +508,11 @@ static void TestGetContinueNextTooLong()
     AppendConnect(script);
     AppendRequest(script, OBEX_OPCODE_GET_FINAL, std::vector<uint8_t>{});
     script.push_back(OBEX_OPCODE_GET_FINAL);
-    script.push_back(0xFF);
-    script.push_back(0xFF);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_CONTINUE, ResponseCodes::OBEX_HTTP_OK,
         0, 0, true, false, false);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // Non-SRM GET_FINAL answered with CONTINUE, then a GET_FINAL that carries a header.
@@ -508,7 +525,7 @@ static void TestGetContinueNextWithHeader()
         std::vector<uint8_t>{SINGLE_RESPONSE_MODE, FUZZ_SRM_ENABLED_VALUE});
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_CONTINUE, ResponseCodes::OBEX_HTTP_OK,
         0, 0, true, false, false);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // The next GET after a continue is longer than the receive packet.
@@ -518,11 +535,11 @@ static void TestGetNextTooLong()
     AppendConnect(script);
     AppendRequest(script, OBEX_OPCODE_GET, std::vector<uint8_t>{});
     script.push_back(OBEX_OPCODE_GET);
-    script.push_back(0xFF);
-    script.push_back(0xFF);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_CONTINUE, ResponseCodes::OBEX_HTTP_OK,
         0, 0, true, false, false);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // SRM with SRMP (0x98=1): the request stays in the request/response mode this round.
@@ -532,11 +549,11 @@ static void TestSrmGetSrmp()
     AppendConnect(script);
     AppendRequest(script, OBEX_OPCODE_GET_FINAL,
         std::vector<uint8_t>{SINGLE_RESPONSE_MODE, FUZZ_SRM_ENABLED_VALUE,
-            SINGLE_RESPONSE_MODE_PARAMETER, 0x01});
+            SINGLE_RESPONSE_MODE_PARAMETER, FUZZ_SRM_ENABLED_VALUE});
     AppendRequest(script, OBEX_OPCODE_GET_FINAL, std::vector<uint8_t>{});
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_CONTINUE, ResponseCodes::OBEX_HTTP_OK,
         0, 0, true, false, true);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // Final OK with no body: the empty END_OF_BODY header is appended.
@@ -547,7 +564,7 @@ static void TestGetOkEmptyBody()
     AppendRequest(script, OBEX_OPCODE_GET_FINAL, std::vector<uint8_t>{});
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_OK, ResponseCodes::OBEX_HTTP_OK,
         0, 0, true, true, false);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // Non-SRM PUT continue: both the request side and the reply side parse the next PUT.
@@ -556,11 +573,11 @@ static void TestPutContinueParse()
     std::vector<uint8_t> script;
     AppendConnect(script);
     AppendRequest(script, OBEX_OPCODE_PUT, std::vector<uint8_t>{});
-    AppendRequest(script, OBEX_OPCODE_PUT, MakeBodyHeaders(16));
-    AppendRequest(script, OBEX_OPCODE_PUT_FINAL, MakeBodyHeaders(16));
+    AppendRequest(script, OBEX_OPCODE_PUT, MakeBodyHeaders(FUZZ_BODY_CHUNK_LEN));
+    AppendRequest(script, OBEX_OPCODE_PUT_FINAL, MakeBodyHeaders(FUZZ_BODY_CHUNK_LEN));
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_OK, ResponseCodes::OBEX_HTTP_OK,
         0, 0, false, false, false);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // The next PUT after a continue is longer than the receive packet.
@@ -570,11 +587,11 @@ static void TestPutContinueTooLong()
     AppendConnect(script);
     AppendRequest(script, OBEX_OPCODE_PUT, std::vector<uint8_t>{});
     script.push_back(OBEX_OPCODE_PUT_FINAL);
-    script.push_back(0xFF);
-    script.push_back(0xFF);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_OK, ResponseCodes::OBEX_HTTP_OK,
         0, 0, false, false, false);
-    RunFixedSession(script, 16, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_16, handler);
 }
 
 // PUT answered with CONTINUE twice: the reply continue loop parses more requests and then exits
@@ -589,7 +606,7 @@ static void TestPutContinueReplyMulti()
     AppendRequest(script, OBEX_OPCODE_PUT_FINAL, std::vector<uint8_t>{});
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_CONTINUE, ResponseCodes::OBEX_HTTP_CONTINUE,
         0, 0, false, false, false);
-    RunFixedSession(script, 64, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_64, handler);
 }
 
 // The next request parsed on the PUT reply side is longer than the receive packet.
@@ -600,11 +617,11 @@ static void TestPutReplyContinueTooLong()
     AppendRequest(script, OBEX_OPCODE_PUT, std::vector<uint8_t>{});
     AppendRequest(script, OBEX_OPCODE_PUT_FINAL, std::vector<uint8_t>{});
     script.push_back(OBEX_OPCODE_PUT_FINAL);
-    script.push_back(0xFF);
-    script.push_back(0xFF);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
+    script.push_back(FUZZ_MAX_PACKET_BYTE);
     auto handler = MakeFixedHandler(ResponseCodes::OBEX_HTTP_OK, ResponseCodes::OBEX_HTTP_CONTINUE,
         0, 0, false, false, false);
-    RunFixedSession(script, 16, handler);
+    RunFixedSession(script, FUZZ_PACKET_LEN_16, handler);
 }
 
 // Probe for the protected response-code validator: the 0xB0 and 0xE0 ranges are never produced by
@@ -691,6 +708,19 @@ static void RunFixedSessionsOnce()
     });
 }
 
+// One line per input with the handler counters, used as a sentinel by the validation scripts.
+static void LogHandlerCounters(const std::shared_ptr<FuzzRequestHandler> &fuzzHandler)
+{
+    if (fuzzHandler == nullptr) {
+        return;
+    }
+    HILOGI("sentinel: connect=%{public}d disconnect=%{public}d setpath=%{public}d abort=%{public}d "
+           "get=%{public}d put=%{public}d putBytes=%{public}zu close=%{public}d srmOutputDropped=%{public}d",
+        fuzzHandler->connectCount_, fuzzHandler->disconnectCount_, fuzzHandler->setPathCount_,
+        fuzzHandler->abortCount_, fuzzHandler->getCount_, fuzzHandler->putCount_, fuzzHandler->putBytes_,
+        fuzzHandler->closeCount_, fuzzHandler->srmOutputDroppedCount_);
+}
+
 bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
 {
     HILOGI("start");
@@ -738,13 +768,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     }
     TestSessionHelpers(session);
     RunFixedSessionsOnce();
-    if (fuzzHandler != nullptr) {
-        HILOGI("sentinel: connect=%{public}d disconnect=%{public}d setpath=%{public}d abort=%{public}d "
-               "get=%{public}d put=%{public}d putBytes=%{public}zu close=%{public}d srmOutputDropped=%{public}d",
-            fuzzHandler->connectCount_, fuzzHandler->disconnectCount_, fuzzHandler->setPathCount_,
-            fuzzHandler->abortCount_, fuzzHandler->getCount_, fuzzHandler->putCount_, fuzzHandler->putBytes_,
-            fuzzHandler->closeCount_, fuzzHandler->srmOutputDroppedCount_);
-    }
+    LogHandlerCounters(fuzzHandler);
     return true;
 }
 }  // namespace bluetooth

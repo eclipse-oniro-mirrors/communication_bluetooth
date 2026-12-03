@@ -54,6 +54,12 @@ static constexpr int FUZZ_INVALID_FD_CASES = 3;
 static constexpr int FUZZ_INVALID_FD_CASE_MAX = 1;
 static constexpr int FUZZ_INVALID_FD_CASE_CLOSED = 2;
 static constexpr size_t FUZZ_EMPTY_FILE_BUF_LEN = 16;
+// Bounds of the read/write buffers handed to the body objects, and of the files they run over.
+static constexpr size_t FUZZ_BODY_IO_MIN = 1;
+static constexpr size_t FUZZ_BODY_IO_MAX = 256;
+static constexpr size_t FUZZ_BODY_FILE_DATA_MAX = 1024;
+static constexpr size_t FUZZ_BODY_FILE_READ_MAX = 512;
+static constexpr size_t FUZZ_BODY_FILE_WRITE_MAX = 128;
 
 // ObexServerTransport direct I/O: the parameter checks, both read paths, the poll based receive
 // timeout and the closed socket branches.
@@ -100,14 +106,14 @@ void TestSendObjectWithFuzzedFd(FuzzedDataProvider &provider, bluetooth::OppSend
     sendObj.GetFileSize();
     sendObj.GetFileSendSize();
 
-    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(1, 256);
+    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> readBuf(bufLen, 0);
     sendObj.Read(readBuf.data(), readBuf.size());
     sendObj.IsReadFinished();
     // nullptr buffer edge case: read() returns -1 which is handled by the class
     sendObj.Read(nullptr, bufLen);
 
-    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, 256);
+    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> writeData = provider.ConsumeBytes<uint8_t>(writeLen);
     if (!writeData.empty()) {
         sendObj.Write(writeData.data(), writeData.size());
@@ -122,7 +128,7 @@ void TestSendObjectWithValidFile(FuzzedDataProvider &provider)
     if (tmp == nullptr) {
         return;
     }
-    size_t dataLen = provider.ConsumeIntegralInRange<size_t>(1, 1024);
+    size_t dataLen = provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_FILE_DATA_MAX);
     std::vector<uint8_t> fileData = provider.ConsumeBytes<uint8_t>(dataLen);
     if (fileData.empty() || fwrite(fileData.data(), 1, fileData.size(), tmp) != fileData.size()) {
         fclose(tmp);
@@ -136,7 +142,7 @@ void TestSendObjectWithValidFile(FuzzedDataProvider &provider)
         return;
     }
     bluetooth::OppSendFileBodyObject sendObj(validFd, "obex_file_body_fuzz_test");
-    std::vector<uint8_t> readBuf(provider.ConsumeIntegralInRange<size_t>(1, 512), 0);
+    std::vector<uint8_t> readBuf(provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_FILE_READ_MAX), 0);
     while (!sendObj.IsReadFinished()) {
         size_t readSize = sendObj.Read(readBuf.data(), readBuf.size());
         if (readSize == 0) {
@@ -147,7 +153,7 @@ void TestSendObjectWithValidFile(FuzzedDataProvider &provider)
     sendObj.GetFileSize();
     sendObj.GetFileSendSize();
 
-    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, 128);
+    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, FUZZ_BODY_FILE_WRITE_MAX);
     std::vector<uint8_t> writeData = provider.ConsumeBytes<uint8_t>(writeLen);
     if (!writeData.empty()) {
         sendObj.Write(writeData.data(), writeData.size());
@@ -269,12 +275,12 @@ static void TestTransportIdleTimeoutOnce()
 void TestReceiveObject(FuzzedDataProvider &provider)
 {
     bluetooth::OppReceiveFileBodyObject recvObj;
-    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(1, 256);
+    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> buf(bufLen, 0);
     recvObj.Read(buf.data(), buf.size());
     recvObj.IsReadFinished();
 
-    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, 256);
+    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> writeData = provider.ConsumeBytes<uint8_t>(writeLen);
     if (!writeData.empty()) {
         // no OppServiceImpl attached: Write returns 0 immediately (null service branch)
