@@ -34,8 +34,8 @@ public:
     int CancelConnection(int appId, const BluetoothGattDevice &device) override;
     int RegisterApplication(const sptr<IBluetoothGattServerCallback> &callback) override;
     int DeregisterApplication(int32_t appId) override;
-    int NotifyClient(
-        const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, bool needConfirm) override;
+    int NotifyClient(const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic,
+        bool needConfirm, bool isCongestionReportEnabled) override;
     int RemoveService(int32_t appId, const BluetoothGattService &services) override;
     int RespondCharacteristicRead(
         const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, int32_t ret) override;

@@ -169,8 +169,8 @@ int BluetoothGattClientProxy::ReadCharacteristicByUuid(int32_t appId, const std:
     return reply.ReadInt32();
 }
 
-int BluetoothGattClientProxy::WriteCharacteristic(
-    int32_t appId, BluetoothGattCharacteristic *characteristic, bool withoutRespond, bool isWithContext)
+int BluetoothGattClientProxy::WriteCharacteristic(int32_t appId, BluetoothGattCharacteristic *characteristic,
+    bool withoutRespond, bool isWithContext, bool isCongestionReportEnabled)
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothGattClientProxy::GetDescriptor()),
@@ -182,6 +182,8 @@ int BluetoothGattClientProxy::WriteCharacteristic(
         BT_ERR_IPC_TRANS_FAILED, "write withoutRespond error");
     CHECK_AND_RETURN_LOG_RET(data.WriteBool(isWithContext),
         BT_ERR_IPC_TRANS_FAILED, "write isWithContext error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteBool(isCongestionReportEnabled),
+        BT_ERR_IPC_TRANS_FAILED, "write isCongestionReportEnabled error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);

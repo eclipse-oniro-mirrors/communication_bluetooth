@@ -218,7 +218,7 @@ public:
             return;
         }
         int32_t pid = IPCSkeleton::GetCallingPid();
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         if (state == static_cast<int>(BTConnectState::CONNECTED) ||
             state == static_cast<int>(BTConnectState::DISCONNECTED)) {
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_SERVER_CONN_STATE",
@@ -252,6 +252,16 @@ public:
             return;
         }
         callback_->OnMtuChanged(bluetoothDevice, mtu);
+    }
+    void OnCongestionChanged(const bluetooth::GattDevice &device, bool congested) override
+    {
+        HILOGI("addr: %{public}s, congested: %{public}d",
+            GET_ENCRYPT_GATT_ADDR(device), static_cast<int>(congested));
+        BluetoothGattDevice bluetoothDevice;
+        if (!ConvertGattDevice(device, false, bluetoothDevice)) {
+            return;
+        }
+        callback_->OnCongestionChanged(bluetoothDevice, congested);
     }
     void OnAddService(int ret, const bluetooth::Service &services) override
     {
@@ -487,8 +497,8 @@ int BluetoothGattServerServer::CancelConnection(int appId, const BluetoothGattDe
     return pimpl->serverService_->CancelConnection(appId, gattDevice);
 }
 
-int BluetoothGattServerServer::NotifyClient(
-    const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, bool needConfirm)
+int BluetoothGattServerServer::NotifyClient(const BluetoothGattDevice &device,
+    BluetoothGattCharacteristic *characteristic, bool needConfirm, bool isCongestionReportEnabled)
 {
     HILOGI("addr: %{public}s, needConfirm: %{public}d", GET_ENCRYPT_GATT_ADDR(device), needConfirm);
     int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
@@ -507,7 +517,11 @@ int BluetoothGattServerServer::NotifyClient(
     if (!pimpl->ConvertBluetoothGattDevice(device, gattDevice)) {
         return BT_ERR_INTERNAL_ERROR;
     }
-    int ret = pimpl->serverService_->NotifyClient(gattDevice, character, needConfirm);
+    int ret = pimpl->serverService_->NotifyClient(gattDevice, character, needConfirm, isCongestionReportEnabled);
+    if (ret == GattStatus::GATT_CONGESTION) {
+        HILOGE("connection is congested, notify dropped");
+        return BT_ERR_GATT_CONNECTION_CONGESTED;
+    }
     return (ret == GattStatus::GATT_SUCCESS ? BT_NO_ERROR : BT_ERR_INTERNAL_ERROR);
 }
 
@@ -630,7 +644,7 @@ int BluetoothGattServerServer::RegisterApplication(const sptr<IBluetoothGattServ
     if (ret >= 0) {
         HILOGI("appId, %{public}d", ret);
         int pid = OHOS::IPCSkeleton::GetCallingPid();
-        int uid = OHOS::IPCSkeleton::GetCallingUid();
+        int uid = OHOS::IPCSkeleton::GetCallingAppUid();
         (*it)->SetAppId(ret);
         (*it)->SetUid(uid);
         (*it)->SetPid(pid);
@@ -677,14 +691,14 @@ int BluetoothGattServerServer::DeregisterApplication(int32_t appId)
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_APP_REGISTER",
         OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,  "ACTION", "deregister",
         "SIDE", "server", "ADDRESS", "empty", "PID", OHOS::IPCSkeleton::GetCallingPid(),
-        "UID", OHOS::IPCSkeleton::GetCallingUid(), "APPID", appId);
+        "UID", OHOS::IPCSkeleton::GetCallingAppUid(), "APPID", appId);
 #ifdef RES_SCHED_SUPPORT
         std::unordered_map<std::string, std::string> payload;
         payload["ACTION"] = "deregister";
         payload["SIDE"] = "server";
         payload["ADDRESS"] = "empty";
         payload["PID"] = std::to_string(OHOS::IPCSkeleton::GetCallingPid());
-        payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingUid());
+        payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingAppUid());
         payload["APPID"] = std::to_string(appId);
         ResourceSchedule::ResSchedClient::GetInstance().ReportData(
             OHOS::ResourceSchedule::ResType::RES_TYPE_BT_SERVICE_EVENT,

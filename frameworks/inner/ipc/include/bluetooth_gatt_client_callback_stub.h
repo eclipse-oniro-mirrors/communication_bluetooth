@@ -58,6 +58,8 @@ private:
         BluetoothGattClientCallbackStub *stub, MessageParcel &data, MessageParcel &reply);
     static ErrCode OnBlePhyReadInner(
         BluetoothGattClientCallbackStub *stub, MessageParcel &data, MessageParcel &reply);
+    static ErrCode OnCongestionChangedInner(
+        BluetoothGattClientCallbackStub *stub, MessageParcel &data, MessageParcel &reply);
     using BluetoothHostFunc = ErrCode (*)(
         BluetoothGattClientCallbackStub *stub, MessageParcel &data, MessageParcel &reply);
     std::map<uint32_t, BluetoothHostFunc> memberFuncMap_;

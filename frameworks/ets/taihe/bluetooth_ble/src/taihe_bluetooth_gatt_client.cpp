@@ -585,6 +585,13 @@ struct GattClientWriteWorkParams {
     TaiheAsyncType asyncType;
     bool withContext;
     bool isPromise;
+    bool congestionReportEnabled {false};
+};
+
+struct TaiheWriteValueFlags {
+    uintptr_t cb {0};
+    bool isPromise {true};
+    bool congestionReportEnabled {false};
 };
 
 static TaihePromiseAndCallback TaiheCreateGattClientWriteWork(
@@ -592,14 +599,14 @@ static TaihePromiseAndCallback TaiheCreateGattClientWriteWork(
 {
     ani_env *env = taihe::get_env();
     auto func = [gattClient = params.client->GetClient(), character = params.character,
-                 withContext = params.withContext]() {
+                 withContext = params.withContext, congestion = params.congestionReportEnabled]() {
         if (character == nullptr) {
             HILOGE("character is nullptr");
             return TaiheAsyncWorkRet(BT_ERR_GATT_CHARACTER_ERROR);
         }
         int ret = BT_ERR_INTERNAL_ERROR;
         if (gattClient) {
-            ret = gattClient->WriteCharacteristic(*character, withContext);
+            ret = gattClient->WriteCharacteristic(*character, withContext, congestion);
             ret = GetSDKAdaptedStatusCode(GattClientDeviceImpl::GattStatusFromService(ret));
         }
         return TaiheAsyncWorkRet(ret);
@@ -1003,8 +1010,8 @@ void GattClientDeviceImpl::SetBLEMtuAsync(int32_t mtu, uintptr_t callback)
 
 static TaihePromiseAndCallback TaiheWriteCharacteristicValue(
     const ::ohos::bluetooth::ble::BLECharacteristic &characteristic,
-    const ::ohos::bluetooth::ble::GattWriteType writeType, uintptr_t cb,
-    GattClientDeviceImpl *client, bool isPromise = true)
+    const ::ohos::bluetooth::ble::GattWriteType writeType,
+    GattClientDeviceImpl *client, const TaiheWriteValueFlags &flags)
 {
     HILOGI("enter");
     ani_env *env = taihe::get_env();
@@ -1021,8 +1028,8 @@ static TaihePromiseAndCallback TaiheWriteCharacteristicValue(
     TAIHE_BT_HA_ASSERT_RETURN_VERIFY(character != nullptr, BT_ERR_INVALID_PARAM,
         TaihePromiseAndCallback::Failure(BT_ERR_INVALID_PARAM));
 
-    GattClientWriteWorkParams params = { client, character, cb,
-        TaiheAsyncType::GATT_CLIENT_WRITE_CHARACTER, false, isPromise };
+    GattClientWriteWorkParams params = { client, character, flags.cb,
+        TaiheAsyncType::GATT_CLIENT_WRITE_CHARACTER, false, flags.isPromise, flags.congestionReportEnabled };
     return TaiheCreateGattClientWriteWork(params, apiContext);
 }
 
@@ -1039,7 +1046,7 @@ uintptr_t GattClientDeviceImpl::WriteCharacteristicValuePromise(
                                            BT_ERR_GATT_CONNECTION_NOT_AUTHORIZED };
     TAIHE_BT_CONTEXT_WITHOUT_HA(validErrCodes);
     TaihePromiseAndCallback result =
-        TaiheWriteCharacteristicValue(characteristic, writeType, reinterpret_cast<uintptr_t>(nullptr), this);
+        TaiheWriteCharacteristicValue(characteristic, writeType, this, TaiheWriteValueFlags{});
     if (!result.success || !result.object.has_value()) {
         TAIHE_BT_ASSERT_RETURN_VERIFY(false, result.errorCode, reinterpret_cast<uintptr_t>(nullptr));
     }
@@ -1051,11 +1058,54 @@ void GattClientDeviceImpl::WriteCharacteristicValueAsync(
     ::ohos::bluetooth::ble::GattWriteType writeType, uintptr_t callback)
 {
     HILOGI("enter");
-    TaihePromiseAndCallback result = TaiheWriteCharacteristicValue(characteristic, writeType, callback,
-        this, false);
+    TaihePromiseAndCallback result = TaiheWriteCharacteristicValue(characteristic, writeType,
+        this, TaiheWriteValueFlags{callback, false});
     if (!result.success) {
         TaiheGattClientAsyncError(callback, result.errorCode);
     }
+}
+
+uintptr_t GattClientDeviceImpl::WriteCharacteristicValueCongestionPromise(
+    ::ohos::bluetooth::ble::BLECharacteristic const& characteristic,
+    ::ohos::bluetooth::ble::GattWriteType writeType, bool isCongestionReportEnabled)
+{
+    HILOGI("enter, isCongestionReportEnabled: %{public}d", static_cast<int>(isCongestionReportEnabled));
+    std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
+                                           BT_ERR_OPERATION_BUSY, BT_ERR_INTERNAL_ERROR,
+                                           BT_ERR_GATT_WRITE_NOT_PERMITTED, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED,
+                                           BT_ERR_GATT_CONNECTION_CONGESTED, BT_ERR_GATT_CONNECTION_NOT_ENCRYPTED,
+                                           BT_ERR_GATT_CONNECTION_NOT_AUTHENTICATED,
+                                           BT_ERR_GATT_CONNECTION_NOT_AUTHORIZED };
+    TAIHE_BT_CONTEXT_WITHOUT_HA(validErrCodes);
+    TaihePromiseAndCallback result = TaiheWriteCharacteristicValue(characteristic, writeType,
+        this, TaiheWriteValueFlags{0, true, isCongestionReportEnabled});
+    if (!result.success || !result.object.has_value()) {
+        TAIHE_BT_ASSERT_RETURN_VERIFY(false, result.errorCode, reinterpret_cast<uintptr_t>(nullptr));
+    }
+    return result.object.value();
+}
+
+void GattClientDeviceImpl::OnCongestionChange(
+    ::taihe::callback_view<void(::ohos::bluetooth::ble::CongestionChangeState const& data)> callback)
+{
+    HILOGI("enter");
+    std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM };
+    TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.GattClientDevice.OnCongestionChange", validErrCodes);
+    TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(callback_ != nullptr, BT_ERR_INTERNAL_ERROR);
+    callback_->eventSubscribe_.RegisterEvent<void(::ohos::bluetooth::ble::CongestionChangeState const&)>(
+        STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE, callback);
+}
+
+void GattClientDeviceImpl::OffCongestionChange(
+    ::taihe::optional_view<::taihe::callback<
+        void(::ohos::bluetooth::ble::CongestionChangeState const& data)>> callback)
+{
+    HILOGI("enter");
+    std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM };
+    TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.GattClientDevice.OffCongestionChange", validErrCodes);
+    TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(callback_ != nullptr, BT_ERR_INTERNAL_ERROR);
+    callback_->eventSubscribe_.DeregisterEvent<void(::ohos::bluetooth::ble::CongestionChangeState const&)>(
+        STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE, callback);
 }
 
 void GattClientDeviceImpl::OnBLEMtuChange(::taihe::callback_view<void(int32_t data)> callback)
