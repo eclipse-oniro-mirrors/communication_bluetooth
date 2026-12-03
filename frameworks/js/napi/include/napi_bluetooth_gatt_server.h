@@ -34,6 +34,8 @@ public:
     static napi_value Off(napi_env env, napi_callback_info info);
     static napi_value OnBlePhyUpdate(napi_env env, napi_callback_info info);
     static napi_value OffBlePhyUpdate(napi_env env, napi_callback_info info);
+    static napi_value OnCongestionChange(napi_env env, napi_callback_info info);
+    static napi_value OffCongestionChange(napi_env env, napi_callback_info info);
 
     static napi_value AddService(napi_env env, napi_callback_info info);
     static napi_value Close(napi_env env, napi_callback_info info);

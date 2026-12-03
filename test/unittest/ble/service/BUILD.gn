@@ -216,7 +216,8 @@ group("unittest") {
       ":btfw_ble_service_advertiser_impl_unit_test",
       ":btfw_ble_service_central_manager_impl_unit_test",
       ":btfw_ble_service_adapter_unit_test",
-      ":btfw_ble_service_scan_filter_unit_test"
+      ":btfw_ble_service_scan_filter_unit_test",
+      ":btfw_ble_service_range_impl_unit_test"
     ]
   }
 }

@@ -30,6 +30,7 @@ const char * const STR_BT_GATT_CLIENT_CALLBACK_BLE_CONNECTIION_STATE_CHANGE = "B
 const char * const STR_BT_GATT_CLIENT_CALLBACK_BLE_MTU_CHANGE = "BLEMtuChange";
 const char * const STR_BT_GATT_CLIENT_CALLBACK_SERVICE_CHANGE = "serviceChange";
 const char * const STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE = "BlePhyUpdate";
+const char * const STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE = "congestionChange";
 class NapiGattClient;
 
 class NapiGattClientCallback : public GattClientCallback {
@@ -43,6 +44,7 @@ public:
     void OnDescriptorReadResult(const GattDescriptor &descriptor, int ret) override;
     void OnDescriptorWriteResult(const GattDescriptor &descriptor, int ret) override;
     void OnMtuUpdate(int mtu, int ret) override;
+    void OnCongestionChanged(bool congested) override;
     void OnServicesDiscovered(int status) override;
     void OnConnectionParameterChanged(int interval, int latency, int timeout, int status) override;
     void OnSetNotifyCharacteristic(const GattCharacteristic &characteristic, int status) override;

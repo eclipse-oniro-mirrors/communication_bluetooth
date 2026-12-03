@@ -33,7 +33,8 @@ NapiGattClientCallback::NapiGattClientCallback()
         STR_BT_GATT_CLIENT_CALLBACK_BLE_CONNECTIION_STATE_CHANGE,
         STR_BT_GATT_CLIENT_CALLBACK_BLE_MTU_CHANGE,
         STR_BT_GATT_CLIENT_CALLBACK_SERVICE_CHANGE,
-        STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE},
+        STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE,
+        STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE},
         BT_MODULE_NAME)
 {}
 
@@ -154,6 +155,13 @@ void NapiGattClientCallback::OnMtuUpdate(int mtu, int ret)
     eventSubscribe_.PublishEvent(STR_BT_GATT_CLIENT_CALLBACK_BLE_MTU_CHANGE, nativeObject);
     AsyncWorkCallFunction(asyncWorkMap_, NapiAsyncType::GATT_CLIENT_MTU_CHANGED, nativeObject, ret);
 #endif
+}
+
+void NapiGattClientCallback::OnCongestionChanged(bool congested)
+{
+    HILOGI("congested: %{public}d", static_cast<int>(congested));
+    auto nativeObject = std::make_shared<NapiNativeCongestionState>(deviceAddr_, congested);
+    eventSubscribe_.PublishEvent(STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE, nativeObject);
 }
 
 void NapiGattClientCallback::OnBlePhyUpdate(int32_t txPhy, int32_t rxPhy, int32_t status)

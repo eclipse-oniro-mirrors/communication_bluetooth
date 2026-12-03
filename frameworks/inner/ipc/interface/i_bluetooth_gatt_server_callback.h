@@ -48,6 +48,7 @@ public:
     virtual void OnBlePhyUpdate(
         const BluetoothGattDevice &device, int32_t txPhy, int32_t rxPhy, int32_t status) = 0;
     virtual void OnBlePhyRead(int32_t txPhy, int32_t rxPhy, int32_t status) = 0;
+    virtual void OnCongestionChanged(const BluetoothGattDevice &device, bool congested) {}
 };
 }  // namespace Bluetooth
 }  // namespace OHOS

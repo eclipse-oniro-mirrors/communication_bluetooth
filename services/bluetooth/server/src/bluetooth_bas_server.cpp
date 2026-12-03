@@ -240,7 +240,7 @@ int32_t BluetoothBasServer::GetBatteryLevel(const std::string &address)
     CHECK_AND_RETURN_LOG_RET(basService != nullptr, BT_ERR_IPC_TRANS_FAILED, "basService is nullptr!");
 
     uint64_t fullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    int32_t callingUid = IPCSkeleton::GetCallingUid();
+    int32_t callingUid = IPCSkeleton::GetCallingAppUid();
     sptr<IBluetoothDeviceBatteryObserver> cachedObserver = FindCachedObserver(fullTokenId, callingUid);
     CHECK_AND_RETURN_LOG_RET(cachedObserver != nullptr,
         BT_ERR_BAS_NO_MATCH_OBSERVER, "no matching observer found for this caller");

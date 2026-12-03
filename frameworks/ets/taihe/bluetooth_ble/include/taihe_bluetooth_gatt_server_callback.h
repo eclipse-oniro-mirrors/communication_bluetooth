@@ -38,6 +38,7 @@ const char * const STR_BT_GATT_SERVER_CALLBACK_CONNECT_STATE_CHANGE = "connectSt
 // #endif
 const char * const STR_BT_GATT_SERVER_CALLBACK_MTU_CHANGE = "BLEMtuChange";
 const char * const STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE = "BlePhyUpdate";
+const char * const STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE = "congestionChange";
 class TaiheGattServerCallback : public GattServerCallback {
 public:
     void OnConnectionStateUpdate(const BluetoothRemoteDevice &device, int state) override;
@@ -53,6 +54,7 @@ public:
     void OnDescriptorWriteRequest(const BluetoothRemoteDevice &device,
         GattDescriptor &descriptor, int requestId) override;
     void OnMtuUpdate(const BluetoothRemoteDevice &device, int mtu) override;
+    void OnCongestionChanged(const BluetoothRemoteDevice &device, bool congested) override;
     void OnNotificationCharacteristicChanged(const BluetoothRemoteDevice &device,
         int result) override;
     void OnConnectionParameterChanged(const BluetoothRemoteDevice &device,
