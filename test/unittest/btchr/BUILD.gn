@@ -133,8 +133,6 @@ ohos_unittest("btchr_airtime_test") {
   module_out_path = module_output_path
   sources = [
     "bt_chr_airtime_test.cpp",
-    "$PART_DIR/btchr/src/bt_chr_airtime.cpp",
-    "$PART_DIR/btchr/src/bt_chr_util.cpp",
   ]
 
   configs = [ ":module_private_config" ]
@@ -149,6 +147,7 @@ ohos_unittest("btchr_airtime_test") {
     "//foundation/communication/bluetooth/frameworks/inner:btframework",
     "${bluetooth_unittest_utils_path}:unittest_utils_static",
     "$PART_DIR/common:btservice_common",
+    "$PART_DIR/btchr:btchr",
   ]
 
   external_deps = [
