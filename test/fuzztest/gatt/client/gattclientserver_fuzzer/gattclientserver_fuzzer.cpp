@@ -34,7 +34,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
 {
     HILOGI("start");
     FuzzedDataProvider provider(data, size);
-    uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE);
+    uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE + 1);
     auto addr = BuildAddressString(provider);
     bluetooth::RawAddress rawAddr(addr);
     BluetoothRawAddress bluetoothAddr(rawAddr);
@@ -63,7 +63,7 @@ bool TestForCharacteristic(const uint8_t* data, size_t size)
     bluetooth::RawAddress rawAddr(addr);
     BluetoothRawAddress bluetoothAddr(rawAddr);
 
-    BluetoothGattCharacteristic *characteristic = new BluetoothGattCharacteristic();
+    BluetoothGattCharacteristic characteristic;
     
     BluetoothGattClientServer gattClient;
     uint32_t codes[] = {BT_GATT_CLIENT_WRITE_CHARACTERISTIC, BT_GATT_CLIENT_SIGNED_WRITE_CHARACTERISTIC};
@@ -71,8 +71,8 @@ bool TestForCharacteristic(const uint8_t* data, size_t size)
         MessageParcel datas;
         std::u16string descriptor = BluetoothGattClientStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
-        datas.WriteInt32(*(reinterpret_cast<const int32_t *>(data)));
-        datas.WriteParcelable(characteristic);
+        datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
+        datas.WriteParcelable(&characteristic);
         datas.WriteString(addr.c_str());
         datas.RewindRead(0);
         MessageParcel reply;
@@ -90,7 +90,7 @@ bool TestForDescriptor(const uint8_t* data, size_t size)
     bluetooth::RawAddress rawAddr(addr);
     BluetoothRawAddress bluetoothAddr(rawAddr);
 
-    BluetoothGattDescriptor *bluetoothGattDescriptor = new BluetoothGattDescriptor();
+    BluetoothGattDescriptor bluetoothGattDescriptor;
     
     BluetoothGattClientServer gattClient;
     uint32_t codes[] = {BT_GATT_CLIENT_READ_DESCRIPTOR, BT_GATT_CLIENT_WRITE_DESCRIPTOR};
@@ -98,8 +98,8 @@ bool TestForDescriptor(const uint8_t* data, size_t size)
         MessageParcel datas;
         std::u16string descriptor = BluetoothGattClientStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
-        datas.WriteInt32(*(reinterpret_cast<const int32_t *>(data)));
-        datas.WriteParcelable(bluetoothGattDescriptor);
+        datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
+        datas.WriteParcelable(&bluetoothGattDescriptor);
         datas.WriteString(addr.c_str());
         datas.RewindRead(0);
         MessageParcel reply;

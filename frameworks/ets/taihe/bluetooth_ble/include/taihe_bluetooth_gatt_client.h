@@ -77,6 +77,15 @@ public:
     void WriteCharacteristicValueAsync(
         ::ohos::bluetooth::ble::BLECharacteristic const& characteristic,
         ::ohos::bluetooth::ble::GattWriteType writeType, uintptr_t callback);
+    uintptr_t WriteCharacteristicValueCongestionPromise(
+        ::ohos::bluetooth::ble::BLECharacteristic const& characteristic,
+        ::ohos::bluetooth::ble::GattWriteType writeType, bool isCongestionReportEnabled);
+
+    void OnCongestionChange(
+        ::taihe::callback_view<void(::ohos::bluetooth::ble::CongestionChangeState const& data)> callback);
+    void OffCongestionChange(
+        ::taihe::optional_view<::taihe::callback<
+            void(::ohos::bluetooth::ble::CongestionChangeState const& data)>> callback);
 
     void OnBLEMtuChange(::taihe::callback_view<void(int32_t data)> callback);
     void OffBLEMtuChange(::taihe::optional_view<::taihe::callback<void(int32_t data)>> callback);

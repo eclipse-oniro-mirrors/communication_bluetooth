@@ -212,7 +212,7 @@ namespace OHOS {
         int32_t dataSize = provider.ConsumeIntegralInRange<int32_t>(0, 100);
         std::set<std::string> permissionsSet;
         for (int32_t i = 0; i < dataSize; i++) {
-            std::string permission = provider.ConsumeRandomLengthString();
+            std::string permission = provider.ConsumeRandomLengthString(256);
             permissionsSet.insert(permission);
         }
         MessageParcel datas;

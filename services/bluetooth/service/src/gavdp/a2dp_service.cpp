@@ -729,7 +729,7 @@ int A2dpService::IsLocalDeviceConnectAllowed(const RawAddress &device)
     ControlInterceptMessage msg {
         .addr = device.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG_RET(ControlInterceptIsAllowedA2dpConn(msg),
         BT_ERR_INTERNAL_ERROR, "Restricted by control intercept");

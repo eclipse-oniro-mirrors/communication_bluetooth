@@ -164,11 +164,11 @@ public:
     static int32_t GetApiVersion(uint32_t tokenId);
 
     /**
-     * @Description Get pid_t id
+     * @Description Get the app uid of the calling application.
      *
-     * @return int32_t pid_t.
+     * @return int32_t app uid.
      */
-    static int32_t GetCallingUid();
+    static int32_t GetCallingAppUid();
 
     /**
      * @Description Get the user id of the calling application.

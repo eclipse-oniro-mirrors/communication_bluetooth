@@ -99,6 +99,7 @@ public:
         virtual void WriteDescriptorCallback(int connId, int status, uint16_t handle) {}
         virtual void ExecuteWriteCallback(int connId, int status) {}
         virtual void ConfigureMtuCallback(int connId, int status, int mtu) {}
+        virtual void CongestionCallback(int connId, bool congested) {}
         virtual void GetGattDbCallback(int connId, const btgatt_db_element_t* db, int count) {}
         virtual void ServicesRemovedCallback(int connId, uint16_t startHandle, uint16_t endHandle) {}
         virtual void ServicesAddedCallback(int connId, const btgatt_db_element_t &added, int addedCount) {}

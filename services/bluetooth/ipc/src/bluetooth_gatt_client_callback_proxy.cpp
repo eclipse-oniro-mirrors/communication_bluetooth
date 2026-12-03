@@ -428,5 +428,30 @@ void BluetoothGattClientCallbackProxy::OnBlePhyRead(int txPhy, int rxPhy, int st
         return;
     }
 }
+
+void BluetoothGattClientCallbackProxy::OnCongestionChanged(bool congested)
+{
+    HILOGI("BluetoothGattClientCallbackProxy::OnCongestionChanged Triggered!");
+    MessageParcel data;
+    if (!data.WriteInterfaceToken(BluetoothGattClientCallbackProxy::GetDescriptor())) {
+        HILOGE("BluetoothGattClientCallbackProxy::OnCongestionChanged WriteInterfaceToken error");
+        return;
+    }
+    if (!data.WriteBool(congested)) {
+        HILOGE("BluetoothGattClientCallbackProxy::OnCongestionChanged write congested error");
+        return;
+    }
+    MessageParcel reply;
+    MessageOption option {
+        MessageOption::TF_ASYNC
+    };
+    auto remote = Remote();
+    CHECK_AND_RETURN_LOG(remote, "remote nullptr");
+    int error = remote->SendRequest(
+        BluetoothGattClientCallbackInterfaceCode::BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGED, data, reply, option);
+    if (error != NO_ERROR) {
+        HILOGE("BluetoothGattClientCallbackProxy::OnCongestionChanged done fail, error: %{public}d", error);
+    }
+}
 }  // namespace Bluetooth
 }  // namespace OHOS

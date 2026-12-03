@@ -77,7 +77,7 @@ struct ClientSocket::impl {
             shutdown(fd_, SHUT_WR);
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BLUETOOTH, "SPP_CONNECT_STATE",
                 HiviewDFX::HiSysEvent::EventType::STATISTIC, "ACTION", "close", "ID", fd_, "ADDRESS", "empty",
-                "PID", IPCSkeleton::GetCallingPid(), "UID", IPCSkeleton::GetCallingUid());
+                "PID", IPCSkeleton::GetCallingPid(), "UID", IPCSkeleton::GetCallingAppUid());
             HiSysEventWrite(BLUETOOTH_UE_DOMAIN, "SOCKET_DISCONN", HiviewDFX::HiSysEvent::EventType::BEHAVIOR,
                 "PNAMEID", "Bluetooth", "PVERSIONID", "1.0", "DEV_ADDRESS", GetEncryptAddr(address_),
                 "SCENE_CODE", fd_);
@@ -101,7 +101,7 @@ struct ClientSocket::impl {
                 shutdown(fd_, SHUT_WR);
                 HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BLUETOOTH, "SPP_CONNECT_STATE",
                     HiviewDFX::HiSysEvent::EventType::STATISTIC, "ACTION", "close", "ID", fd_, "ADDRESS", "empty",
-                    "PID", IPCSkeleton::GetCallingPid(), "UID", IPCSkeleton::GetCallingUid());
+                    "PID", IPCSkeleton::GetCallingPid(), "UID", IPCSkeleton::GetCallingAppUid());
                 HiSysEventWrite(BLUETOOTH_UE_DOMAIN, "SOCKET_DISCONN", HiviewDFX::HiSysEvent::EventType::BEHAVIOR,
                     "PNAMEID", "Bluetooth", "PVERSIONID", "1.0", "DEV_ADDRESS", GetEncryptAddr(address_),
                     "SCENE_CODE", fd_);
@@ -466,7 +466,7 @@ int ClientSocket::Connect(int psm)
     pimpl->socketStatus_ = SOCKET_CONNECTED;
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BLUETOOTH, "SPP_CONNECT_STATE",
         HiviewDFX::HiSysEvent::EventType::STATISTIC, "ACTION", "connect", "ID", pimpl->fd_, "ADDRESS",
-        GetEncryptAddr(tempAddress), "PID", IPCSkeleton::GetCallingPid(), "UID", IPCSkeleton::GetCallingUid());
+        GetEncryptAddr(tempAddress), "PID", IPCSkeleton::GetCallingPid(), "UID", IPCSkeleton::GetCallingAppUid());
     return BtStatus::BT_SUCCESS;
 }
 
@@ -667,7 +667,8 @@ struct ServerSocket::impl {
         clientSocket->SetMaxReceivePacketSize(maxRxPacketSize_.load());
         HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BLUETOOTH, "SPP_CONNECT_STATE",
             HiviewDFX::HiSysEvent::EventType::STATISTIC, "ACTION", "connect", "ID", acceptFd_, "ADDRESS",
-            GetEncryptAddr(acceptAddress_), "PID", IPCSkeleton::GetCallingPid(), "UID", IPCSkeleton::GetCallingUid());
+            GetEncryptAddr(acceptAddress_), "PID", IPCSkeleton::GetCallingPid(),
+            "UID", IPCSkeleton::GetCallingAppUid());
         return clientSocket;
     }
 

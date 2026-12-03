@@ -63,6 +63,8 @@ ohos_fuzztest("A2dpSrcFuzzTest") {
     "access_token:libtokenid_sdk",
     "hilog:libhilog",
     "ipc:ipc_single",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "bounds_checking_function:libsec_shared",
   ]
 }
