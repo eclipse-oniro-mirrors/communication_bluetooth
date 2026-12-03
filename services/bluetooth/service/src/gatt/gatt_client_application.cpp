@@ -419,15 +419,15 @@ void GattClientApplication::WriteCharacteristicCallback(int connId, int status, 
         handle, rspContext.timeStamp);
 
     // Notify client service if write no respond callback, no needed to callback.
-    if (writeNoRespondSem_) {
-        writeNoRespondSem_->Post();
-        writeNoRespondSem_ = nullptr;
+    Characteristic characteristic(handle);
+    int ret = GattServiceBase::GattStatusFromStack(status);
+    if (writeNoRespondResult_) {
+        writeNoRespondResult_->Complete(ret);
+        writeNoRespondResult_ = nullptr;
     }
     if (CheckAuthentication(connId_, status, handle, GATT_TYPE_WRITE_CHARACTERISTIC)) {
         return;
     }
-    Characteristic characteristic(handle);
-    int ret = GattServiceBase::GattStatusFromStack(status);
     // int64_t is enough for microseconds timeStamp till the year of 2262
     BluetoothGattRspContext context(static_cast<int64_t>(rspContext.timeStamp));
     WPTR_CBACK(callback_, OnCharacteristicWrite, ret, characteristic, context);
@@ -457,14 +457,13 @@ void GattClientApplication::WriteCharacteristic(uint16_t handle, std::vector<uin
 }
 
 void GattClientApplication::WriteCharacteristicNoRespond(uint16_t handle, std::vector<uint8_t> value,
-    std::shared_ptr<utility::Semaphore> semaphore)
+    std::shared_ptr<GattSyncResult> result)
 {
-    writeNoRespondSem_ = semaphore;
+    writeNoRespondResult_ = result;
     bool ok = WriteCharacteristicInner(handle, STACK::GATT_WRITE_NO_RSP, GATT_AUTH_REQ_NONE, std::move(value));
     if (!ok) {
-        semaphore->Post();
-        writeNoRespondSem_ = nullptr;
-        return;
+        writeNoRespondResult_->Complete(GATT_SUCCESS);
+        writeNoRespondResult_ = nullptr;
     }
 }
 
@@ -627,6 +626,15 @@ void GattClientApplication::ConfigureMtuCallback(int connId, int status, int mtu
     int ret = GattServiceBase::GattStatusFromStack(status);
     CarKey::CarKeyProcessLogReport(CarKey::GATT_SET_MTU_END, GetAddress().GetAddress());
     WPTR_CBACK(callback_, OnMtuChanged, ret, mtu);
+}
+
+void GattClientApplication::CongestionCallback(int connId, bool congested)
+{
+    if (connId != connId_) {
+        return;
+    }
+    HILOGI("connId: %{public}d, congested: %{public}d", connId, static_cast<int>(congested));
+    WPTR_CBACK(callback_, OnCongestionChanged, congested);
 }
 
 void GattClientApplication::RequestExchangeMtu(int mtu)

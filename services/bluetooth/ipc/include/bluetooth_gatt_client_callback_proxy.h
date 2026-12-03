@@ -44,6 +44,7 @@ public:
     void OnReadRemoteRssiValue(const bluetooth::RawAddress &addr, int rssi, int status) override;
     void OnBlePhyUpdate(int32_t txPhy, int32_t rxPhy, int32_t status) override;
     void OnBlePhyRead(int32_t txPhy, int32_t rxPhy, int32_t status) override;
+    void OnCongestionChanged(bool congested) override;
 private:
     static inline BrokerDelegator<BluetoothGattClientCallbackProxy> delegator_;
 };

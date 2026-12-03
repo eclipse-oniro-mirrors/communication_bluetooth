@@ -123,7 +123,7 @@ public:
             return;
         }
         int32_t pid = IPCSkeleton::GetCallingPid();
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         if (state == static_cast<int>(BTConnectState::CONNECTED) ||
             state == static_cast<int>(BTConnectState::DISCONNECTED)) {
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_CLIENT_CONN_STATE",
@@ -191,6 +191,12 @@ public:
                 "[PERMISSION] Check ACCESS_BLUETOOTH permission failed, tokenId:0x%{public}lx", tokenId_);
         }
         callback_->OnMtuChanged(state, mtu);
+    }
+
+    void OnCongestionChanged(bool congested) override
+    {
+        HILOGI("congested: %{public}d", static_cast<int>(congested));
+        callback_->OnCongestionChanged(congested);
     }
 
     void OnReadRemoteRssiValue(const RawAddress &addr, int rssi, int status) override
@@ -421,7 +427,7 @@ int BluetoothGattClientServer::RegisterApplication(
     appId = pimpl->clientService_->RegisterSharedApplication(*it, realAddr, transport);
     if (appId >= 0) {
         int32_t pid = IPCSkeleton::GetCallingPid();
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         std::string name = PermissionManager::GetCallingName();
         (*it)->SetAppId(appId);
         (*it)->SetUid(uid);
@@ -464,14 +470,14 @@ int BluetoothGattClientServer::DeregisterApplication(int32_t appId)
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_APP_REGISTER",
         OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,  "ACTION", "deregister",
         "SIDE", "client", "ADDRESS", "empty", "PID", OHOS::IPCSkeleton::GetCallingPid(),
-        "UID", OHOS::IPCSkeleton::GetCallingUid(), "APPID", appId);
+        "UID", OHOS::IPCSkeleton::GetCallingAppUid(), "APPID", appId);
 #ifdef RES_SCHED_SUPPORT
     std::unordered_map<std::string, std::string> payload;
     payload["ACTION"] = "deregister";
     payload["SIDE"] = "client";
     payload["ADDRESS"] = "empty";
     payload["PID"] = std::to_string(OHOS::IPCSkeleton::GetCallingPid());
-    payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingUid());
+    payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingAppUid());
     payload["APPID"] = std::to_string(appId);
     ResourceSchedule::ResSchedClient::GetInstance().ReportData(
         OHOS::ResourceSchedule::ResType::RES_TYPE_BT_SERVICE_EVENT,
@@ -566,7 +572,7 @@ int BluetoothGattClientServer::ReadCharacteristicByUuid(int32_t appId, const std
         return BT_ERR_INTERNAL_ERROR;
     }
 #ifdef RES_SCHED_SUPPORT
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     int32_t pid = IPCSkeleton::GetCallingPid();
     OHOS::bluetooth::FreezeUtil::GetInstance()->RequestActive(pid, uid, "ReadUsingCharacteristicUuid");
 #endif
@@ -575,7 +581,7 @@ int BluetoothGattClientServer::ReadCharacteristicByUuid(int32_t appId, const std
 }
 
 int BluetoothGattClientServer::WriteCharacteristic(int32_t appId, BluetoothGattCharacteristic *characteristic,
-    bool withoutRespond, bool isWithContext)
+    bool withoutRespond, bool isWithContext, bool isCongestionReportEnabled)
 {
     bluetooth::CallerIdentity caller = bluetooth::CallerIdentity::Capture();
     if (isWithContext && !caller.IsSystemHap()) {
@@ -602,7 +608,7 @@ int BluetoothGattClientServer::WriteCharacteristic(int32_t appId, BluetoothGattC
     std::string appName = PermissionManager::GetCallingName(caller.tokenId);
     bluetooth::BtChrAppBehaviorReporter::GetInstance().ReportAppBehavior(
         { .appName = appName, .appUid = uid, .appPid = pid, .businessType = bluetooth::GATT_TRANSFER });
-    return pimpl->clientService_->WriteCharacteristic(appId, character, withoutRespond);
+    return pimpl->clientService_->WriteCharacteristic(appId, character, withoutRespond, isCongestionReportEnabled);
 }
 int BluetoothGattClientServer::SignedWriteCharacteristic(int32_t appId, BluetoothGattCharacteristic *characteristic)
 {

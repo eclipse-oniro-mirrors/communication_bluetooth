@@ -70,6 +70,8 @@ void NapiGattServer::DefineGattServerJSClass(napi_env env)
         DECLARE_NAPI_FUNCTION("off", Off),
         DECLARE_NAPI_FUNCTION("onBlePhyUpdate", OnBlePhyUpdate),
         DECLARE_NAPI_FUNCTION("offBlePhyUpdate", OffBlePhyUpdate),
+        DECLARE_NAPI_FUNCTION("onCongestionChange", OnCongestionChange),
+        DECLARE_NAPI_FUNCTION("offCongestionChange", OffCongestionChange),
         DECLARE_NAPI_FUNCTION("getConnectedState", GetConnectedState),
         DECLARE_NAPI_FUNCTION("connect", Connect),
         DECLARE_NAPI_FUNCTION("disconnect", CancelConnection),
@@ -164,6 +166,28 @@ napi_value NapiGattServer::OffBlePhyUpdate(napi_env env, napi_callback_info info
     if (napiGattServer && napiGattServer->GetCallback()) {
         auto status = napiGattServer->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE);
+        NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    }
+    return NapiGetUndefinedRet(env);
+}
+
+napi_value NapiGattServer::OnCongestionChange(napi_env env, napi_callback_info info)
+{
+    NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
+    if (napiGattServer && napiGattServer->GetCallback()) {
+        auto status = napiGattServer->GetCallback()->eventSubscribe_.RegisterWithName(env, info,
+            STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE);
+        NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    }
+    return NapiGetUndefinedRet(env);
+}
+
+napi_value NapiGattServer::OffCongestionChange(napi_env env, napi_callback_info info)
+{
+    NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
+    if (napiGattServer && napiGattServer->GetCallback()) {
+        auto status = napiGattServer->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
+            STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
     }
     return NapiGetUndefinedRet(env);
@@ -420,8 +444,15 @@ static GattCharacteristic *GetGattCharacteristic(const std::shared_ptr<GattServe
 }
 
 #ifdef BLUETOOTH_API_SINCE_10
+struct NapiNotifyChangedParams {
+    NapiGattServer *server {nullptr};
+    std::string deviceId {};
+    NapiNotifyCharacteristic character {};
+    bool isCongestionReportEnabled {false};
+};
+
 static napi_status CheckNotifyCharacteristicChangedEx(napi_env env, napi_callback_info info,
-    NapiGattServer **outServer, std::string &outDeviceId, NapiNotifyCharacteristic &outCharacter)
+    NapiNotifyChangedParams &outParams)
 {
     size_t argc = ARGS_SIZE_THREE;
     napi_value argv[ARGS_SIZE_THREE] = {0};
@@ -434,11 +465,20 @@ static napi_status CheckNotifyCharacteristicChangedEx(napi_env env, napi_callbac
     NAPI_BT_CALL_RETURN(NapiParseBdAddr(env, argv[PARAM0], deviceId));
     NAPI_BT_CALL_RETURN(NapiParseNotifyCharacteristic(env, argv[PARAM1], character));
 
+    outParams.isCongestionReportEnabled = false;
+    if (argc == ARGS_SIZE_THREE) {
+        napi_valuetype type = napi_undefined;
+        if (napi_typeof(env, argv[PARAM2], &type) == napi_ok && type == napi_boolean) {
+            NAPI_BT_CALL_RETURN(
+                napi_get_value_bool(env, argv[PARAM2], &outParams.isCongestionReportEnabled));
+        }
+    }
+
     NapiGattServer *gattServer = NapiGetGattServer(env, thisVar);
-    NAPI_BT_RETURN_IF(gattServer == nullptr || outServer ==nullptr, "gattServer is nullptr.", napi_invalid_arg);
-    *outServer = gattServer;
-    outDeviceId = std::move(deviceId);
-    outCharacter = std::move(character);
+    NAPI_BT_RETURN_IF(gattServer == nullptr, "gattServer is nullptr.", napi_invalid_arg);
+    outParams.server = gattServer;
+    outParams.deviceId = std::move(deviceId);
+    outParams.character = std::move(character);
     return napi_ok;
 }
 
@@ -447,17 +487,21 @@ napi_value NapiGattServer::NotifyCharacteristicChangedEx(napi_env env, napi_call
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
-        BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR
+        BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR,
+        BT_ERR_GATT_CONNECTION_CONGESTED
     };
     NAPI_BT_CONTEXT(env, "ble.GattServer.NotifyCharacteristicChangedEx", validErrCodes);
-    NapiGattServer* napiServer = nullptr;
-    std::string deviceId {};
-    NapiNotifyCharacteristic notifyCharacter;
-    auto status = CheckNotifyCharacteristicChangedEx(env, info, &napiServer, deviceId, notifyCharacter);
-    NAPI_BT_ASSERT_RETURN_FALSE(env, (status == napi_ok && napiServer && napiServer->GetServer()),
-        BT_ERR_INVALID_PARAM);
+    NapiNotifyChangedParams notifyParams {};
+    auto status = CheckNotifyCharacteristicChangedEx(env, info, notifyParams);
+    NAPI_BT_ASSERT_RETURN_FALSE(env,
+        (status == napi_ok && notifyParams.server && notifyParams.server->GetServer()), BT_ERR_INVALID_PARAM);
+    NapiGattServer *napiServer = notifyParams.server;
+    std::string deviceId = std::move(notifyParams.deviceId);
+    NapiNotifyCharacteristic notifyCharacter = std::move(notifyParams.character);
+    bool isCongestionReportEnabled = notifyParams.isCongestionReportEnabled;
+    HILOGD("isCongestionReportEnabled: %{public}d", static_cast<int>(isCongestionReportEnabled));
 
-    auto func = [server = napiServer->GetServer(), notifyCharacter, deviceId]() {
+    auto func = [server = napiServer->GetServer(), notifyCharacter, deviceId, isCongestionReportEnabled]() {
         int ret = BT_ERR_INTERNAL_ERROR;
         auto character = GetGattCharacteristic(server, notifyCharacter.serviceUuid, notifyCharacter.characterUuid);
         if (character == nullptr) {
@@ -466,7 +510,8 @@ napi_value NapiGattServer::NotifyCharacteristicChangedEx(napi_env env, napi_call
         }
         character->SetValue(notifyCharacter.characterValue.data(), notifyCharacter.characterValue.size());
         BluetoothRemoteDevice remoteDevice(deviceId, BTTransport::ADAPTER_BLE);
-        ret = server->NotifyCharacteristicChanged(remoteDevice, *character, notifyCharacter.confirm);
+        ret = server->NotifyCharacteristicChanged(
+            remoteDevice, *character, notifyCharacter.confirm, isCongestionReportEnabled);
         return NapiAsyncWorkRet(ret);
     };
     auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NEED_CALLBACK);
