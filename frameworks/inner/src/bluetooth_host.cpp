@@ -1511,7 +1511,7 @@ int32_t BluetoothHost::GetVirtualAddressByHash(int hashAlgorithmType,
 {
     CHECK_AND_RETURN_LOG_RET(IS_BT_ENABLED(), BT_ERR_INVALID_STATE, "bluetooth is off.");
     sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
-    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "proxy is nullptr");
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PROXY_NULL, "proxy is nullptr");
     return proxy->GetVirtualAddressByHash(hashAlgorithmType, hashValue, virtualAddress);
 }
 

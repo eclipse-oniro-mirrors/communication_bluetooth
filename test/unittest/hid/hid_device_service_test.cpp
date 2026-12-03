@@ -311,9 +311,9 @@ HWTEST_F(HidDeviceServiceTest, Hid_Device_Service_Connect_00100, TestSize.Level1
     EXPECT_EQ(hidDeviceService->Connect(device), BT_ERR_HID_APP_NOT_REGISTER);
     RegisterAppInfo();
     EXPECT_TRUE(hidDeviceService->IsAppRegistered());
-    EXPECT_EQ(hidDeviceService->Connect(device), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceService->Connect(device), BT_ERR_HID_SERVICE_NOT_LOADED);
     hidDeviceService->SetIsConnected(true);
-    EXPECT_EQ(hidDeviceService->Connect(device), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceService->Connect(device), BT_ERR_HID_ALREADY_CONNECTED);
     HILOGI("Hid_Device_Service_Connect_00100 end");
 }
 
@@ -344,7 +344,7 @@ HWTEST_F(HidDeviceServiceTest, Hid_Device_Service_DisconnectHidDevice_00100, Tes
     RegisterAppInfo();
     EXPECT_EQ(hidDeviceService->DisconnectHidDevice(), BT_NO_ERROR);
     hidDeviceService->SetIsConnected(true);
-    EXPECT_EQ(hidDeviceService->DisconnectHidDevice(), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceService->DisconnectHidDevice(), BT_ERR_HID_SERVICE_NOT_LOADED);
     HILOGI("Hid_Device_Service_DisconnectHidDevice_00100 end");
 }
 
@@ -361,7 +361,7 @@ HWTEST_F(HidDeviceServiceTest, Hid_Device_Service_SendReport_00100, TestSize.Lev
     std::vector<uint8_t> data = {};
     EXPECT_EQ(hidDeviceService->SendReport(id, data), BT_ERR_HID_APP_NOT_REGISTER);
     RegisterAppInfo();
-    EXPECT_EQ(hidDeviceService->SendReport(id, data), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceService->SendReport(id, data), BT_ERR_HID_APP_INFO_MISMATCH);
     HILOGI("Hid_Device_Service_SendReport_00100 end");
 }
 
@@ -380,7 +380,7 @@ HWTEST_F(HidDeviceServiceTest, Hid_Device_Service_ReplyReport_00100, TestSize.Le
 
     EXPECT_EQ(hidDeviceService->ReplyReport(type, id, data), BT_ERR_HID_APP_NOT_REGISTER);
     RegisterAppInfo();
-    EXPECT_EQ(hidDeviceService->ReplyReport(type, id, data), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceService->ReplyReport(type, id, data), BT_ERR_HID_APP_INFO_MISMATCH);
     HILOGI("Hid_Device_Service_ReplyReport_00100 end");
 }
 
@@ -397,7 +397,7 @@ HWTEST_F(HidDeviceServiceTest, Hid_Device_Service_ReportError_00100, TestSize.Le
 
     EXPECT_EQ(hidDeviceService->ReportError(type), BT_ERR_HID_APP_NOT_REGISTER);
     RegisterAppInfo();
-    EXPECT_EQ(hidDeviceService->ReportError(type), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceService->ReportError(type), BT_ERR_HID_APP_INFO_MISMATCH);
     HILOGI("Hid_Device_Service_ReportError_00100 end");
 }
 
@@ -447,7 +447,7 @@ HWTEST_F(HidDeviceServiceTest, Hid_Device_Service_UnregisterHidDevice_00100, Tes
     auto hidDeviceService = HidDeviceService::GetService();
     EXPECT_EQ(hidDeviceService->UnregisterHidDevice(), BT_NO_ERROR);
     RegisterAppInfo();
-    EXPECT_EQ(hidDeviceService->UnregisterHidDevice(), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceService->UnregisterHidDevice(), BT_ERR_HID_APP_INFO_MISMATCH);
     HILOGI("Hid_Device_Service_UnregisterHidDevice_00100 end");
 }
 

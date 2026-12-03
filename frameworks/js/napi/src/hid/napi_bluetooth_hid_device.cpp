@@ -327,17 +327,22 @@ napi_value NapiBluetoothHidDevice::OffConnectionStateChange(napi_env env, napi_c
 napi_value NapiBluetoothHidDevice::GetConnectedDevices(napi_env env, napi_callback_info info)
 {
     HILOGI("enter");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.getConnectedDevices", validErrCodes);
     napi_value ret = nullptr;
     if (napi_create_array(env, &ret) != napi_ok) {
         HILOGE("napi_create_array failed.");
     }
     napi_status status = CheckEmptyParam(env, info);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_INVALID_PARAM);
 
     HidDevice *profile = HidDevice::GetProfile();
     std::vector<BluetoothRemoteDevice> devices;
     int errorCode = profile->GetConnectedDevices(devices);
-    NAPI_BT_ASSERT_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode, ret);
+    NAPI_BT_ASSERT_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode, ret);
 
     std::vector<std::string> deviceVector;
     for (auto &device: devices) {
@@ -349,6 +354,11 @@ napi_value NapiBluetoothHidDevice::GetConnectedDevices(napi_env env, napi_callba
 
 napi_value NapiBluetoothHidDevice::GetConnectionState(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.getConnectionState", validErrCodes);
     napi_value result = nullptr;
     int32_t profileState = ProfileConnectionState::STATE_DISCONNECTED;
     if (napi_create_int32(env, profileState, &result) != napi_ok) {
@@ -357,13 +367,13 @@ napi_value NapiBluetoothHidDevice::GetConnectionState(napi_env env, napi_callbac
 
     std::string remoteAddr {};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
-    NAPI_BT_ASSERT_NUM_RETURN(env, checkRet, BT_ERR_INVALID_PARAM, result);
+    NAPI_BT_ASSERT_NUM_RETURN_VERIFY(env, checkRet, BT_ERR_HID_INVALID_ADDRESS, result);
 
     HidDevice *profile = HidDevice::GetProfile();
     BluetoothRemoteDevice device(remoteAddr, BT_TRANSPORT_BREDR);
     int32_t state = static_cast<int32_t>(BTConnectState::DISCONNECTED);
     int32_t errorCode = profile->GetConnectionState(device, state);
-    NAPI_BT_ASSERT_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode, result);
+    NAPI_BT_ASSERT_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode, result);
 
     profileState = GetProfileConnectionState(state);
     if (napi_create_int32(env, profileState, &result) != napi_ok) {
@@ -490,20 +500,24 @@ static napi_status GetHidDeviceCallback(napi_env env, napi_callback_info info, n
 
 napi_value NapiBluetoothHidDevice::RegisterHidDevice(napi_env env, napi_callback_info info)
 {
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "hid.registerHidDevice");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_HID_APPLICATION_NOT_IN_FOREGROUND,
+        BT_ERR_HID_APP_HAS_BEEN_REGISTERED, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.registerHidDevice", validErrCodes);
     BluetoothHidDeviceSdp sdpSetting;
     BluetoothHidDeviceQos inQos;
     BluetoothHidDeviceQos outQos;
     napi_value callback;
     auto status = CheckRegisterParam(env, info, sdpSetting, inQos, outQos);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_HID_INVALID_REGISTER_PARAM);
     status = GetHidDeviceCallback(env, info, callback);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_HID_INVALID_REGISTER_PARAM);
     HidDevice *profile = HidDevice::GetProfile();
     int32_t errorCode = profile->RegisterHidDevice(sdpSetting, inQos, outQos);
     HILOGI("errorCode:%{public}s", GetErrorCode(errorCode).c_str());
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode);
     if (observer_) {
         observer_->eventSubscribe_.RegisterCallback(
             env, STR_BT_HID_DEVICE_OBSERVER_APP_STATUS_CHANGE, callback);
@@ -513,46 +527,56 @@ napi_value NapiBluetoothHidDevice::RegisterHidDevice(napi_env env, napi_callback
 
 napi_value NapiBluetoothHidDevice::UnregisterHidDevice(napi_env env, napi_callback_info info)
 {
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "hid.unregisterHidDevice");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.unregisterHidDevice", validErrCodes);
     napi_status status = CheckEmptyParam(env, info);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_INVALID_PARAM);
     HidDevice *profile = HidDevice::GetProfile();
     if (observer_) {
         observer_->eventSubscribe_.DeregisterAllCallback(
             STR_BT_HID_DEVICE_OBSERVER_APP_STATUS_CHANGE);
     }
     int32_t errorCode = profile->UnregisterHidDevice();
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode);
     return NapiGetUndefinedRet(env);
 }
 
 napi_value NapiBluetoothHidDevice::Connect(napi_env env, napi_callback_info info)
 {
     HILOGI("enter");
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "hid.connect");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_HID_APP_NOT_REGISTER,
+        BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.connect", validErrCodes);
     AddressInfo addressInfo;
     auto checkRet = CheckDeviceParam(env, info, addressInfo);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, checkRet == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, checkRet == napi_ok, BT_ERR_HID_INVALID_ADDRESS);
     HidDevice *profile = HidDevice::GetProfile();
     int32_t errorCode = profile->Connect(addressInfo);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode);
     return NapiGetUndefinedRet(env);
 }
 
 napi_value NapiBluetoothHidDevice::Disconnect(napi_env env, napi_callback_info info)
 {
     HILOGI("Disconnect called");
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "hid.disconnect");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_HID_APP_NOT_REGISTER, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.disconnect", validErrCodes);
     napi_status status = CheckEmptyParam(env, info);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_INVALID_PARAM);
 
     HidDevice *profile = HidDevice::GetProfile();
     int32_t errorCode = profile->Disconnect();
     HILOGI("errorCode:%{public}s", GetErrorCode(errorCode).c_str());
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode);
     return NapiGetUndefinedRet(env);
 }
 
@@ -572,17 +596,21 @@ static napi_status CheckSendReport(napi_env env, napi_callback_info info,
 napi_value NapiBluetoothHidDevice::SendReport(napi_env env, napi_callback_info info)
 {
     HILOGI("enter");
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "hid.sendReport");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR, BT_ERR_HID_APP_NOT_REGISTER,
+        BT_ERR_HID_DEVICE_NOT_CONNECTED
+    };
+    NAPI_BT_CONTEXT(env, "hid.sendReport", validErrCodes);
     int id {};
     std::vector<uint8_t> data {};
     auto status = CheckSendReport(env, info, id, data);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_HID_INVALID_SEND_REPORT_PARAM);
 
     HidDevice *profile = HidDevice::GetProfile();
     int32_t errorCode = profile->SendReport(id, data);
     HILOGI("errorCode:%{public}s", GetErrorCode(errorCode).c_str());
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode);
     return NapiGetUndefinedRet(env);
 }
 
@@ -609,18 +637,22 @@ static napi_status CheckReplyReport(napi_env env, napi_callback_info info,
 napi_value NapiBluetoothHidDevice::ReplyReport(napi_env env, napi_callback_info info)
 {
     HILOGI("enter");
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "hid.replyReport");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR, BT_ERR_HID_APP_NOT_REGISTER,
+        BT_ERR_HID_DEVICE_NOT_CONNECTED
+    };
+    NAPI_BT_CONTEXT(env, "hid.replyReport", validErrCodes);
     ReportType type = ReportType::REPORT_TYPE_INPUT;
     int id {};
     std::vector<uint8_t> data {};
     auto status = CheckReplyReport(env, info, type, id, data);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_HID_INVALID_REPLY_REPORT_PARAM);
 
     HidDevice *profile = HidDevice::GetProfile();
     int32_t errorCode = profile->ReplyReport(type, id, data);
     HILOGI("errorCode:%{public}s", GetErrorCode(errorCode).c_str());
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode);
     return NapiGetUndefinedRet(env);
 }
 
@@ -645,25 +677,35 @@ static napi_status CheckReportError(napi_env env, napi_callback_info info, Error
 napi_value NapiBluetoothHidDevice::ReportError(napi_env env, napi_callback_info info)
 {
     HILOGI("enter");
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "hid.ReportError");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR, BT_ERR_HID_APP_NOT_REGISTER,
+        BT_ERR_HID_DEVICE_NOT_CONNECTED
+    };
+    NAPI_BT_CONTEXT(env, "hid.reportError", validErrCodes);
     ErrorReason errorReason = ErrorReason::RSP_UNKNOWN;
     auto status = CheckReportError(env, info, errorReason);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_HID_INVALID_REPORT_ERROR_PARAM);
 
     HidDevice *profile = HidDevice::GetProfile();
     int32_t errorCode = profile->ReportError(errorReason);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, errorCode == BT_NO_ERROR, errorCode);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, errorCode == BT_NO_ERROR, errorCode);
     return NapiGetUndefinedRet(env);
 }
 
 napi_value NapiBluetoothHidDevice::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
     HILOGD("start");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
+        BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
+        BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.setConnectionStrategy", validErrCodes);
     std::string remoteAddr {};
     int32_t strategy = static_cast<int>(BTStrategyType::CONNECTION_UNKNOWN);
     auto status = CheckSetConnectStrategyParam(env, info, remoteAddr, strategy);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_INVALID_PARAM);
 
     auto func = [remoteAddr, strategy]() {
         BluetoothRemoteDevice remoteDevice(remoteAddr, BT_TRANSPORT_BREDR);
@@ -672,8 +714,8 @@ napi_value NapiBluetoothHidDevice::SetConnectionStrategy(napi_env env, napi_call
         HILOGI("err: %{public}d", err);
         return NapiAsyncWorkRet(err);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, asyncWork, BT_ERR_INTERNAL_ERROR);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     asyncWork->Run();
     return asyncWork->GetRet();
 }
@@ -681,9 +723,15 @@ napi_value NapiBluetoothHidDevice::SetConnectionStrategy(napi_env env, napi_call
 napi_value NapiBluetoothHidDevice::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
     HILOGD("start");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
+        BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
+        BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "hid.getConnectionStrategy", validErrCodes);
     std::string remoteAddr {};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_HID_INVALID_ADDRESS);
 
     auto func = [remoteAddr]() {
         int strategy = 0;
@@ -694,8 +742,8 @@ napi_value NapiBluetoothHidDevice::GetConnectionStrategy(napi_env env, napi_call
         auto object = std::make_shared<NapiNativeInt>(strategy);
         return NapiAsyncWorkRet(err, object);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, asyncWork, BT_ERR_INTERNAL_ERROR);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     asyncWork->Run();
     return asyncWork->GetRet();
 }

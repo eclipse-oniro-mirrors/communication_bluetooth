@@ -110,13 +110,13 @@ int HidDeviceService::Connect(const RawAddress &device)
     CHECK_AND_RETURN_LOG_RET(IsAppRegistered(), BT_ERR_HID_APP_NOT_REGISTER, "hid device did not register before");
     if (IsConnected()) {
         HILOGE("app has connected");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_ALREADY_CONNECTED;
     }
     if (GetConnectStrategy(device) == static_cast<int>(BTStrategyType::CONNECTION_FORBIDDEN)) {
         HILOGE("Connection Strategy is FORBIDDEN!");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_CONNECT_FORBIDDEN;
     }
-    CHECK_AND_RETURN_LOG_RET(serviceManagerIntfImpl_, Bluetooth::BT_ERR_INTERNAL_ERROR,
+    CHECK_AND_RETURN_LOG_RET(serviceManagerIntfImpl_, Bluetooth::BT_ERR_HID_SERVICE_NOT_LOADED,
         "hid device service manager impl not load");
     {
         std::lock_guard<std::mutex> lock(hidDeviceMutex_);
@@ -134,7 +134,7 @@ int HidDeviceService::DisconnectHidDevice()
     if (!IsConnected()) {
         return BT_NO_ERROR;
     }
-    CHECK_AND_RETURN_LOG_RET(serviceManagerIntfImpl_, Bluetooth::BT_ERR_INTERNAL_ERROR,
+    CHECK_AND_RETURN_LOG_RET(serviceManagerIntfImpl_, Bluetooth::BT_ERR_HID_SERVICE_NOT_LOADED,
         "hid device service manager impl not load");
     HidDeviceMessage event(HID_DEVICE_DISCONNECT_EVT);
     {
@@ -221,7 +221,7 @@ int HidDeviceService::RegisterHidDevice(BluetoothHidDeviceSdp sdp,
     HILOGI("%{public}s app register hid device", bundleName.c_str());
     if (serviceManagerIntfImpl_ == nullptr) {
         HILOGE("load service impl failed!");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_NOT_LOADED;
     }
     return serviceManagerIntfImpl_->RegisterHidDevice(sdp, inQos, outQos, bundleName);
 }
@@ -235,7 +235,7 @@ int HidDeviceService::UnregisterHidDevice()
     HidDeviceAppInfo info = GetHidDeviceAppInfo();
     {
         std::lock_guard<std::mutex> lock(hidDeviceAppInfoMutex_);
-        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_INTERNAL_ERROR,
+        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_HID_APP_INFO_MISMATCH,
             "dismatched hid device app info");
     }
     HidDeviceMessage event(HID_DEVICE_UNREGISTER_HID_DEVICE_EVT);
@@ -257,7 +257,7 @@ int32_t HidDeviceService::SendReport(int id, const std::vector<uint8_t> &data)
     HidDeviceAppInfo info = GetHidDeviceAppInfo();
     {
         std::lock_guard<std::mutex> lock(hidDeviceAppInfoMutex_);
-        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_INTERNAL_ERROR,
+        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_HID_APP_INFO_MISMATCH,
             "dismatched hid device app info");
     }
     if (!IsConnected()) {
@@ -278,7 +278,7 @@ int32_t HidDeviceService::ReplyReport(uint8_t type, int id, const std::vector<ui
     HidDeviceAppInfo info = GetHidDeviceAppInfo();
     {
         std::lock_guard<std::mutex> lock(hidDeviceAppInfoMutex_);
-        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_INTERNAL_ERROR,
+        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_HID_APP_INFO_MISMATCH,
             "dismatched hid device app info");
     }
     if (!IsConnected()) {
@@ -301,7 +301,7 @@ int32_t HidDeviceService::ReportError(uint8_t type)
     HidDeviceAppInfo info = GetHidDeviceAppInfo();
     {
         std::lock_guard<std::mutex> lock(hidDeviceAppInfoMutex_);
-        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_INTERNAL_ERROR,
+        CHECK_AND_RETURN_LOG_RET(info == hidDeviceAppInfo_, BT_ERR_HID_APP_INFO_MISMATCH,
             "dismatched hid device app info");
     }
     if (!IsConnected()) {
@@ -405,7 +405,10 @@ void HidDeviceService::ProcessConnectEvent(const HidDeviceMessage &event)
         return;
     }
     bluetooth::RawAddress device = event.dev_;
-    serviceManagerIntfImpl_->Connect(device);
+    int32_t ret = serviceManagerIntfImpl_->Connect(device);
+    if (ret != BT_NO_ERROR) {
+        HILOGE("process connect event failed, ret: %{public}d", ret);
+    }
 }
 
 void HidDeviceService::ProcessDisconnectEvent(const HidDeviceMessage &event)
@@ -415,7 +418,10 @@ void HidDeviceService::ProcessDisconnectEvent(const HidDeviceMessage &event)
         return;
     }
     bluetooth::RawAddress device = event.dev_;
-    serviceManagerIntfImpl_->Disconnect(device);
+    int32_t ret = serviceManagerIntfImpl_->Disconnect(device);
+    if (ret != BT_NO_ERROR) {
+        HILOGE("process disconnect event failed, ret: %{public}d", ret);
+    }
 }
 
 void HidDeviceService::ProcessSendReportEvent(const HidDeviceMessage &event)
@@ -426,7 +432,10 @@ void HidDeviceService::ProcessSendReportEvent(const HidDeviceMessage &event)
     }
     std::vector<uint8_t> data = event.data_;
     int32_t id = event.id_;
-    serviceManagerIntfImpl_->SendReport(id, data);
+    int32_t ret = serviceManagerIntfImpl_->SendReport(id, data);
+    if (ret != BT_NO_ERROR) {
+        HILOGE("process send report event failed, ret: %{public}d", ret);
+    }
 }
 
 void HidDeviceService::ProcessReplyReportEvent(const HidDeviceMessage &event)
@@ -438,7 +447,10 @@ void HidDeviceService::ProcessReplyReportEvent(const HidDeviceMessage &event)
     std::vector<uint8_t> data = event.data_;
     int32_t id = event.id_;
     uint8_t type = event.type_;
-    serviceManagerIntfImpl_->ReplyReport(type, id, data);
+    int32_t ret = serviceManagerIntfImpl_->ReplyReport(type, id, data);
+    if (ret != BT_NO_ERROR) {
+        HILOGE("process reply report event failed, ret: %{public}d", ret);
+    }
 }
 
 void HidDeviceService::ProcessReportErrorEvent(const HidDeviceMessage &event)
@@ -448,7 +460,10 @@ void HidDeviceService::ProcessReportErrorEvent(const HidDeviceMessage &event)
         return;
     }
     uint8_t type = event.type_;
-    serviceManagerIntfImpl_->ReportError(type);
+    int32_t ret = serviceManagerIntfImpl_->ReportError(type);
+    if (ret != BT_NO_ERROR) {
+        HILOGE("process report error event failed, ret: %{public}d", ret);
+    }
 }
 
 void HidDeviceService::ProcessUnregisterHidDeviceEvent(const HidDeviceMessage &event)
@@ -457,7 +472,10 @@ void HidDeviceService::ProcessUnregisterHidDeviceEvent(const HidDeviceMessage &e
         HILOGE("hid device service manager impl not load");
         return;
     }
-    serviceManagerIntfImpl_->UnregisterHidDevice();
+    int32_t ret = serviceManagerIntfImpl_->UnregisterHidDevice();
+    if (ret != BT_NO_ERROR) {
+        HILOGE("process unregister hid device event failed, ret: %{public}d", ret);
+    }
 }
 
 void HidDeviceObserver::OnAppStatusChanged(int state)

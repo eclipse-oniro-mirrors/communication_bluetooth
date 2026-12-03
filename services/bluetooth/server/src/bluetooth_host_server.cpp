@@ -2888,7 +2888,7 @@ int32_t BluetoothHostServer::GetVirtualAddressByHash(int hashAlgorithmType,
             int result = BluetoothDeviceManager::GetInstance()->GetDeviceRandomAddr(rawAddress, randomAddr);
             if (result == bluetooth::RET_NO_EXIST) {
                 HILOGE("convert to random addr failed");
-                return BT_ERR_INTERNAL_ERROR;
+                return BT_ERR_RANDOM_ADDRESS_CONVERT_FAILED;
             }
             virtualAddress = randomAddr.GetAddress();
             return BT_NO_ERROR;
