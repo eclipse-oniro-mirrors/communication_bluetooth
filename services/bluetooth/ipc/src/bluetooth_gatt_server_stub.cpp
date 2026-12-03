@@ -160,7 +160,8 @@ int32_t BluetoothGattServerStub::NotifyClientInner(MessageParcel &data, MessageP
         return TRANSACTION_ERR;
     }
     bool needConfirm = data.ReadBool();
-    int result = NotifyClient(*device, characteristic.get(), needConfirm);
+    bool isCongestionReportEnabled = data.ReadBool();
+    int result = NotifyClient(*device, characteristic.get(), needConfirm, isCongestionReportEnabled);
     bool ret = reply.WriteInt32(result);
     if (!ret) {
         HILOGE("reply writing failed.");

@@ -36,8 +36,8 @@ public:
     virtual int DeregisterApplication(int appId) = 0;
     virtual int Connect(int appId, const BluetoothGattDevice &device, bool isDirect) = 0;
     virtual int CancelConnection(int appId, const BluetoothGattDevice &device) = 0;
-    virtual int NotifyClient(
-        const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, bool needConfirm) = 0;
+    virtual int NotifyClient(const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic,
+        bool needConfirm, bool isCongestionReportEnabled) = 0;
     virtual int RemoveService(int32_t appId, const BluetoothGattService &services) = 0;
     virtual int RespondCharacteristicRead(
         const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, int32_t ret) = 0;

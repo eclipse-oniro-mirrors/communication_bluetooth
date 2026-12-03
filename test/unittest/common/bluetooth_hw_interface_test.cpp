@@ -409,7 +409,7 @@ HWTEST_F(BluetoothHwInterfaceTest, BluetoothHwInterfaceTest_KeepBleScanInConn_00
     STACK::RawAddress::FromString(addr, rawAddr);
     EXPECT_TRUE(BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_btAdapterhwifInterface));
     BluetoothHwInterface::GetInstance()->KeepBleScanInConn(callingName,
-        OHOS::IPCSkeleton::GetCallingUid(), BT_TRANSPORT_LE, rawAddr);
+        OHOS::IPCSkeleton::GetCallingAppUid(), BT_TRANSPORT_LE, rawAddr);
     HILOGI("BluetoothHwInterfaceTest_KeepBleScanInConn_001 end");
 }
 

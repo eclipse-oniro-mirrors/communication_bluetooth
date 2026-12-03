@@ -1045,7 +1045,7 @@ int BluetoothBleCentralManagerServer::StartScan(int32_t scannerId, const Bluetoo
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d), reportMode(%{public}d)",
         callingName.c_str(), pid, uid, scannerId, settings.GetReportMode());
@@ -1102,7 +1102,7 @@ int BluetoothBleCentralManagerServer::StopScan(int32_t scannerId)
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         callingName.c_str(), pid, uid, scannerId);
@@ -1321,7 +1321,7 @@ void BluetoothBleCentralManagerServer::RegisterBleCentralManagerCallback(int32_t
     const sptr<IBluetoothBleCentralManagerCallback> &callback)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     HILOGD("pid: %{public}d, uid: %{public}d", pid, uid);
 
     if (callback == nullptr) {
@@ -1478,7 +1478,7 @@ int BluetoothBleCentralManagerServer::SetLpDeviceParam(const BluetoothLpDevicePa
     }
 
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     FilterIdxInfo filterIdx(pid, uid, paramSet.uuid);
 
     BleLpDeviceParamSetImpl paramImpl;
@@ -1524,7 +1524,7 @@ int BluetoothBleCentralManagerServer::RemoveLpDeviceParam(const bluetooth::Uuid 
     }
 
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     FilterIdxInfo filterIdx(pid, uid, uuid);
 
     bleService->RemoveLpDeviceParam(filterIdx);
@@ -1536,7 +1536,7 @@ int BluetoothBleCentralManagerServer::ChangeScanParams(int32_t scannerId, const 
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         PermissionManager::GetCallingName().c_str(), pid, uid, scannerId);
     if (!CheckBleScanPermission()) {
@@ -1572,7 +1572,7 @@ int BluetoothBleCentralManagerServer::FlushBatchScanResults(int32_t scannerId)
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         callingName.c_str(), pid, uid, scannerId);
@@ -1604,7 +1604,7 @@ int BluetoothBleCentralManagerServer::IsValidScannerId(int32_t scannerId, bool &
         return BT_ERR_PERMISSION_FAILED;
     }
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     HILOGD("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         PermissionManager::GetCallingName().c_str(), pid, uid, scannerId);
     isValid = pimpl->applications->IsValidScannerId(pid, uid, scannerId);

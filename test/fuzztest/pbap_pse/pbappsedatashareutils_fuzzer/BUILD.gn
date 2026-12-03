@@ -76,6 +76,8 @@ ohos_fuzztest("PbapPseDatashareUtilsFuzzTest") {
     "ability_base:zuri",
     "samgr:samgr_proxy",
     "c_utils:utils",
+    "data_share:datashare_common",
+    "data_share:datashare_consumer",
     "bounds_checking_function:libsec_shared",
     "os_account:libaccountkits",
     "os_account:os_account_innerkits",

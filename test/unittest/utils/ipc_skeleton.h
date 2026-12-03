@@ -36,6 +36,11 @@ public:
         return callingUid_;
     }
 
+    static int GetCallingAppUid()
+    {
+        return callingUid_;
+    }
+
     static int32_t GetCallingPid()
     {
         return callingPid_;

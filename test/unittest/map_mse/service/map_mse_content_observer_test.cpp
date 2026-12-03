@@ -137,6 +137,18 @@ HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_SetMessag
     HILOGI("MapMseContentObserverTest_UnitTest_SetMessageStatusRead_001 end");
 }
 
+HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_SetMessageStatusDeleted_001, TestSize.Level1)
+{
+    HILOGI("MapMseContentObserverTest_UnitTest_SetMessageStatusDeleted_001 start");
+    int64_t handle = 1;
+    bool res = mapMseContentObserver->SetMessageStatusDeleted(handle);
+    EXPECT_TRUE(res);
+    mapMseContentObserver->smsDataShareHelper_ = nullptr;
+    res = mapMseContentObserver->SetMessageStatusDeleted(handle);
+    EXPECT_FALSE(res);
+    HILOGI("MapMseContentObserverTest_UnitTest_SetMessageStatusDeleted_001 end");
+}
+
 HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_HandleSmsMessageListChanged_001, TestSize.Level1)
 {
     HILOGI("MapMseContentObserverTest_UnitTest_HandleSmsMessageListChanged_001 start");
