@@ -1506,7 +1506,6 @@ ohos_unittest("btfw_bluetooth_switch_module_test") {
   }
   sources = [
     "bluetooth_switch_module_test.cpp",
-    "$FRAMWORK_DIR/bluetooth/frameworks/inner/src/bluetooth_switch_module.cpp",
   ]
 
   configs = [
@@ -1515,7 +1514,8 @@ ohos_unittest("btfw_bluetooth_switch_module_test") {
   ]
 
   deps = [
-    "//foundation/communication/bluetooth/frameworks/inner:btcommon"
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
   ]
 
   external_deps = [
