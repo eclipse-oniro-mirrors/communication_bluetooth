@@ -68,7 +68,7 @@ void ConnectStrategyManager::AutoConnect()
         .addr = device.GetAddress(),
         // 此处获取蓝牙pid&uid
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedAclConn(msg)) {
         HILOGE("Restricted by control intercept");
