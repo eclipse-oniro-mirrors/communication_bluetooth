@@ -297,6 +297,7 @@ group("unittest") {
       ":btfw_gatt_service_unit_test",
       ":btfw_gatt_data_unit_test",
       "service:btfw_ble_gatt_client_server_test",
+      "service:btfw_gatt_server_service_unit_test",
       "service:btfw_ble_advertiser_server_unit_test",
       "service:btfw_ble_gatt_server_server_test",
       "service:btfw_ble_central_manager_server_test",

@@ -420,6 +420,7 @@ group("unittest") {
 
   if (is_phone_product) {
     deps += [
+      ":btfw_gatt_server_service_unit_test",
       ":btfw_ble_gatt_client_server_test",
       ":btfw_ble_advertiser_server_unit_test",
       ":btfw_ble_gatt_server_server_test",
