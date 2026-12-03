@@ -27,7 +27,7 @@ namespace OHOS {
 namespace bluetooth {
 
 namespace STACK {
-const RawAddress RawAddress::kEmpty{{0x00, 0x00, 0x00, 0x00, 0x00, 0x00}};
+const RawAddress RawAddress::kEmpty{{0, 0, 0, 0, 0, 0}};
 }
 
 using SensorhubObserver = BluetoothHwInterface::SensorhubObserver;

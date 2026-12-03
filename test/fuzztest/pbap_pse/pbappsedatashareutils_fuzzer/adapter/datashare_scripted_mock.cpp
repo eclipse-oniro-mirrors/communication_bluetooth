@@ -50,12 +50,13 @@ namespace {
 // Text to int64_t without exceptions; false when the text is not a plain decimal integer
 bool ParseInt64(const std::string &text, int64_t &out)
 {
+    constexpr int DECIMAL_BASE = 10;
     if (text.empty()) {
         return false;
     }
     errno = 0;
     char *end = nullptr;
-    long long value = std::strtoll(text.c_str(), &end, 10);
+    long long value = std::strtoll(text.c_str(), &end, DECIMAL_BASE);
     if (end == text.c_str() || *end != '\0' || errno == ERANGE) {
         return false;
     }

@@ -39,6 +39,19 @@ namespace OHOS {
     namespace {
         constexpr int64_t MAX_CREATE_TIME = 4102444800;   // 2100-01-01: keeps std::localtime in range
         constexpr size_t MAX_ROW_TEXT_LEN = 64;
+        // Columns of the call log table: display_name, phone_number, number_type, number_type_name,
+        // call_direction, answer_state, create_time.
+        constexpr uint8_t MAX_CALLLOG_ROWS = 3;
+        constexpr uint8_t MAX_TABLE_ROWS = 2;
+        constexpr size_t CALLLOG_NAME_LEN = 16;
+        constexpr size_t CALLLOG_NUMBER_LEN = 20;
+        constexpr size_t CALLLOG_STATE_LEN = 8;
+        constexpr size_t CONTACT_TEXT_LEN = 24;
+        constexpr unsigned char PRINTABLE_MIN = 0x20;
+        constexpr unsigned char PRINTABLE_MAX = 0x7E;
+        constexpr int32_t MAX_CONTENT_TYPE = 6;
+        constexpr uint8_t MAX_ORDER_BY = 3;
+        constexpr int32_t SECOND_RAW_CONTACT_ID = 2;
 
         // Printable text of at most maxLen characters
         std::string ConsumeRowText(FuzzedDataProvider &provider, size_t maxLen)
@@ -50,7 +63,7 @@ namespace OHOS {
             std::string printable;
             for (char c : text) {
                 auto uc = static_cast<unsigned char>(c);
-                printable.push_back((uc < 0x20 || uc > 0x7E) ? '?' : c);
+                printable.push_back((uc < PRINTABLE_MIN || uc > PRINTABLE_MAX) ? '?' : c);
             }
             return printable;
         }
@@ -71,13 +84,13 @@ namespace OHOS {
                 DataShare::Test::ScriptedTable calllog;
                 calllog.columns = {"display_name", "phone_number", "number_type", "number_type_name",
                     "call_direction", "answer_state", "create_time"};
-                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, MAX_CALLLOG_ROWS);
                 for (uint8_t i = 0; i < rowCount; i++) {
                     std::vector<std::string> row;
-                    row.push_back(ConsumeRowText(provider, 16));
-                    row.push_back(ConsumeRowText(provider, 20));
+                    row.push_back(ConsumeRowText(provider, CALLLOG_NAME_LEN));
+                    row.push_back(ConsumeRowText(provider, CALLLOG_NUMBER_LEN));
                     row.push_back(ConsumeChoice(provider, {"1", "5", "-1"}));
-                    row.push_back(ConsumeRowText(provider, 8));
+                    row.push_back(ConsumeRowText(provider, CALLLOG_STATE_LEN));
                     row.push_back(ConsumeChoice(provider, {"0", "1", "2"}));
                     row.push_back(ConsumeChoice(provider, {"0", "1", "2"}));
                     int64_t createTime = provider.ConsumeIntegral<int64_t>() % MAX_CREATE_TIME;
@@ -89,16 +102,17 @@ namespace OHOS {
             if (provider.ConsumeBool()) {
                 DataShare::Test::ScriptedTable rawContact;
                 rawContact.columns = {"id", "display_name"};
-                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, MAX_TABLE_ROWS);
                 for (uint8_t i = 0; i < rowCount; i++) {
-                    rawContact.rows.push_back({ConsumeChoice(provider, {"1", "2", "100"}), ConsumeRowText(provider, 16)});
+                    rawContact.rows.push_back({ConsumeChoice(provider, {"1", "2", "100"}),
+                        ConsumeRowText(provider, CONTACT_TEXT_LEN)});
                 }
                 tables["raw_contact"] = rawContact;
             }
             if (provider.ConsumeBool()) {
                 DataShare::Test::ScriptedTable contactData;
                 contactData.columns = {"raw_contact_id", "detail_info"};
-                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, MAX_TABLE_ROWS);
                 for (uint8_t i = 0; i < rowCount; i++) {
                     contactData.rows.push_back({ConsumeChoice(provider, {"1", "2"}), ConsumeRowText(provider, 16)});
                 }
@@ -107,7 +121,7 @@ namespace OHOS {
             if (provider.ConsumeBool()) {
                 DataShare::Test::ScriptedTable contact;
                 contact.columns = {"id"};
-                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
+                uint8_t rowCount = provider.ConsumeIntegralInRange<uint8_t>(0, MAX_TABLE_ROWS);
                 for (uint8_t i = 0; i < rowCount; i++) {
                     contact.rows.push_back({"1"});
                 }
@@ -155,9 +169,25 @@ namespace OHOS {
             utils->GetCallHistoryList(names, contentType);
             utils->GetContactNameList(names, orderBy);
             utils->GetContactNamesByNumber(numberStr, names);
-            std::vector<int32_t> rawContactIds = {1, 2};
+            std::vector<int32_t> rawContactIds = {1, SECOND_RAW_CONTACT_ID};
             utils->QueryRawContactIdsByNumber(numberStr, rawContactIds);
             utils->QueryNameByRawContactId(1, names);
+        }
+        // Phase 2..4: install the scripted DataShare helper, run the same query paths over it, then release.
+        void RunScriptedHelper(FuzzedDataProvider &provider, const std::shared_ptr<PbabPseDataShareUtils> &utils,
+            int32_t contentType, int32_t vcardType, int32_t number, int32_t offset, const std::string &numberStr,
+            uint8_t orderBy, int64_t timeStamp)
+        {
+            utils->ReleaseCallLogDataShareHelper();
+            utils->ReleaseContactDataShareHelper();
+            std::map<std::string, DataShare::Test::ScriptedTable> tables = BuildScriptedTables(provider);
+            DataShare::Test::SetScriptedTables(tables);
+            utils->mCallLogDataShareHelper_ = std::make_shared<DataShare::DataShareHelper>();
+            utils->lastUrl_ = "datashare:///com.ohos.calllogability/calls/calllog";
+            utils->mCallDataShareHelper_ = std::make_shared<DataShare::DataShareHelper>();
+            CallQueryPaths(utils, contentType, vcardType, number, offset, numberStr, orderBy, timeStamp);
+            utils->ReleaseCallLogDataShareHelper();
+            utils->ReleaseContactDataShareHelper();
         }
     }
 
@@ -181,8 +211,8 @@ namespace OHOS {
         pbabPseDataShareUtils->GetValue(resultSet, fieldName, out64);
         int32_t out32 = provider.ConsumeIntegral<int32_t>();
         pbabPseDataShareUtils->GetValue(resultSet, fieldName, out32);
-        int32_t contentType = provider.ConsumeIntegralInRange<int32_t>(0, 6);
-        int32_t vcardType = provider.ConsumeIntegralInRange<int32_t>(0, 6);
+        int32_t contentType = provider.ConsumeIntegralInRange<int32_t>(0, MAX_CONTENT_TYPE);
+        int32_t vcardType = provider.ConsumeIntegralInRange<int32_t>(0, MAX_CONTENT_TYPE);
         pbabPseDataShareUtils->ComposeCallLogVcard(contentType, vcardType, number, offset);
         pbabPseDataShareUtils->CreateOneCallLog(vcardType, resultSet);
         std::string name = "testName";
@@ -199,29 +229,17 @@ namespace OHOS {
         std::vector<std::string> names = {"testName"};
         pbabPseDataShareUtils->GetCallHistoryList(names, contentType);
         pbabPseDataShareUtils->GetNameListBySet(names, resultSet);
-        uint8_t orderBy = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+        uint8_t orderBy = provider.ConsumeIntegralInRange<uint8_t>(0, MAX_ORDER_BY);
         pbabPseDataShareUtils->GetContactNameList(names, orderBy);
         pbabPseDataShareUtils->GetContactNamesByNumber(numberStr, names);
-        std::vector<int32_t> rawContactIds = {1, 2};
+        std::vector<int32_t> rawContactIds = {1, SECOND_RAW_CONTACT_ID};
         pbabPseDataShareUtils->QueryRawContactIdsByNumber(numberStr, rawContactIds);
         int32_t rawContactId = 1;
         pbabPseDataShareUtils->QueryNameByRawContactId(rawContactId, names);
 
-        // Phase 2: release whatever phase 1 produced, then install the scripted helper
-        pbabPseDataShareUtils->ReleaseCallLogDataShareHelper();
-        pbabPseDataShareUtils->ReleaseContactDataShareHelper();
-        std::map<std::string, DataShare::Test::ScriptedTable> tables = BuildScriptedTables(provider);
-        DataShare::Test::SetScriptedTables(tables);
-        pbabPseDataShareUtils->mCallLogDataShareHelper_ = std::make_shared<DataShare::DataShareHelper>();
-        pbabPseDataShareUtils->lastUrl_ = "datashare:///com.ohos.calllogability/calls/calllog";
-        pbabPseDataShareUtils->mCallDataShareHelper_ = std::make_shared<DataShare::DataShareHelper>();
-
-        // Phase 3: the same query paths now run over the scripted tables
-        CallQueryPaths(pbabPseDataShareUtils, contentType, vcardType, number, offset, numberStr, orderBy, timeStamp);
-
-        // Phase 4: release the scripted helper
-        pbabPseDataShareUtils->ReleaseCallLogDataShareHelper();
-        pbabPseDataShareUtils->ReleaseContactDataShareHelper();
+        // Phase 2..4: scripted helper paths
+        RunScriptedHelper(provider, pbabPseDataShareUtils, contentType, vcardType, number, offset, numberStr,
+            orderBy, timeStamp);
         return true;
     }
 }

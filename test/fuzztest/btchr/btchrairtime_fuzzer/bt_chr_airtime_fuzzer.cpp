@@ -75,6 +75,13 @@ const char *const FUZZ_CHR_PARAMS[] = {
 constexpr int32_t FUZZ_CHR_PARAM_COUNT = 9;
 // CarKeyCardAction: 0 = DELETE, 1 = ADD; 2..9 all fall into the default (read-only) branch
 constexpr int32_t FUZZ_CAR_KEY_INVALID_ACTION_MIN = 2;
+constexpr int32_t FUZZ_CAR_KEY_INVALID_ACTION_RANGE = 7;
+constexpr uint8_t FUZZ_PAIR_TYPE_MASK = 0x0F;
+constexpr int32_t FUZZ_DISC_PROCEDURE_MAX = 4;
+constexpr int32_t FUZZ_BUSINESS_TYPE_MAX = 2;
+// Offsets used to pick the other members of the shared address pool.
+constexpr size_t FUZZ_GROUP_OFFSET_A = 3;
+constexpr size_t FUZZ_GROUP_OFFSET_B = 5;
 
 std::string ConsumeOptionalString(FuzzedDataProvider &provider)
 {
@@ -164,7 +171,7 @@ void FuzzAdvAirtime(FuzzedDataProvider &provider)
 void FuzzDiscAirtime(FuzzedDataProvider &provider)
 {
     // the product only accepts procedure types 1..4
-    int32_t value = provider.ConsumeIntegralInRange<int32_t>(1, 4);
+    int32_t value = provider.ConsumeIntegralInRange<int32_t>(1, FUZZ_DISC_PROCEDURE_MAX);
     BtChr2g4DiscStart(value, value, value);
     BtChr2g4DiscActive(value);
     BtChr2g4DiscStop(value, value);
@@ -197,7 +204,7 @@ void FuzzSubEvent(const std::string &addr, FuzzedDataProvider &provider)
     BtChrAddAuthResultInfo(addr, value);
     (void)BtChrGetAuthResultJsonStr(addr);
     // BtChrPairType only defines 0..0xF
-    BtChrAddConnSceneInfo(addr, static_cast<BtChrPairType>(value & 0x0F), text, value);
+    BtChrAddConnSceneInfo(addr, static_cast<BtChrPairType>(value & FUZZ_PAIR_TYPE_MASK), text, value);
     (void)BtChrGetConnSceneJsonStr(addr);
     BtChrAddCallingPackageName(addr, text);
     (void)BtChrGetChipInfoJsonStr(addr, text);
@@ -222,6 +229,61 @@ void FuzzSubEvent(const std::string &addr, FuzzedDataProvider &provider)
 }
 
 // ---- user experience (UE) events ----
+// Address/state/command writers that share the common UE parameter set.
+void FuzzUeCommonWriters(BtChrUeManager &ueManager, const std::string &eventName, const std::string &addr,
+    const RawAddress &device, int32_t value, const std::string &pkgName, const std::string &extra)
+{
+    ueManager.WriteCommonUe(eventName, device, value, value);
+    ueManager.WriteCommonUe(eventName, device, value, value, pkgName);
+    ueManager.WriteCommonUe(eventName, addr, value, pkgName);
+    ueManager.WriteCommonUe(eventName, value, pkgName);
+    ueManager.WriteCommonUe(eventName, device, value, pkgName);
+    ueManager.WriteCommonUe(eventName, device, value, extra, pkgName);
+    BtChrDeviceInfo deviceInfo {};
+    deviceInfo.btDeviceName = pkgName;
+    ueManager.WriteCommonUe(eventName, device, deviceInfo, value, pkgName);
+    ueManager.WriteSetActiveDevUe(eventName, device, device, value, pkgName);
+    ueManager.WriteStateChangeUe(eventName, device, value, value, value);
+    ueManager.WriteStateChangeUe(eventName, device, value, pkgName, value);
+    ueManager.WriteCommandUe(eventName, device, value, value);
+    ueManager.WriteCommandUe(eventName, device, value, value, pkgName);
+    ueManager.WriteSupportUe(eventName, device, value);
+    ueManager.WriteVolChangeUe(value, value, pkgName);
+    ueManager.WriteSetLocalNameUe(extra, pkgName);
+}
+
+// Media/codec/record writers, split out to keep both functions short.
+void FuzzUeMediaWriters(BtChrUeManager &ueManager, FuzzedDataProvider &provider, const std::string &eventName,
+    const std::string &addr, const RawAddress &device, int32_t value, const std::string &pkgName,
+    const std::string &extra)
+{
+    // one provider call per statement: argument evaluation order is unspecified
+    bool playing = provider.ConsumeBool();
+    uint8_t codecType = provider.ConsumeIntegral<uint8_t>();
+    ueManager.WriteA2dpPlayStateUe(device, playing, codecType, pkgName);
+    ueManager.WriteBtSwitchChangeUe(BTTransport::ADAPTER_BREDR, value, value, pkgName, value);
+    CodecInfo codecInfo {};
+    codecInfo.codecType = provider.ConsumeIntegral<uint8_t>();
+    codecInfo.sampleRate = provider.ConsumeIntegral<uint32_t>();
+    ueManager.WriteCodecConfigUe(device, codecInfo, pkgName);
+    ueManager.ReportBandWearStateUe(eventName, device, value);
+    ueManager.WriteCustomTypeChangeUe(device, pkgName, value, value);
+    ueManager.WriteConnecionStateChangeUe(eventName, device, value, value, value);
+    // this API only continues for the two stack SCO event names
+    const char *scoEvent = (provider.ConsumeBool()) ? CHR_UE_STACK_CONN_SCO : CHR_UE_STACK_DISCONN_SCO;
+    ueManager.WriteStackScoStateChangeUe(scoEvent, device, value, value, value);
+    ueManager.ReportPublishProfileDisableUe(eventName, device, extra, pkgName, value);
+    ueManager.ReportHdapRecordOperUe(eventName, device, pkgName, value);
+    ueManager.WriteSwitchDialogResultUe(value, value, pkgName);
+    ueManager.HwChrReportFinishCloudPair(device, value, value);
+    ueManager.WriteSetMusicMuteUe(eventName, value, value, value);
+    ueManager.WriteAbnormalStreamUe(addr, extra, pkgName, value, value);
+    ueManager.WriteCallMusicLinkStatusRecordUe(value, value, pkgName, extra, pkgName);
+    ueManager.WriteCallServiceStatusRecordUe(pkgName, extra, pkgName, extra);
+    ueManager.WriteContactsSynStatusRecordUe(pkgName, extra, pkgName, extra, pkgName);
+    ueManager.WriteScanDelayUe(pkgName, extra, pkgName);
+}
+
 void FuzzUeManager(const std::string &addr, FuzzedDataProvider &provider)
 {
     auto ueManager = BtChrUeManager::GetInstance();
@@ -234,49 +296,8 @@ void FuzzUeManager(const std::string &addr, FuzzedDataProvider &provider)
     std::string extra = ConsumeOptionalString(provider);
     // the address type of this target has no FromString; the explicit string constructor is the way in
     RawAddress device(addr);
-
-    ueManager->WriteCommonUe(eventName, device, value, value);
-    ueManager->WriteCommonUe(eventName, device, value, value, pkgName);
-    ueManager->WriteCommonUe(eventName, addr, value, pkgName);
-    ueManager->WriteCommonUe(eventName, value, pkgName);
-    ueManager->WriteCommonUe(eventName, device, value, pkgName);
-    ueManager->WriteCommonUe(eventName, device, value, extra, pkgName);
-    BtChrDeviceInfo deviceInfo {};
-    deviceInfo.btDeviceName = pkgName;
-    ueManager->WriteCommonUe(eventName, device, deviceInfo, value, pkgName);
-    ueManager->WriteSetActiveDevUe(eventName, device, device, value, pkgName);
-    ueManager->WriteStateChangeUe(eventName, device, value, value, value);
-    ueManager->WriteStateChangeUe(eventName, device, value, pkgName, value);
-    ueManager->WriteCommandUe(eventName, device, value, value);
-    ueManager->WriteCommandUe(eventName, device, value, value, pkgName);
-    ueManager->WriteSupportUe(eventName, device, value);
-    ueManager->WriteVolChangeUe(value, value, pkgName);
-    ueManager->WriteSetLocalNameUe(extra, pkgName);
-    // one provider call per statement: argument evaluation order is unspecified
-    bool playing = provider.ConsumeBool();
-    uint8_t codecType = provider.ConsumeIntegral<uint8_t>();
-    ueManager->WriteA2dpPlayStateUe(device, playing, codecType, pkgName);
-    ueManager->WriteBtSwitchChangeUe(BTTransport::ADAPTER_BREDR, value, value, pkgName, value);
-    CodecInfo codecInfo {};
-    codecInfo.codecType = provider.ConsumeIntegral<uint8_t>();
-    codecInfo.sampleRate = provider.ConsumeIntegral<uint32_t>();
-    ueManager->WriteCodecConfigUe(device, codecInfo, pkgName);
-    ueManager->ReportBandWearStateUe(eventName, device, value);
-    ueManager->WriteCustomTypeChangeUe(device, pkgName, value, value);
-    ueManager->WriteConnecionStateChangeUe(eventName, device, value, value, value);
-    // this API only continues for the two stack SCO event names
-    const char *scoEvent = (provider.ConsumeBool()) ? CHR_UE_STACK_CONN_SCO : CHR_UE_STACK_DISCONN_SCO;
-    ueManager->WriteStackScoStateChangeUe(scoEvent, device, value, value, value);
-    ueManager->ReportPublishProfileDisableUe(eventName, device, extra, pkgName, value);
-    ueManager->ReportHdapRecordOperUe(eventName, device, pkgName, value);
-    ueManager->WriteSwitchDialogResultUe(value, value, pkgName);
-    ueManager->HwChrReportFinishCloudPair(device, value, value);
-    ueManager->WriteSetMusicMuteUe(eventName, value, value, value);
-    ueManager->WriteAbnormalStreamUe(addr, extra, pkgName, value, value);
-    ueManager->WriteCallMusicLinkStatusRecordUe(value, value, pkgName, extra, pkgName);
-    ueManager->WriteCallServiceStatusRecordUe(pkgName, extra, pkgName, extra);
-    ueManager->WriteContactsSynStatusRecordUe(pkgName, extra, pkgName, extra, pkgName);
-    ueManager->WriteScanDelayUe(pkgName, extra, pkgName);
+    FuzzUeCommonWriters(*ueManager, eventName, addr, device, value, pkgName, extra);
+    FuzzUeMediaWriters(*ueManager, provider, eventName, addr, device, value, pkgName, extra);
 }
 
 // ---- business event parameter bookkeeping ----
@@ -324,7 +345,8 @@ void FuzzBusinessEvent(const std::string &addr, FuzzedDataProvider &provider)
 void FuzzCarKey(const std::string &addr, FuzzedDataProvider &provider)
 {
     // never 0 (DELETE) or 1 (ADD): the default branch does not touch preferences
-    int32_t action = FUZZ_CAR_KEY_INVALID_ACTION_MIN + provider.ConsumeIntegralInRange<int32_t>(0, 7);
+    int32_t action = FUZZ_CAR_KEY_INVALID_ACTION_MIN +
+        provider.ConsumeIntegralInRange<int32_t>(0, FUZZ_CAR_KEY_INVALID_ACTION_RANGE);
     std::string text = ConsumeOptionalString(provider);
     int32_t paramValue = provider.ConsumeIntegral<int32_t>();
     BtChrEventParam param(text, paramValue);
@@ -343,7 +365,7 @@ void FuzzAppBehaviorReporter(const std::string &addr, FuzzedDataProvider &provid
     data.appName = ConsumeOptionalString(provider);
     data.appUid = provider.ConsumeIntegral<int64_t>();
     data.appPid = provider.ConsumeIntegral<int64_t>();
-    data.businessType = provider.ConsumeIntegralInRange<int64_t>(0, 2);
+    data.businessType = provider.ConsumeIntegralInRange<int64_t>(0, FUZZ_BUSINESS_TYPE_MAX);
     if (!reportedOnce) {
         reportedOnce = true;
         (void)BtChrAppBehaviorReporter::GetInstance().ReportAppBehavior(data);
@@ -422,7 +444,8 @@ void RunSelectedGroups(const std::string &addr, FuzzedDataProvider &provider)
     };
     int32_t first = provider.ConsumeIntegralInRange<int32_t>(0, FUZZ_GROUP_COUNT - 1);
     const int32_t indexes[FUZZ_GROUPS_PER_INPUT] = {
-        first, (first + 3) % FUZZ_GROUP_COUNT, (first + 5) % FUZZ_GROUP_COUNT};
+        first, (first + FUZZ_GROUP_OFFSET_A) % FUZZ_GROUP_COUNT,
+            (first + FUZZ_GROUP_OFFSET_B) % FUZZ_GROUP_COUNT};
     for (int32_t i = 0; i < FUZZ_GROUPS_PER_INPUT; i++) {
         groups[indexes[i]](addr, provider);
     }

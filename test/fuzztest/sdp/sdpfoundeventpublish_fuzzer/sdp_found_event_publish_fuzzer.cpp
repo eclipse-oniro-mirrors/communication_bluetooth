@@ -107,6 +107,190 @@ namespace OHOS {
         (void)record;
     }
 
+    namespace {
+        // Selector of the record view filled for the searched UUID; the order matches the uuids table.
+        enum class SdpUuidKind : uint8_t {
+            MAP_MAS = 0,
+            MAP_MNS,
+            PBAP_PSE,
+            OPP,
+            SAP,
+            DIP,
+            OTHER,
+            COUNT,
+        };
+
+        constexpr size_t SDP_NAME_LEN = 20;
+        constexpr size_t SDP_NAME_BUF_LEN = 24;
+        constexpr size_t SDP_RAW_LEN = 16;
+        constexpr size_t SDP_RECORD_COUNT = 3;
+        constexpr uint8_t SDP_UUID_COUNT = static_cast<uint8_t>(SdpUuidKind::COUNT);
+        constexpr uint8_t SDP_CALLBACK_MNS_BIT = 0x1;
+        constexpr uint8_t SDP_CALLBACK_OPP_BIT = 0x2;
+        constexpr uint8_t SDP_CALLBACK_SELECTOR_MAX = 0x3;
+        constexpr uint8_t SDP_RET_SELECTOR_MAX = 2;
+        constexpr uint8_t SDP_RET_CREATE_FAIL = 1;
+        constexpr uint8_t SDP_RET_REMOVE_SEARCH_FAIL = 2;
+        // Well-known 16-bit service UUIDs and the PBAP L2CAP UUID used by the search callback.
+        constexpr uint16_t SDP_UUID_MAP_MAS = 0x1132;
+        constexpr uint16_t SDP_UUID_MAP_MNS = 0x1133;
+        constexpr uint16_t SDP_UUID_PBAP_PSE = 0x112F;
+        constexpr uint16_t SDP_UUID_OPP = 0x1105;
+        constexpr uint16_t SDP_UUID_SAP = 0x112D;
+        constexpr uint16_t SDP_UUID_DIP = 0x1200;
+        constexpr const char *SDP_UUID_L2CAP_PBAP = "00001101-0000-1000-8000-00805F9B34FB";
+        constexpr const char *SDP_DEVICE_ADDRESS = "11:22:33:44:55:66";
+
+        // Everything the three create calls and the search callback need.
+        struct SdpRecordInput {
+            bool nameNull;
+            size_t nameLen;
+            char *nameBuf;
+            uint8_t *rawBuf;
+            size_t rawLen;
+            int32_t channel;
+            int32_t l2capPsm;
+            int32_t version;
+            int32_t features;
+            int32_t repositories;
+            int32_t masId;
+            int32_t msgTypes;
+            SdpUuidKind kind;
+            uint8_t callbackSelector;
+            int count;
+            bt_status_t status;
+        };
+
+        // Consumes the selector fields and installs the return values the mocks hand back.
+        void ConsumeSdpSelectors(FuzzedDataProvider &provider, SdpRecordInput &input)
+        {
+            // 0: all succeed, 1: create fails, 2: remove and search fail
+            uint8_t retSelector = provider.ConsumeIntegralInRange<uint8_t>(0, SDP_RET_SELECTOR_MAX);
+            g_createRet = (retSelector == SDP_RET_CREATE_FAIL) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
+            g_removeRet = (retSelector == SDP_RET_REMOVE_SEARCH_FAIL) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
+            g_searchRet = (retSelector == SDP_RET_REMOVE_SEARCH_FAIL) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
+            input.status = (retSelector == SDP_RET_REMOVE_SEARCH_FAIL) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
+            input.channel = provider.ConsumeIntegral<int32_t>();
+            input.l2capPsm = provider.ConsumeIntegral<int32_t>();
+            input.version = provider.ConsumeIntegral<int32_t>();
+            input.features = provider.ConsumeIntegral<int32_t>();
+            input.repositories = provider.ConsumeIntegral<int32_t>();
+            input.masId = provider.ConsumeIntegral<int32_t>();
+            input.msgTypes = provider.ConsumeIntegral<int32_t>();
+            input.kind = static_cast<SdpUuidKind>(provider.ConsumeIntegralInRange<uint8_t>(0, SDP_UUID_COUNT - 1));
+            // bit 0: MNS callback set, bit 1: OPP callback set
+            input.callbackSelector = provider.ConsumeIntegralInRange<uint8_t>(0, SDP_CALLBACK_SELECTOR_MAX);
+            // must not exceed the number of records provided below
+            input.count = provider.ConsumeIntegralInRange<int>(0, SDP_RECORD_COUNT);
+        }
+
+        // Creates one record of each PBAP/MAP/OPP type, then removes the last created handle.
+        void CreateSdpRecords(SdpAdapter &sdp, const SdpRecordInput &input)
+        {
+            PbapPseSdpCreateParam pseParam {};
+            pseParam.name = input.nameNull ? nullptr : input.nameBuf;
+            pseParam.channel = input.channel;
+            pseParam.l2capPsm = input.l2capPsm;
+            pseParam.version = input.version;
+            pseParam.supportedRepositories = input.repositories;
+            pseParam.features = input.features;
+            (void)sdp.CreatePbapPseSdpRecord(pseParam);
+
+            MapMasSdpCreateParam masParam {};
+            masParam.name = input.nameNull ? nullptr : input.nameBuf;
+            masParam.masId = input.masId;
+            masParam.channel = input.channel;
+            masParam.l2capPsm = input.l2capPsm;
+            masParam.version = input.version;
+            masParam.msgTypes = input.msgTypes;
+            masParam.features = input.features;
+            (void)sdp.CreateMapMasSdpRecord(masParam);
+
+            OppSdpCreateParam oppParam {};
+            oppParam.name = input.nameNull ? nullptr : input.nameBuf;
+            oppParam.channel = input.channel;
+            oppParam.l2capPsm = input.l2capPsm;
+            oppParam.version = input.version;
+            (void)sdp.CreateOppSdpRecord(oppParam);
+
+            (void)sdp.RemoveSdpRecord(g_sdpHandleSeq > 0 ? g_sdpHandleSeq : 1);
+        }
+
+        // Fills the view that matches the searched UUID; bluetooth_sdp_record is a union, so only one view.
+        void FillSdpRecord(bluetooth_sdp_record &record, const SdpRecordInput &input)
+        {
+            record.hdr.service_name_length = static_cast<uint32_t>(input.nameNull ? 0 : input.nameLen);
+            record.hdr.service_name = input.nameNull ? nullptr : input.nameBuf;
+            record.hdr.user1_ptr_len = static_cast<int>(input.rawLen);
+            record.hdr.user1_ptr = input.rawLen == 0 ? nullptr : input.rawBuf;
+            record.hdr.rfcomm_channel_number = input.channel;
+            record.hdr.l2cap_psm = input.l2capPsm;
+            record.hdr.profile_version = input.version;
+            switch (input.kind) {
+                case SdpUuidKind::MAP_MAS:
+                    record.mas.mas_instance_id = static_cast<uint32_t>(input.masId);
+                    record.mas.supported_features = static_cast<uint32_t>(input.features);
+                    record.mas.supported_message_types = static_cast<uint32_t>(input.msgTypes);
+                    break;
+                case SdpUuidKind::MAP_MNS:
+                    record.mns.supported_features = static_cast<uint32_t>(input.features);
+                    break;
+                case SdpUuidKind::PBAP_PSE:
+                    record.pse.supported_features = static_cast<uint32_t>(input.features);
+                    record.pse.supported_repositories = static_cast<uint32_t>(input.repositories);
+                    break;
+                case SdpUuidKind::OPP:
+                    // At most 15 of the raw bytes fit, the publisher cuts the length to that.
+                    record.ops.supported_formats_list_len = static_cast<int>(input.rawLen);
+                    if (input.rawLen != 0) {
+                        (void)memcpy_s(record.ops.supported_formats_list, SDP_OPP_SUPPORTED_FORMATS_MAX_LENGTH,
+                            input.rawBuf, std::min<size_t>(input.rawLen, SDP_OPP_SUPPORTED_FORMATS_MAX_LENGTH));
+                    }
+                    break;
+                case SdpUuidKind::DIP:
+                    record.dip.spec_id = static_cast<uint16_t>(input.masId);
+                    record.dip.vendor = static_cast<uint16_t>(input.features);
+                    record.dip.vendor_id_source = static_cast<uint16_t>(input.repositories);
+                    record.dip.product = static_cast<uint16_t>(input.msgTypes);
+                    record.dip.version = static_cast<uint16_t>(input.version);
+                    record.dip.primary_record = (input.masId & 1) != 0;
+                    break;
+                default:
+                    // SAP and unknown UUIDs only carry the common header.
+                    break;
+            }
+        }
+
+        // Searches the selected UUID and replays the result through the registered search callback.
+        void PublishSdpSearchResult(SdpAdapter &sdp, const SdpRecordInput &input)
+        {
+            const ::bluetooth::Uuid uuids[SDP_UUID_COUNT] = {
+                ::bluetooth::Uuid::From16Bit(SDP_UUID_MAP_MAS),
+                ::bluetooth::Uuid::From16Bit(SDP_UUID_MAP_MNS),
+                ::bluetooth::Uuid::From16Bit(SDP_UUID_PBAP_PSE),
+                ::bluetooth::Uuid::From16Bit(SDP_UUID_OPP),
+                ::bluetooth::Uuid::From16Bit(SDP_UUID_SAP),
+                ::bluetooth::Uuid::From16Bit(SDP_UUID_DIP),
+                ::bluetooth::Uuid::FromString(SDP_UUID_L2CAP_PBAP),
+            };
+            const ::bluetooth::Uuid &selected = uuids[static_cast<size_t>(input.kind)];
+            (void)sdp.StartRemoteSdpSearch(SDP_DEVICE_ADDRESS, selected.ToString());
+            sdp.SetMapMnsSdpFoundCallback((input.callbackSelector & SDP_CALLBACK_MNS_BIT) ? MapMnsSdpFoundCb : nullptr);
+            sdp.SetOppSdpFoundCallback((input.callbackSelector & SDP_CALLBACK_OPP_BIT) ? OppSdpFoundCb : nullptr);
+
+            bluetooth_sdp_record records[SDP_RECORD_COUNT] = {};
+            for (size_t i = 0; i < SDP_RECORD_COUNT; i++) {
+                FillSdpRecord(records[i], input);
+            }
+            // FromString leaves the output untouched on failure, so start from a defined value.
+            ::RawAddress bdAddr = ::RawAddress::kEmpty;
+            (void)::RawAddress::FromString(SDP_DEVICE_ADDRESS, bdAddr);
+            if (g_bluetoothSdpCallbacks.sdp_search_cb != nullptr) {
+                g_bluetoothSdpCallbacks.sdp_search_cb(input.status, bdAddr, selected, input.count, records);
+            }
+        }
+    }
+
     // Drive SdpAdapter itself: record creation/removal, remote search and the registered search callback
     void FuzzSdpAdapter(FuzzedDataProvider &provider)
     {
@@ -118,128 +302,25 @@ namespace OHOS {
         g_sdpHandleSeq = 0;
 
         bool useName = provider.ConsumeBool();
-        std::string name = provider.ConsumeRandomLengthString(20);
-        char nameBuf[24] = {0};
+        std::string name = provider.ConsumeRandomLengthString(SDP_NAME_LEN);
+        char nameBuf[SDP_NAME_BUF_LEN] = {0};
         if (useName && !name.empty()) {
             (void)memcpy_s(nameBuf, sizeof(nameBuf), name.data(), name.size());
         }
-        bool nameNull = !useName || name.empty();
-        std::vector<uint8_t> raw = provider.ConsumeBytes<uint8_t>(16);
-        uint8_t rawBuf[16] = {0};
+        SdpRecordInput input {};
+        input.nameNull = !useName || name.empty();
+        input.nameLen = name.size();
+        input.nameBuf = nameBuf;
+        std::vector<uint8_t> raw = provider.ConsumeBytes<uint8_t>(SDP_RAW_LEN);
+        uint8_t rawBuf[SDP_RAW_LEN] = {0};
         if (!raw.empty()) {
             (void)memcpy_s(rawBuf, sizeof(rawBuf), raw.data(), raw.size());
         }
-        // 0: all succeed, 1: create fails, 2: remove and search fail
-        uint8_t retSelector = provider.ConsumeIntegralInRange<uint8_t>(0, 2);
-        g_createRet = (retSelector == 1) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
-        g_removeRet = (retSelector == 2) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
-        g_searchRet = (retSelector == 2) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
-        int32_t channel = provider.ConsumeIntegral<int32_t>();
-        int32_t l2capPsm = provider.ConsumeIntegral<int32_t>();
-        int32_t version = provider.ConsumeIntegral<int32_t>();
-        int32_t features = provider.ConsumeIntegral<int32_t>();
-        int32_t repositories = provider.ConsumeIntegral<int32_t>();
-        int32_t masId = provider.ConsumeIntegral<int32_t>();
-        int32_t msgTypes = provider.ConsumeIntegral<int32_t>();
-        // 0: MAS, 1: MNS, 2: PSE, 3: OPP, 4: SAP, 5: DIP, 6: other
-        uint8_t uuidSelector = provider.ConsumeIntegralInRange<uint8_t>(0, 6);
-        // bit 0: MNS callback set, bit 1: OPP callback set
-        uint8_t callbackSelector = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
-        // must not exceed the number of records provided below
-        int count = provider.ConsumeIntegralInRange<int>(0, 3);
-        bt_status_t status = (retSelector == 2) ? BT_STATUS_FAIL : BT_STATUS_SUCCESS;
-
-        PbapPseSdpCreateParam pseParam {};
-        pseParam.name = nameNull ? nullptr : nameBuf;
-        pseParam.channel = channel;
-        pseParam.l2capPsm = l2capPsm;
-        pseParam.version = version;
-        pseParam.supportedRepositories = repositories;
-        pseParam.features = features;
-        (void)sdp.CreatePbapPseSdpRecord(pseParam);
-
-        MapMasSdpCreateParam masParam {};
-        masParam.name = nameNull ? nullptr : nameBuf;
-        masParam.masId = masId;
-        masParam.channel = channel;
-        masParam.l2capPsm = l2capPsm;
-        masParam.version = version;
-        masParam.msgTypes = msgTypes;
-        masParam.features = features;
-        (void)sdp.CreateMapMasSdpRecord(masParam);
-
-        OppSdpCreateParam oppParam {};
-        oppParam.name = nameNull ? nullptr : nameBuf;
-        oppParam.channel = channel;
-        oppParam.l2capPsm = l2capPsm;
-        oppParam.version = version;
-        (void)sdp.CreateOppSdpRecord(oppParam);
-
-        (void)sdp.RemoveSdpRecord(g_sdpHandleSeq > 0 ? g_sdpHandleSeq : 1);
-
-        const ::bluetooth::Uuid uuids[7] = {
-            ::bluetooth::Uuid::From16Bit(0x1132),
-            ::bluetooth::Uuid::From16Bit(0x1133),
-            ::bluetooth::Uuid::From16Bit(0x112F),
-            ::bluetooth::Uuid::From16Bit(0x1105),
-            ::bluetooth::Uuid::From16Bit(0x112D),
-            ::bluetooth::Uuid::From16Bit(0x1200),
-            ::bluetooth::Uuid::FromString("00001101-0000-1000-8000-00805F9B34FB"),
-        };
-        (void)sdp.StartRemoteSdpSearch("11:22:33:44:55:66", uuids[uuidSelector].ToString());
-
-        sdp.SetMapMnsSdpFoundCallback((callbackSelector & 0x1) ? MapMnsSdpFoundCb : nullptr);
-        sdp.SetOppSdpFoundCallback((callbackSelector & 0x2) ? OppSdpFoundCb : nullptr);
-
-        // bluetooth_sdp_record is a union: hdr is shared by every profile view, but the fields behind hdr
-        // overlap, so only the view that matches the searched UUID is filled in
-        bluetooth_sdp_record records[3] = {};
-        for (int i = 0; i < 3; i++) {
-            records[i].hdr.service_name_length = static_cast<uint32_t>(nameNull ? 0 : name.size());
-            records[i].hdr.service_name = nameNull ? nullptr : nameBuf;
-            records[i].hdr.user1_ptr_len = static_cast<int>(raw.size());
-            records[i].hdr.user1_ptr = raw.empty() ? nullptr : rawBuf;
-            records[i].hdr.rfcomm_channel_number = channel;
-            records[i].hdr.l2cap_psm = l2capPsm;
-            records[i].hdr.profile_version = version;
-            switch (uuidSelector) {
-                case 0:  // MAP MAS
-                    records[i].mas.mas_instance_id = static_cast<uint32_t>(masId);
-                    records[i].mas.supported_features = static_cast<uint32_t>(features);
-                    records[i].mas.supported_message_types = static_cast<uint32_t>(msgTypes);
-                    break;
-                case 1:  // MAP MNS
-                    records[i].mns.supported_features = static_cast<uint32_t>(features);
-                    break;
-                case 2:  // PBAP PSE
-                    records[i].pse.supported_features = static_cast<uint32_t>(features);
-                    records[i].pse.supported_repositories = static_cast<uint32_t>(repositories);
-                    break;
-                case 3:  // OPP: at most 15 of the raw bytes fit, the publisher cuts the length to that
-                    records[i].ops.supported_formats_list_len = static_cast<int>(raw.size());
-                    if (!raw.empty()) {
-                        (void)memcpy_s(records[i].ops.supported_formats_list, SDP_OPP_SUPPORTED_FORMATS_MAX_LENGTH,
-                            rawBuf, std::min<size_t>(raw.size(), SDP_OPP_SUPPORTED_FORMATS_MAX_LENGTH));
-                    }
-                    break;
-                case 5:  // DIP
-                    records[i].dip.spec_id = static_cast<uint16_t>(masId);
-                    records[i].dip.vendor = static_cast<uint16_t>(features);
-                    records[i].dip.vendor_id_source = static_cast<uint16_t>(repositories);
-                    records[i].dip.product = static_cast<uint16_t>(msgTypes);
-                    records[i].dip.version = static_cast<uint16_t>(version);
-                    records[i].dip.primary_record = (masId & 1) != 0;
-                    break;
-                default:  // SAP and unknown UUIDs only carry the common header
-                    break;
-            }
-        }
-        // FromString leaves the output untouched on failure, so start from a defined value
-        ::RawAddress bdAddr = ::RawAddress::kEmpty;
-        (void)::RawAddress::FromString("11:22:33:44:55:66", bdAddr);
-        if (g_bluetoothSdpCallbacks.sdp_search_cb != nullptr) {
-            g_bluetoothSdpCallbacks.sdp_search_cb(status, bdAddr, uuids[uuidSelector], count, records);
-        }
+        input.rawBuf = rawBuf;
+        input.rawLen = raw.size();
+        ConsumeSdpSelectors(provider, input);
+        CreateSdpRecords(sdp, input);
+        PublishSdpSearchResult(sdp, input);
     }
 
     bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
