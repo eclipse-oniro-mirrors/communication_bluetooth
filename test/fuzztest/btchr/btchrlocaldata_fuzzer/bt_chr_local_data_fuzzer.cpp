@@ -15,6 +15,7 @@
 
 #include "bt_chr_local_data_fuzzer.h"
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 
@@ -34,18 +35,27 @@ namespace {
 constexpr size_t FUZZ_STRING_MAX_LEN = 32;
 constexpr int32_t FUZZ_GROUP_COUNT = 3;
 constexpr int32_t FUZZ_GROUPS_PER_INPUT = 2;
-// A full Start/Stop round-trip performs telephony IPC. Running it every Nth input keeps a long fuzz
-// campaign from flooding the telephony SA while still covering register/unregister/reset paths.
-constexpr uint32_t FUZZ_FULL_CYCLE_PERIOD = 32;
+// A full Start/Stop round-trip performs telephony IPC. Use a wall-clock interval, not an input count:
+// input-count throttling still floods high-throughput campaigns and Stop() resets the product cooldown.
+constexpr std::chrono::seconds FUZZ_FULL_CYCLE_INTERVAL {30};
 constexpr int32_t FUZZ_PKG_NAME_MAX = 6;
+// The product caps package entries but not per-package streamIds. All ids therefore come from this
+// bounded range, and the driver clears the same ids every input.
+constexpr uint32_t FUZZ_STREAM_ID_MAX = 7;
 constexpr int32_t FUZZ_VALID_ACTION_MAX = 4;
 constexpr int32_t FUZZ_INVALID_ACTION = 5;
 
-uint32_t g_inputCycle = 0;
+std::chrono::steady_clock::time_point g_lastFullCycle =
+    std::chrono::steady_clock::now() - FUZZ_FULL_CYCLE_INTERVAL;
 
 bool IsFullCycle()
 {
-    return (g_inputCycle++ % FUZZ_FULL_CYCLE_PERIOD) == 0;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - g_lastFullCycle < FUZZ_FULL_CYCLE_INTERVAL) {
+        return false;
+    }
+    g_lastFullCycle = now;
+    return true;
 }
 
 std::string ConsumeOptionalString(FuzzedDataProvider &provider)
@@ -54,8 +64,9 @@ std::string ConsumeOptionalString(FuzzedDataProvider &provider)
 }
 
 // ---- local country info cache, cooldown and observer lifecycle ----
-void FuzzCountryInfo(bool fullCycle)
+void FuzzCountryInfo()
 {
+    const bool fullCycle = IsFullCycle();
     auto &localData = BtChrLocalData::GetInstance();
     if (fullCycle) {
         // stop first: Get/Refresh then take the not-running early returns, and the cache generation resets
@@ -75,7 +86,8 @@ void FuzzCountryInfo(bool fullCycle)
     (void)localData.RegisterCountryInfoObserver();
     if (fullCycle) {
         localData.UnregisterCountryInfoObserver();
-        localData.Stop();
+        // Leave running for the next inputs; the next full cycle (at least 30s later) starts with Stop.
+        localData.Start();
     }
 }
 
@@ -85,31 +97,59 @@ void FuzzPkgNameManager(FuzzedDataProvider &provider)
     auto &manager = BtChrPkgNameManager::GetInstance();
     int32_t businessType = provider.ConsumeIntegralInRange<int32_t>(
         0, static_cast<int32_t>(BUSINESS_TYPE_MAX_VALUE));
-    uint32_t streamId = provider.ConsumeIntegral<uint32_t>();
     bool isRunning = provider.ConsumeBool();
-    std::string bundleName = ConsumeOptionalString(provider);
+    uint32_t streamId = provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_STREAM_ID_MAX);
     static const char *const kFixedPkgNames[] = {
         "com.fuzz.btchr.one", "com.fuzz.btchr.two", "com.fuzz.btchr.three",
         "com.fuzz.btchr.four", "com.fuzz.btchr.five", "com.fuzz.btchr.six",
     };
+    const std::string randomName = "com.fuzz.btchr.random";
 
-    // clear the fixed names and the random name first, so repeat inputs can re-enter the insert branches
+    // The product has no reset API and caps only package entries, not per-package streamIds. Clear every
+    // bounded id/type that this target can insert in earlier inputs before adding new ones.
     for (int32_t i = 0; i < FUZZ_PKG_NAME_MAX; i++) {
-        manager.UpdateRenderPkgName(kFixedPkgNames[i], false, BUSINESS_TYPE_MEDIA, streamId + i);
+        manager.UpdateRenderPkgName(kFixedPkgNames[i], false, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
     }
-    manager.UpdateRenderPkgName(bundleName, false, static_cast<BtChrBusinessType>(businessType), streamId);
-    manager.UpdateRenderPkgName(bundleName, isRunning, static_cast<BtChrBusinessType>(businessType), streamId);
+    for (int32_t type = 0; type <= 1; type++) {
+        for (uint32_t id = 0; id <= FUZZ_STREAM_ID_MAX; id++) {
+            manager.UpdateRenderPkgName(randomName, false, static_cast<BtChrBusinessType>(type), id);
+        }
+    }
+    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_CALL, 0);
+
+    // Fixed names: name 0 gets two media ids, then removing one keeps the package and removing the
+    // second takes the empty-set removal branch; the remaining names exercise the five-entry cap.
+    manager.UpdateRenderPkgName(kFixedPkgNames[0], true, BUSINESS_TYPE_MEDIA, 0);
+    manager.UpdateRenderPkgName(kFixedPkgNames[0], true, BUSINESS_TYPE_MEDIA, 1);
+    // insert CALL before the MEDIA names fill the five-entry cap, so the CALL key really exists
+    manager.UpdateRenderPkgName(kFixedPkgNames[0], true, BUSINESS_TYPE_CALL, 0);
+    for (int32_t i = 1; i < FUZZ_PKG_NAME_MAX; i++) {
+        manager.UpdateRenderPkgName(kFixedPkgNames[i], true, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
+    }
+    manager.UpdateRenderPkgName(kFixedPkgNames[1], true,
+        static_cast<BtChrBusinessType>(BUSINESS_TYPE_MAX_VALUE), 0);
     (void)manager.GetRenderPkgName(BUSINESS_TYPE_CALL);
     (void)manager.GetRenderPkgName(BUSINESS_TYPE_MEDIA);
 
-    // six inserts against a five-entry cap, then partial removal
-    for (int32_t i = 0; i < FUZZ_PKG_NAME_MAX; i++) {
-        manager.UpdateRenderPkgName(kFixedPkgNames[i], true, BUSINESS_TYPE_MEDIA, streamId + i);
+    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_MEDIA, 0);
+    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_MEDIA, 1);
+    for (int32_t i = 1; i < FUZZ_PKG_NAME_MAX; i++) {
+        manager.UpdateRenderPkgName(kFixedPkgNames[i], false, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
     }
-    for (int32_t i = 0; i < FUZZ_PKG_NAME_MAX / 2; i++) {
-        manager.UpdateRenderPkgName(kFixedPkgNames[i], false, BUSINESS_TYPE_MEDIA, streamId + i);
-    }
-    manager.UpdateRenderPkgName(bundleName, false, static_cast<BtChrBusinessType>(businessType), streamId);
+    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_CALL, 0);
+
+    // The random-name slot is a fixed name so its ids can be cleared deterministically. It covers
+    // running true/false, the provider-selected type, an always-valid media insert/remove, the invalid
+    // type early return and the empty-name early return.
+    BtChrBusinessType randomType = static_cast<BtChrBusinessType>(businessType);
+    manager.UpdateRenderPkgName(randomName, isRunning, randomType, streamId);
+    manager.UpdateRenderPkgName(randomName, false, randomType, streamId);
+    manager.UpdateRenderPkgName(randomName, true, BUSINESS_TYPE_MEDIA, streamId);
+    manager.UpdateRenderPkgName(randomName, false, BUSINESS_TYPE_MEDIA, streamId);
+    manager.UpdateRenderPkgName(randomName, true,
+        static_cast<BtChrBusinessType>(BUSINESS_TYPE_MAX_VALUE), streamId);
+    manager.UpdateRenderPkgName("", true, BUSINESS_TYPE_MEDIA, streamId);
+    (void)manager.GetRenderPkgName(randomType);
     (void)manager.GetRenderPkgName(BUSINESS_TYPE_MEDIA);
     (void)BtChrBusinessEvent::GetInstance().GetSavedPkgName();
 }
@@ -132,7 +172,6 @@ void FuzzSwitchHiSysEvent(FuzzedDataProvider &provider)
 bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
 {
     FuzzedDataProvider provider(data, size);
-    const bool fullCycle = IsFullCycle();
     // The country-info branch is reached from the switch writer too; keeping the service running makes
     // both the empty and non-empty country-info paths reachable depending on the selected group order.
     BtChrLocalData::SetServiceRunning(true);
@@ -142,7 +181,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     for (int32_t i = 0; i < FUZZ_GROUPS_PER_INPUT; i++) {
         switch (indexes[i]) {
             case 0:
-                FuzzCountryInfo(fullCycle);
+                FuzzCountryInfo();
                 break;
             case 1:
                 FuzzPkgNameManager(provider);
@@ -152,6 +191,9 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
                 break;
         }
     }
+    // Leave the process-lifetime flag stopped between inputs. The telephony observer, if registered, is
+    // released by the broker on process exit; the next input sets running=true again before any group.
+    BtChrLocalData::SetServiceRunning(false);
     return true;
 }
 }  // namespace bluetooth

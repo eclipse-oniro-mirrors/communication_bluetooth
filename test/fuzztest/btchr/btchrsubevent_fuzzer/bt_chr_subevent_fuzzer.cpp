@@ -43,6 +43,9 @@ const char *const FUZZ_ADDR_POOL[FUZZ_ADDR_POOL_SIZE] = {
 constexpr int32_t FUZZ_GROUP_COUNT = 3;
 constexpr int32_t FUZZ_GROUPS_PER_INPUT = 2;
 constexpr int32_t FUZZ_AUTH_INFO_COUNT = 6;
+// Bound the auth status before adding the queue index so the harness cannot overflow int32.
+constexpr int32_t FUZZ_AUTH_VALUE_MIN = -1000000;
+constexpr int32_t FUZZ_AUTH_VALUE_MAX = 1000000;
 constexpr uint32_t FUZZ_ANTENNA_LEN_MAX = 8;
 constexpr int32_t FUZZ_PAIR_TYPE_MASK = 0x0F;
 constexpr uint8_t FUZZ_POWER_LEVEL_MAX = 20;
@@ -80,7 +83,7 @@ void FuzzDeviceLifecycle(const std::string &addr, FuzzedDataProvider &provider)
 // ---- auth result queue and connection scene / calling package bookkeeping ----
 void FuzzAuthAndConnScene(const std::string &addr, FuzzedDataProvider &provider)
 {
-    int32_t value = provider.ConsumeIntegral<int32_t>();
+    int32_t value = provider.ConsumeIntegralInRange<int32_t>(FUZZ_AUTH_VALUE_MIN, FUZZ_AUTH_VALUE_MAX);
     // six entries on one address: the product queue keeps at most five and pops the oldest
     for (int32_t i = 0; i < FUZZ_AUTH_INFO_COUNT; i++) {
         BtChrAddAuthResultInfo(addr, value + i);
@@ -114,8 +117,10 @@ void FuzzChipPowerAntenna(const std::string &addr, FuzzedDataProvider &provider)
     BtChrUpdateAntennaStatus(addr, text);
     BtChrUpdatePowerLevel(addr, text);
     BtChrUpdateTransPerform(addr, text);
-    // disconnect events read the live antenna switch snapshot instead of the chip map
+    // disconnect events read the live antenna switch snapshot instead of the chip map; cover both
+    // operands of the product's OR-based real-time predicate
     (void)BtChrGetChipInfoJsonStr(addr, CHR_USER_DISCONNECT);
+    (void)BtChrGetChipInfoJsonStr(addr, CHR_BLE_DISCONNECT);
     (void)BtChrGetChipInfoJsonStr(addr, "BT_OTHER");
     BtChrDelAudioChipInfo(addr);
 

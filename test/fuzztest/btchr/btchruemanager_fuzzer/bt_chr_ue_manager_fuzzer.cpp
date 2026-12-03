@@ -77,11 +77,15 @@ void FuzzDeviceProperties(const std::string &addr, FuzzedDataProvider &provider)
     RawAddress secondDevice(secondAddr);
     // default-constructed RawAddress is how the product represents an empty device
     RawAddress emptyDevice;
+    // this address is never seeded into the sub-event map, so PutDeviceProperties takes the lookup-miss path
+    const std::string unseededAddr = "de:ad:be:ef:00:01";
+    RawAddress unknownDevice(unseededAddr);
     BtChrDeviceInfo deviceInfo {};
     deviceInfo.btDeviceName = deviceName;
     deviceInfo.btDeviceClass = value;
     const std::string event = CHR_UE_BT_START_CONN;
 
+    // 7 WriteCommonUe overloads: 6 here plus the uuid overload below
     ueManager->WriteCommonUe(event, device, value, value);
     ueManager->WriteCommonUe(event, device, value, value, pkgName);
     ueManager->WriteCommonUe(event, addr, value, pkgName);
@@ -92,8 +96,15 @@ void FuzzDeviceProperties(const std::string &addr, FuzzedDataProvider &provider)
     ueManager->WriteCommonUe(event, device, BtChrDeviceInfo {}, value, pkgName);
     ueManager->WriteCommonUe(event, device, deviceInfo, value, pkgName);
     ueManager->WriteCommonUe(event, emptyDevice, deviceInfo, value, pkgName);
+    // empty device and device-not-in-map reach the two PutDeviceProperties early returns
+    ueManager->WriteCommonUe(event, emptyDevice, value, value);
+    ueManager->WriteCommonUe(event, unknownDevice, value, value);
+    ueManager->WriteSupportUe(event, emptyDevice, value);
+    ueManager->WriteSupportUe(event, unknownDevice, value);
     ueManager->WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, device, secondDevice, value, pkgName);
     ueManager->WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, emptyDevice, device, value, pkgName);
+    // empty curDevice takes the cur-device skip branch
+    ueManager->WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, device, emptyDevice, value, pkgName);
     ueManager->WriteStateChangeUe(event, device, value, value, value);
     ueManager->WriteStateChangeUe(event, device, value, pkgName, value);
     ueManager->WriteCommandUe(event, device, value, value);

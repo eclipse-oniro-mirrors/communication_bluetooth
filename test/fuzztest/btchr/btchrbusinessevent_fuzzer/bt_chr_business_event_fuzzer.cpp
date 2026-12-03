@@ -41,6 +41,13 @@ const char *const FUZZ_ADDR_POOL[FUZZ_ADDR_POOL_SIZE] = {
 };
 constexpr int32_t FUZZ_GROUP_COUNT = 3;
 constexpr int32_t FUZZ_GROUPS_PER_INPUT = 2;
+// Bound the base value before adding the table index so the harness itself cannot overflow int32.
+constexpr int32_t FUZZ_PARAM_VALUE_MIN = -1000000;
+constexpr int32_t FUZZ_PARAM_VALUE_MAX = 1000000;
+// SetCardChrInfo action 0 = DELETE and 1 = ADD persist car_key_card.xml. Keep every generated action in
+// the invalid (default) branch; the guard below is a second line of defence against future edits.
+constexpr int32_t FUZZ_CAR_KEY_INVALID_ACTION_MIN = 2;
+constexpr int32_t FUZZ_CAR_KEY_INVALID_ACTION_RANGE = 7;
 // Every BtChrAssignIntParam branch in bt_chr_business_event.cpp (ERRCODE is handled by the three
 // exception shortcuts below and is therefore not part of the assignment table).
 const char *const FUZZ_INT_PARAMS[] = {
@@ -72,7 +79,7 @@ std::string ConsumeOptionalString(FuzzedDataProvider &provider)
 // ---- the full int/string parameter assignment table ----
 void FuzzParamTable(const std::string &addr, FuzzedDataProvider &provider)
 {
-    int32_t value = provider.ConsumeIntegral<int32_t>();
+    int32_t value = provider.ConsumeIntegralInRange<int32_t>(FUZZ_PARAM_VALUE_MIN, FUZZ_PARAM_VALUE_MAX);
     std::string text = ConsumeOptionalString(provider);
     // A non-watch event keeps the map entry alive until the end-of-input cleanup; ERRCODE takes the
     // dedicated A2DP/HID/HFP exception branches in the next group.
@@ -117,7 +124,8 @@ void FuzzWatchStateMachine(const std::string &addr, FuzzedDataProvider &provider
     (void)BtChrBusinessEventHandler(CHR_BT_WATCH_REMOVE_PAIR, secondAddr, "REMOVEPAIRRESULT", CHR_OTHER_ERROR);
     (void)BtChrBusinessEventHandler(CHR_BT_WATCH_CONNECT, secondAddr, "DISCONNECTREASON", 0);
 
-    // direct Fill helpers with an empty map take the early-return branches
+    // BtChrFillWatchConnectParam / BtChrFillWatchRemovePairParam take the empty-map early return;
+    // BtChrFillWatchConnectParams has no map check and always assembles the 47-param event cache.
     BtChrFillWatchConnectParams(secondAddr, CHR_BT_WATCH_CONNECT, localEvent);
     (void)BtChrFillWatchConnectParam(secondAddr, CHR_BT_WATCH_CONNECT, "DISCONNECTREASON");
     (void)BtChrFillWatchRemovePairParam(secondAddr, CHR_BT_WATCH_REMOVE_PAIR, "REMOVEPAIRRESULT");
@@ -137,7 +145,12 @@ void FuzzExceptionAndCarKey(const std::string &addr, FuzzedDataProvider &provide
 
     // car key: only the invalid-action branch, the read-only card cache init and the wallet predicate;
     // ADD/DELETE/GetChrData/RecordWalletChr/CarKeyProcessLogReport are deliberately not called.
-    CarKey::SetCardChrInfo(addr, 2 + (value % 7));
+    int32_t action = FUZZ_CAR_KEY_INVALID_ACTION_MIN +
+        provider.ConsumeIntegralInRange<int32_t>(0, FUZZ_CAR_KEY_INVALID_ACTION_RANGE);
+    if (action < FUZZ_CAR_KEY_INVALID_ACTION_MIN) {
+        action = FUZZ_CAR_KEY_INVALID_ACTION_MIN; // defensive: never let ADD/DELETE become reachable
+    }
+    CarKey::SetCardChrInfo(addr, action);
     CarKey::InitCardInfo();
     BtChrEventParam specialParam("ENCRYPTIONSTATUS", value);
     (void)CarKey::IsWalletDftEvent(CHR_BLE_DISCONNECT, specialParam);
