@@ -16,6 +16,7 @@
 #include <singleton.h>
 
 #include "host_fuzzer.h"
+#include "host_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "bluetooth_host_stub.h"
 #include "bluetooth_host_server.h"
@@ -251,5 +252,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     OHOS::GetRemoteServices(data, size);
     OHOS::StartRemoteSdpSearch(data, size);
     OHOS::VerifyMultiPermissionsFuzzTest(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzHostHelpers(data, size);
     return 0;
 }

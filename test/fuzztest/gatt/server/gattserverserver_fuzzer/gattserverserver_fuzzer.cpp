@@ -14,6 +14,7 @@
  */
 
 #include "gattserverserver_fuzzer.h"
+#include "../../gatt_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "../../../bt_utils/fuzztest_utils.h"
 #include "bluetooth_gatt_server_stub.h"
@@ -72,5 +73,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     /* Run your code on data */
     PermissionManager::SetAllGranted();
     OHOS::DoSomethingInterestingWithMyAPI(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzGattServerHelpers(data, size);
     return 0;
 }

@@ -14,6 +14,7 @@
  */
 
 #include "gattclientserver_fuzzer.h"
+#include "../../gatt_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "../../../bt_utils/fuzztest_utils.h"
 #include "bluetooth_gatt_client_stub.h"
@@ -146,5 +147,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     OHOS::TestForCharacteristic(data, size);
     OHOS::TestForDescriptor(data, size);
     OHOS::TestForAddress(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzGattClientHelpers(data, size);
     return 0;
 }

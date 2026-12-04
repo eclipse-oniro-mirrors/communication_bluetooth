@@ -14,6 +14,7 @@
  */
 
 #include "bleadvertiser_fuzzer.h"
+#include "../ble_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "../../bt_utils/fuzztest_utils.h"
 #include "bluetooth_ble_advertiser_stub.h"
@@ -66,5 +67,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     /* Run your code on data */
     PermissionManager::SetAllGranted();
     OHOS::DoSomethingInterestingWithMyAPI(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzBleAdvertiserHelpers(data, size);
     return 0;
 }
