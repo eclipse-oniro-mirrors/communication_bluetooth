@@ -577,9 +577,11 @@ if (bluetooth_pc_ability_enhance) {
 ohos_unittest("btfw_adapter_manager_test") {
   module_out_path = module_output_path
   sources = [
-    #"adapter_manager_test.cpp",
+    "adapter_manager_test.cpp",
     "connect_strategy_manager_test.cpp",
   ]
+
+  defines = [ "COMMUNICATION_L2" ]
 
   configs = [
     ":btservice_public_config",
@@ -1632,7 +1634,7 @@ group("unittest") {
       ":btfw_service_manager_test",
       ":btfw_remote_device_properties_test",
       ":btfw_bluetooth_connection_manager_test",
-      #":btfw_adapter_manager_test",
+      ":btfw_adapter_manager_test",
       ":btfw_adapter_properties_test",
       ":btfw_common_param_update_manager_test",
       ":btfw_power_device_test",
