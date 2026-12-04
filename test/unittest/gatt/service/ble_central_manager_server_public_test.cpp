@@ -35,6 +35,7 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace Bluetooth {
+using namespace OHOS::bluetooth;
 
 class PublicTestCallbackStub : public BluetoothBleCentralManagerCallBackStub {
 public:
@@ -62,9 +63,11 @@ public:
     void SetUp() override;
     void TearDown() override;
 
-    std::unique_ptr<BluetoothBleCentralManagerServer> server_ {nullptr};
+    static std::unique_ptr<BluetoothBleCentralManagerServer> server_;
     sptr<PublicTestCallbackStub> callback_ {nullptr};
 };
+
+std::unique_ptr<BluetoothBleCentralManagerServer> BluetoothBleCentralManagerPublicTest::server_ {nullptr};
 
 static void *BleAdapterCreate(void);
 
@@ -77,6 +80,7 @@ void BluetoothBleCentralManagerPublicTest::SetUpTestSuite(void)
     AdapterManager::GetInstance()->CreateAdapters();
     AdapterManager::GetInstance()->UpdateBluetoothState(
         bluetooth::BTTransport::ADAPTER_BLE, bluetooth::BTStateID::STATE_TURN_ON);
+    server_ = std::make_unique<BluetoothBleCentralManagerServer>();
 }
 
 void BluetoothBleCentralManagerPublicTest::TearDownTestSuite(void)
@@ -86,14 +90,12 @@ void BluetoothBleCentralManagerPublicTest::TearDownTestSuite(void)
 
 void BluetoothBleCentralManagerPublicTest::SetUp(void)
 {
-    server_ = std::make_unique<BluetoothBleCentralManagerServer>();
     callback_ = new PublicTestCallbackStub();
     (void)server_->ResetAllProxy();
 }
 
 void BluetoothBleCentralManagerPublicTest::TearDown(void)
 {
-    server_ = nullptr;
     callback_ = nullptr;
 }
 

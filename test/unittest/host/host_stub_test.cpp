@@ -603,6 +603,8 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_StartRemoteSdpSearchInner_Complete_00
     data.WriteString("11:22:33:44:55:66");
     data.WriteString("00001101-0000-1000-8000-00805F9B34FB");
     EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(data, reply), BT_NO_ERROR);
+    int32_t result = BT_ERR_INTERNAL_ERROR;
+    EXPECT_TRUE(reply.ReadInt32(result));
 }
 
 /**
@@ -617,6 +619,8 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteDeviceInfoInner_Complete_001
     data.WriteString("11:22:33:44:55:66");
     data.WriteInt32(0);
     EXPECT_EQ(hostServer->GetRemoteDeviceInfoInner(data, reply), BT_NO_ERROR);
+    int32_t result = BT_ERR_INTERNAL_ERROR;
+    EXPECT_TRUE(reply.ReadInt32(result));
 }
 }
 }
