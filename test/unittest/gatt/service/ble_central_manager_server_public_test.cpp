@@ -86,6 +86,9 @@ void BluetoothBleCentralManagerPublicTest::SetUpTestSuite(void)
 void BluetoothBleCentralManagerPublicTest::TearDownTestSuite(void)
 {
     HILOGI("BluetoothBleCentralManagerPublicTest TearDownTestSuite");
+    // 先于进程退出销毁被测对象：adapter/扫描栈都是进程级单例，
+    // 若留到静态析构阶段再销毁，会晚于单例析构并触发退出段崩溃（gcda 也来不及落盘）。
+    server_ = nullptr;
 }
 
 void BluetoothBleCentralManagerPublicTest::SetUp(void)
