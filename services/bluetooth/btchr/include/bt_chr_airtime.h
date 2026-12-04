@@ -17,9 +17,7 @@
 #define BT_CHR_AIRTIME_H
 
 #include <cstdint>
-#include <map>
 #include <string>
-#include <utility>
 
 namespace OHOS {
 namespace bluetooth {
@@ -70,90 +68,6 @@ void BtChrUe2g4BleAdvFail(int advertiserId, int failScene);
 
 void BtChrUe2g4BleGattPkgNameSet(const std::string &addr, const std::string &pkgName);
 void BtChrUe2g4BleAdvPkgNameSet(int advertiserId, const std::string &pkgName);
-
-struct A2dpAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int32_t codecIndex {-1};
-    int32_t bitrateBps {0};
-    int32_t status {0};
-    int32_t failScene {0};
-    int32_t role {0};
-};
-
-struct ScoAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int32_t scoCodec {0};
-    int32_t pktType {0};
-    int32_t tScoUs {0};
-    int32_t hciStatus {0};
-    int32_t failScene {0};
-};
-
-struct HidAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int64_t activeSteadyMs {0};
-    int32_t reportCount {0};
-    int64_t reportBytes {0};
-    int32_t notifCount {0};
-    int32_t status {0};
-    int32_t failScene {0};
-    bool isLe {false};
-};
-
-struct SocketAirtimeRecord {
-    uint32_t sessionId {};
-    std::string addr;
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int32_t channel {0};
-    int32_t serviceType {0};
-    int64_t activeSteadyMs {0};
-    int64_t txBytes {0};
-    int64_t rxBytes {0};
-    int32_t status {0};
-    int32_t failScene {0};
-};
-
-struct GattAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    std::string pkgName;
-    int64_t activeSteadyMs {0};
-    int64_t txBytes {0};
-    int64_t rxBytes {0};
-    int32_t status {0};
-    int32_t failScene {0};
-};
-
-struct AdvAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    std::string pkgName;
-    int32_t advIntervalSlot {0};
-    int32_t advType {0};
-    int32_t payloadLenB {0};
-    int32_t failScene {0};
-};
 
 }
 }

@@ -104,10 +104,6 @@ config("feature_flags") {
         defines += ["BLUETOOTH_CHR_FEATURE_ENABLE"]
     }
 
-    if (bluetooth_car_policy_feature_switch) {
-        defines += [ "BLUETOOTH_CAR_POLICY_FEATURE" ]
-    }
-
     if (bluetooth_contexthub_ble) {
         defines += ["CONTEXTHUB_BLE"]
         defines += ["CONTEXTHUB_BLE_V3"]
