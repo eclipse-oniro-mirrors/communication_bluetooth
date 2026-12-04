@@ -93,24 +93,29 @@ void DialogResult::NotifyBluetoothSwitchDialogResult(uint32_t dialogType, bool d
 void DialogResult::NotifyCancelPairDialogResult(uint32_t dialogType, bool dialogResult)
 {
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
-    if (dialogType == static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR)) {
-        isCancelPairDialogResultReceived_ = true; // dialog result is received
-        cancelPairDialogResult_ = dialogResult;
-        HILOGI("[DialogResult] cancelPairDialogResult_ is %{public}d", cancelPairDialogResult_);
-        cancelPairDialogConditionVariable_.notify_all(); // notify waiting thread
+    if (dialogType != static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR)) {
+        return;
     }
+    if (!cancelPairDialogInProgress_) {
+        HILOGW("[DialogResult] no cancel pair dialog in progress, ignore late result");
+        return;
+    }
+    isCancelPairDialogResultReceived_ = true; // dialog result is received
+    cancelPairDialogResult_ = dialogResult;
+    HILOGI("[DialogResult] cancelPairDialogResult_ is %{public}d", cancelPairDialogResult_);
+    cancelPairDialogConditionVariable_.notify_all(); // notify waiting thread
 }
 
 int32_t DialogResult::HandleCancelPairDialogResult(void)
 {
     HILOGI("handle cancel pair dialog result");
-    {
-        std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
-        isCancelPairDialogResultReceived_ = false;
-    }
     WaitCancelPairDialogResultComplete();
     std::string callingName = PermissionManager::GetCallingName();
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
+    if (abortResultValid_) {
+        HILOGI("[DialogResult] cancel pair dialog aborted, result: %{public}d", abortResult_);
+        return abortResult_;
+    }
     if (!isCancelPairDialogResultReceived_) {
         HILOGI("[DialogResult] No cancel pair dialog result within %{public}d milliseconds",
             CANCEL_PAIR_DIALOG_RESULT_DELAY_MS);
@@ -143,6 +148,43 @@ void DialogResult::WaitCancelPairDialogResultComplete(void)
         HILOGW("get cancel pair dialog result failed");
         return;
     }
+}
+
+bool DialogResult::BeginCancelPairDialog(const std::string &address)
+{
+    std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
+    if (cancelPairDialogInProgress_) {
+        HILOGW("[DialogResult] cancel pair dialog is already in progress");
+        return false;
+    }
+    cancelPairDialogInProgress_ = true;
+    pendingCancelPairAddress_ = address;
+    isCancelPairDialogResultReceived_ = false;
+    cancelPairDialogResult_ = false;
+    abortResult_ = 0;
+    abortResultValid_ = false;
+    return true;
+}
+
+void DialogResult::EndCancelPairDialog(void)
+{
+    std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
+    cancelPairDialogInProgress_ = false;
+    pendingCancelPairAddress_.clear();
+}
+
+void DialogResult::AbortCancelPairDialog(const std::string &address, int32_t result)
+{
+    std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
+    if (!cancelPairDialogInProgress_ || pendingCancelPairAddress_ != address) {
+        return;
+    }
+    HILOGI("[DialogResult] abort cancel pair dialog, result: %{public}d", result);
+    abortResult_ = result;
+    abortResultValid_ = true;
+    isCancelPairDialogResultReceived_ = true;
+    cancelPairDialogResult_ = false;
+    cancelPairDialogConditionVariable_.notify_all();
 }
 
 bool DialogResult::GetIsDialogResultReceived(void)

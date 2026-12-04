@@ -144,21 +144,97 @@ HWTEST_F(DialogResultTest, dialog_result_006, TestSize.Level1)
  
 /**
  * @tc.name: dialog_result_007
- * @tc.desc: verify NotifyCancelPairDialogResult type filtering
+ * @tc.desc: verify NotifyCancelPairDialogResult type filtering and session result
  * @tc.type: FUNC
  */
 HWTEST_F(DialogResultTest, dialog_result_007, TestSize.Level1)
 {
     HILOGI("dialog_result_007 enter");
     EXPECT_TRUE(g_dialogResult != nullptr);
-    // non-CANCEL_PAIR type should be ignored
+    const std::string address = "00:11:22:33:44:55";
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    // non-BLUETOOTH_UNPAIR type should be ignored
     g_dialogResult->NotifyCancelPairDialogResult(
         static_cast<uint32_t>(DialogBoxType::BLUETOOTH_SWITCH), true);
-    // CANCEL_PAIR type should update internal state without crash
+    // BLUETOOTH_UNPAIR type should update the session result
     g_dialogResult->NotifyCancelPairDialogResult(
         static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), false);
-    EXPECT_TRUE(g_dialogResult != nullptr);
+    EXPECT_EQ(g_dialogResult->HandleCancelPairDialogResult(), BT_ERR_DIALOG_FOR_USER_REFUSE);
+    g_dialogResult->EndCancelPairDialog();
     HILOGI("dialog_result_007 end");
+}
+
+/**
+ * @tc.name: dialog_result_008
+ * @tc.desc: verify cancel pair dialog session serialization
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_008, TestSize.Level1)
+{
+    HILOGI("dialog_result_008 enter");
+    const std::string address = "00:11:22:33:44:55";
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    EXPECT_FALSE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->EndCancelPairDialog();
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->EndCancelPairDialog();
+    HILOGI("dialog_result_008 end");
+}
+
+/**
+ * @tc.name: dialog_result_009
+ * @tc.desc: verify abort of cancel pair dialog session
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_009, TestSize.Level1)
+{
+    HILOGI("dialog_result_009 enter");
+    const std::string address = "00:11:22:33:44:55";
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->AbortCancelPairDialog(address, BT_ERR_UNPAIRED_DEVICE);
+    EXPECT_EQ(g_dialogResult->HandleCancelPairDialogResult(), BT_ERR_UNPAIRED_DEVICE);
+    g_dialogResult->EndCancelPairDialog();
+    HILOGI("dialog_result_009 end");
+}
+
+/**
+ * @tc.name: dialog_result_010
+ * @tc.desc: verify abort only matches the active session address
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_010, TestSize.Level1)
+{
+    HILOGI("dialog_result_010 enter");
+    const std::string address = "00:11:22:33:44:55";
+    const std::string otherAddress = "00:11:22:33:44:66";
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->AbortCancelPairDialog(otherAddress, BT_ERR_UNPAIRED_DEVICE);
+    g_dialogResult->NotifyCancelPairDialogResult(
+        static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), true);
+    EXPECT_EQ(g_dialogResult->HandleCancelPairDialogResult(), BT_ERR_DIALOG_FOR_USER_CONFIRM);
+    g_dialogResult->EndCancelPairDialog();
+    HILOGI("dialog_result_010 end");
+}
+
+/**
+ * @tc.name: dialog_result_011
+ * @tc.desc: verify a new session can start after End and ignores earlier state
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_011, TestSize.Level1)
+{
+    HILOGI("dialog_result_011 enter");
+    const std::string address = "00:11:22:33:44:55";
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->NotifyCancelPairDialogResult(
+        static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), false);
+    g_dialogResult->EndCancelPairDialog();
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->NotifyCancelPairDialogResult(
+        static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), true);
+    EXPECT_EQ(g_dialogResult->HandleCancelPairDialogResult(), BT_ERR_DIALOG_FOR_USER_CONFIRM);
+    g_dialogResult->EndCancelPairDialog();
+    HILOGI("dialog_result_011 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

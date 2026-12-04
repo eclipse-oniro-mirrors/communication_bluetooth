@@ -218,12 +218,31 @@ public:
      *        block until the user responds or the dialog times out.
      *
      * @param device The paired device to be removed.
-     * @return Returns <b>BT_NO_ERROR</b> if the user confirms;
+     * @return Returns <b>BT_NO_ERROR</b> if the user confirms and the caller must
+     *         call EndCancelPairDialog after removing the pairing;
      *         returns <b>BT_ERR_DIALOG_FOR_USER_REFUSE</b> if the user refuses;
-     *         returns <b>BT_ERR_DIALOG_FOR_USER_NOT_RESPOND</b> if the user does not respond in time.
+     *         returns <b>BT_ERR_DIALOG_FOR_USER_NOT_RESPOND</b> if the user does not respond in time;
+     *         returns <b>BT_ERR_INTERNAL_ERROR</b> if the dialog fails to start.
      * @since 26
      */
     int32_t RequestCancelPairDialogResult(const RawAddress &device) override;
+
+    /**
+     * @brief End the cancel-pair dialog session after the pairing is removed.
+     *
+     * @since 26
+     */
+    void EndCancelPairDialog() override;
+
+    /**
+     * @brief Abort the pending cancel-pair dialog session when the device is
+     *        unpaired by another path.
+     *
+     * @param address The paired device address.
+     * @param result The result to return to the waiting caller.
+     * @since 26
+     */
+    void AbortCancelPairDialog(const std::string &address, int32_t result) override;
 
     /**
      * @brief Get max audio connected devices number.

@@ -910,17 +910,34 @@ int32_t AdapterManager::NotifyDialogResult(uint32_t dialogType, bool dialogResul
 
 int32_t AdapterManager::RequestCancelPairDialogResult(const RawAddress &device)
 {
+    if (!dialogResult_->BeginCancelPairDialog(device.GetAddress())) {
+        HILOGW("[ADAPTER_MANAGER]cancel pair dialog is already in progress");
+        return BT_ERR_OPERATION_BUSY;
+    }
     if (!DialogCancelPair::RequestCancelPairDialog(device)) {
         HILOGE("[ADAPTER_MANAGER]failed to show cancel pair dialog");
+        dialogResult_->EndCancelPairDialog();
         return BT_ERR_INTERNAL_ERROR;
     }
     int32_t ret = dialogResult_->HandleCancelPairDialogResult();
     HILOGI("[ADAPTER_MANAGER]cancel pair dialog result: %{public}d", ret);
     // Only proceed to remove the pairing when the user confirms.
     if (ret != BT_ERR_DIALOG_FOR_USER_CONFIRM) {
+        dialogResult_->EndCancelPairDialog();
         return ret;
     }
+    // Keep the session until the caller removes the pairing.
     return BT_NO_ERROR;
+}
+
+void AdapterManager::EndCancelPairDialog(void)
+{
+    dialogResult_->EndCancelPairDialog();
+}
+
+void AdapterManager::AbortCancelPairDialog(const std::string &address, int32_t result)
+{
+    dialogResult_->AbortCancelPairDialog(address, result);
 }
 
 void AdapterManager::impl::ThirdpartyAppBeginOperateBluetoothSwitch(const std::string &callingName)
