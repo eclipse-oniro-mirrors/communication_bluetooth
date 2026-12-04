@@ -1322,5 +1322,45 @@ HWTEST_F(BleRangeImplTest, ble_range_impl_Init_001, TestSize.Level1)
     HILOGI("ble_range_impl_Init_001 end");
 }
 
+/**
+ * @tc.name: ble_range_impl_ConstructorSyncAntInfoParam_001
+ * @tc.desc: ConstructorSyncAntInfoParam_001 - constructor syncs default mac/ant state to param
+ * @tc.type: FUNC
+ */
+ HWTEST_F(BleRangeImplTest, ble_range_impl_ConstructorSyncAntInfoParam_001, TestSize.Level1)
+{
+    HILOGI("ble_range_impl_ConstructorSyncAntInfoParam_001 start");
+    uint8_t expectedDefaultMacId = (bleRangeImpl_->defaultMac_ >> 5) & 0x1;
+    auto info = bleRangeImpl_->GetRangingAntSwitchInfo();
+    EXPECT_EQ(info.macID, expectedDefaultMacId);
+    EXPECT_EQ(info.antID, 0);
+    std::string paramValue = OHOS::system::GetParameter("persist.bluetooth.ranging_ant_info", "");
+    std::string expectedValue = std::to_string(expectedDefaultMacId) + ":0";
+    EXPECT_EQ(paramValue, expectedValue);
+    HILOGI("ble_range_impl_ConstructorSyncAntInfoParam_001 end");
+}
+
+/**
+ * @tc.name: ble_range_impl_ConstructorSyncAntInfoParam_002
+ * @tc.desc: ConstructorSyncAntInfoParam_002 - stale param left by previous process is re-synced to default
+ * @tc.type: FUNC
+ */
+ HWTEST_F(BleRangeImplTest, ble_range_impl_ConstructorSyncAntInfoParam_002, TestSize.Level1)
+{
+    HILOGI("ble_range_impl_ConstructorSyncAntInfoParam_002 start");
+    bleRangeImpl_->StoreRangingAntSwitchInfo(1, 2);
+    std::string stale = OHOS::system::GetParameter("persist.bluetooth.ranging_ant_info", "");
+    EXPECT_EQ(stale, "1:2");
+    std::unique_ptr<BleRangeImpl> freshInstance = std::make_unique<BleRangeImpl>();
+    uint8_t expectedDefaultMacId = (freshInstance->defaultMac_ >> 5) & 0x1;
+    auto info = freshInstance->GetRangingAntSwitchInfo();
+    EXPECT_EQ(info.macID, expectedDefaultMacId);
+    EXPECT_EQ(info.antID, 0);
+    std::string paramValue = OHOS::system::GetParameter("persist.bluetooth.ranging_ant_info", "");
+    std::string expectedValue = std::to_string(expectedDefaultMacId) + ":0";
+    EXPECT_EQ(paramValue, expectedValue);
+    HILOGI("ble_range_impl_ConstructorSyncAntInfoParam_002 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS

@@ -518,5 +518,27 @@ HWTEST_F(PanServiceTest, Pan_Service_DeregisterObserver_00100, TestSize.Level1)
     HILOGI("Pan_Service_DeregisterObserver_00100 end");
 }
 
+class PanServiceForbiddenTest : public PanService {
+public:
+    int GetConnectStrategy(const bluetooth::RawAddress &) override
+    {
+        return static_cast<int>(BTStrategyType::CONNECTION_FORBIDDEN);
+    }
+};
+
+/*
+ * @tc.number: Pan_Service_Connect_00200
+ * @tc.name: Connect
+ * @tc.desc: Test Connect when the connection strategy is forbidden
+ */
+HWTEST_F(PanServiceTest, Pan_Service_Connect_00200, TestSize.Level1)
+{
+    HILOGI("Pan_Service_Connect_00200 start");
+    PanServiceForbiddenTest service;
+    bluetooth::RawAddress device("AA:BB:CC:DD:EE:03");
+    EXPECT_EQ(service.Connect(device), BT_ERR_PAN_CONNECT_FORBIDDEN);
+    HILOGI("Pan_Service_Connect_00200 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS

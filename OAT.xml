@@ -41,6 +41,7 @@ Note:If the text contains special characters, please escape them according to th
     <oatconfig> 
         <filefilterlist>
             <filefilter name="binaryFileTypePolicyFilter" desc="Filters for binary file policies" >
+                <filteritem type="filepath" name=".*/fuzztest/.*/corpus/.*" desc="Fuzz seed corpus files (binary data for fuzz targets)"/>
                 <filteritem type="filepath" name="bluetooth_ui/entry/src/main/resources/base/media/icon.png" desc="Image for app icon"/>
                 <filteritem type="filepath" name="bluetooth_ui/entry/src/main/resources/dark/media/public_cancel_filled.png" desc="Image for opp cancel"/>
                 <filteritem type="filepath" name="bluetooth_ui/entry/src/main/resources/base/media/startIcon.png" desc="Image for app start icon"/>
@@ -52,6 +53,12 @@ Note:If the text contains special characters, please escape them according to th
                 <filteritem type="filepath" name="bluetooth_ui/AppScope/resources/base/media/foreground.png" desc="Image for opp foreground"/>
                 <filteritem type="filepath" name="bluetooth_ui/AppScope/resources/base/media/app_icon.png" desc="Image for app_icon"/>
                 <filteritem type="filepath" name="services/bluetooth/etc/init/silent.wav" desc="Wav file for bluetooth service"/>
+            </filefilter>
+            <filefilter name="defaultPolicyFilter" desc="Filters for compatibility, license header policies">
+                <filteritem type="filepath" name=".*/fuzztest/.*/corpus/.*" desc="Fuzz corpus seed files are binary data for fuzz testing, no license header required"/>
+            </filefilter>
+            <filefilter name="copyrightPolicyFilter" desc="Filters for copyright header policies">
+                <filteritem type="filepath" name=".*/fuzztest/.*/corpus/.*" desc="Fuzz corpus seed files are binary data for fuzz testing, no copyright header"/>
             </filefilter>
         </filefilterlist>
     </oatconfig>

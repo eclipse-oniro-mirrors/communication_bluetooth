@@ -645,13 +645,14 @@ void GattServerApplication::IndicationSentCallback(int connId, int status)
         HILOGE("Invalid connId: %{public}d", connId);
         return;
     }
+    int ret = GattServiceBase::GattStatusFromStack(status);
+
     // Notify server service if notify no confirm, don't callback to upper application.
-    if (connIter->second.notifyNoCfmSem) {
-        connIter->second.notifyNoCfmSem->Post();
-        connIter->second.notifyNoCfmSem = nullptr;
+    if (connIter->second.notifyNoCfmResult) {
+        connIter->second.notifyNoCfmResult->Complete(ret);
+        connIter->second.notifyNoCfmResult = nullptr;
     }
 
-    int ret = GattServiceBase::GattStatusFromStack(status);
     uint16_t characteristicHandle = FromValueHandle(connIter->second.notifyHandle);
     WPTR_CBACK(callback_, OnNotifyConfirm, connIter->second.device, Characteristic(characteristicHandle), ret);
 }
@@ -683,25 +684,25 @@ void GattServerApplication::NotifyClient(const RawAddress &addr, uint16_t handle
 }
 
 void GattServerApplication::NotifyClientNoCfm(const RawAddress &addr, uint16_t handle, std::vector<uint8_t> value,
-    const std::shared_ptr<utility::Semaphore> &semaphore)
+    const std::shared_ptr<GattSyncResult> &result)
 {
-    if (!semaphore) {
-        HILOGE("semaphore is nullptr");
+    if (!result) {
+        HILOGE("result is nullptr");
         return;
     }
 
     auto iter = GetConnectionIter(addr);
     if (iter == connIdMap_.end()) {
         HILOGE("No connection to device: %{public}s", GET_ENCRYPT_ADDR(addr));
-        semaphore->Post();
+        result->Complete(GATT_SUCCESS);
         return;
     }
 
-    iter->second.notifyNoCfmSem = semaphore;
+    iter->second.notifyNoCfmResult = result;
     bool ok = NotifyClientInner(addr, handle, std::move(value), false);
     if (!ok) {
-        semaphore->Post();
-        iter->second.notifyNoCfmSem = nullptr;
+        result->Complete(GATT_SUCCESS);
+        iter->second.notifyNoCfmResult = nullptr;
         return;
     }
 }
@@ -725,6 +726,21 @@ void GattServerApplication::MtuChangedCallback(int connId, int mtu)
         "BTCONMTUINITIATOR", 1);
     BtChrEventWriteInt(CHR_BLE_DISCONNECT, ServiceUtil::AddrToStack(connIter->second.device.addr_).ToString(),
         "BTCONMTURESULT", mtu);
+}
+
+void GattServerApplication::CongestionCallback(int connId, bool congested)
+{
+    if (!IsValidConnId(connId)) {
+        return;
+    }
+    HILOGI("connId: %{public}d, congested: %{public}d", connId, static_cast<int>(congested));
+
+    auto connIter = connIdMap_.find(connId);
+    if (connIter == connIdMap_.end()) {
+        HILOGE("Invalid connId: %{public}d", connId);
+        return;
+    }
+    WPTR_CBACK(callback_, OnCongestionChanged, connIter->second.device, congested);
 }
 
 void GattServerApplication::ConnUpdatedCallback(int connId, uint16_t interval, uint16_t latency, uint16_t timeout,

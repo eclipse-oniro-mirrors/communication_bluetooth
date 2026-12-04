@@ -376,6 +376,18 @@ private:
     std::string deviceAddr_ = "";
     int aclState_ = 1; // 1代表断连
 };
+
+class NapiNativeCongestionState : public NapiNativeObject {
+public:
+    NapiNativeCongestionState(std::string deviceAddr, bool congested)
+        : deviceAddr_(deviceAddr), congested_(congested) {}
+    ~NapiNativeCongestionState() override = default;
+
+    napi_value ToNapiValue(napi_env env) const override;
+private:
+    std::string deviceAddr_ = "";
+    bool congested_ = false;
+};
 }  // namespace Bluetooth
 }  // namespace OHOS
 #endif  // NAPI_NATIVE_OBJECT_H

@@ -115,7 +115,7 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_RegisterHidDevice_00100, Tes
     outQos.latency_ = DEFAULT_LATENCY;
     outQos.delayVariation_ = DEFAULT_DELAY_VARIATION;
     int ret = g_hidDeviceServer->RegisterHidDevice(sdpSetting, inQos, outQos);
-    EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(ret, BT_ERR_HID_SERVICE_UNAVAILABLE);
     HILOGI("HID_Device_ModuleTest_RegisterHidDevice_00100 end");
 }
 
@@ -127,7 +127,7 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_RegisterHidDevice_00100, Tes
 HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_UnregisterHidDevice_00100, TestSize.Level1)
 {
     HILOGI("HID_Device_ModuleTest_UnregisterHidDevice_00100 start");
-    EXPECT_EQ(g_hidDeviceServer->UnregisterHidDevice(), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(g_hidDeviceServer->UnregisterHidDevice(), BT_ERR_HID_SERVICE_UNAVAILABLE);
     HILOGI("HID_Device_ModuleTest_UnregisterHidDevice_00100 end");
 }
 
@@ -200,7 +200,7 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_Connect_00200, TestSize.Leve
 {
     HILOGI("HID_Device_ModuleTest_Connect_00200 start");
     BluetoothRawAddress device("11:22:33:44:55:66");
-    EXPECT_EQ(g_hidDeviceServer->Connect(device), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(g_hidDeviceServer->Connect(device), BT_ERR_HID_SERVICE_UNAVAILABLE);
     HILOGI("HID_Device_ModuleTest_Connect_00200 end");
 }
 
@@ -212,7 +212,7 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_Connect_00200, TestSize.Leve
 HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_Disconnect_00100, TestSize.Level1)
 {
     HILOGI("HID_Device_ModuleTest_Disconnect_00100 start");
-    EXPECT_EQ(g_hidDeviceServer->Disconnect(), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(g_hidDeviceServer->Disconnect(), BT_ERR_HID_SERVICE_UNAVAILABLE);
     HILOGI("HID_Device_ModuleTest_Disconnect_00100 end");
 }
 
@@ -226,7 +226,7 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_SendReport_00100, TestSize.L
     HILOGI("HID_Device_ModuleTest_SendReport_00100 start");
     int id = 0;
     std::vector<uint8_t> data = {};
-    EXPECT_EQ(g_hidDeviceServer->SendReport(id, data), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(g_hidDeviceServer->SendReport(id, data), BT_ERR_HID_SERVICE_UNAVAILABLE);
     HILOGI("HID_Device_ModuleTest_SendReport_00100 end");
 }
 
@@ -241,7 +241,7 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_ReplyReport_00100, TestSize.
     ReportType type = REPORT_TYPE_INPUT;
     int id = 0;
     std::vector<uint8_t> data = {};
-    EXPECT_EQ(g_hidDeviceServer->ReplyReport(type, id, data), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(g_hidDeviceServer->ReplyReport(type, id, data), BT_ERR_HID_SERVICE_UNAVAILABLE);
     HILOGI("HID_Device_ModuleTest_ReplyReport_00100 end");
 }
 
@@ -254,7 +254,7 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_ReportError_00100, TestSize.
 {
     HILOGI("HID_Device_ModuleTest_ReportError_00100 start");
     ErrorReason type = RSP_SUCCESS;
-    EXPECT_EQ(g_hidDeviceServer->ReportError(type), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(g_hidDeviceServer->ReportError(type), BT_ERR_HID_SERVICE_UNAVAILABLE);
     HILOGI("HID_Device_ModuleTest_ReportError_00100 end");
 }
 
@@ -269,10 +269,10 @@ HWTEST_F(HidDeviceServerTest, HID_Device_ModuleTest_GetConnectStrategy_001, Test
     BluetoothRawAddress device("11:22:33:44:55:66");
     BluetoothRawAddress invalidDevice("11:22");
     int ret = g_hidDeviceServer->SetConnectStrategy(device, static_cast<int>(BTStrategyType::CONNECTION_ALLOWED));
-    EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(ret, BT_ERR_HID_SERVICE_UNAVAILABLE);
     int strategy;
     ret = g_hidDeviceServer->GetConnectStrategy(device, strategy);
-    EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(ret, BT_ERR_HID_SERVICE_UNAVAILABLE);
 
     ret = g_hidDeviceServer->SetConnectStrategy(invalidDevice, static_cast<int>(BTStrategyType::CONNECTION_ALLOWED));
     EXPECT_EQ(ret, BT_ERR_INVALID_PARAM);

@@ -1879,13 +1879,13 @@ int32_t BluetoothHostStub::GetVirtualAddressByHashInner(MessageParcel &data, Mes
     std::string hashValue;
     if (!data.ReadInt32(hashAlgorithmType)) {
         HILOGE("read hashAlgorithmType failed");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_IPC_TRANSACTION_FAILED;
     }
     CHECK_AND_RETURN_LOG_RET(IsValidHashAlgorithmType(hashAlgorithmType),
         BT_ERR_PARAM_NOT_COMPLIANT, "Invalid hash type");
     if (!data.ReadString(hashValue)) {
         HILOGE("read hashValue failed");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_IPC_TRANSACTION_FAILED;
     }
     CHECK_AND_RETURN_LOG_RET(IsValidHashValue(hashValue), BT_ERR_PARAM_NOT_COMPLIANT, "Invalid hash value");
     std::transform(hashValue.begin(), hashValue.end(), hashValue.begin(),
@@ -1894,12 +1894,12 @@ int32_t BluetoothHostStub::GetVirtualAddressByHashInner(MessageParcel &data, Mes
     int32_t ret = GetVirtualAddressByHash(hashAlgorithmType, hashValue, virtualAddress);
     if (!reply.WriteInt32(ret)) {
         HILOGE("Write ret failed");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_IPC_TRANSACTION_FAILED;
     }
     if (ret == BT_NO_ERROR) {
         if (!reply.WriteString(virtualAddress)) {
             HILOGE("Write addr failed");
-            return BT_ERR_INTERNAL_ERROR;
+            return BT_ERR_IPC_TRANSACTION_FAILED;
         }
     }
     return ret;

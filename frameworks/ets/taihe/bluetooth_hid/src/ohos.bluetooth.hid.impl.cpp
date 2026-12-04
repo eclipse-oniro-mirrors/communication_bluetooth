@@ -353,16 +353,16 @@ public:
                                                BT_ERR_HID_APP_NOT_REGISTER };
         TAIHE_BT_CONTEXT_HA(taihe::get_env(), "hid.connect", validErrCodes);
         std::string addr = std::string(deviceId.address);
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidAddress(addr), BT_ERR_INVALID_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidAddress(addr), BT_ERR_HID_INVALID_ADDRESS);
         uint8_t addressType = static_cast<uint8_t>(deviceId.addressType);
         bool isRealAddr = (addressType == AddressType::REAL_ADDRESS);
         bool isVirtualAddr = (addressType == AddressType::VIRTUAL_ADDRESS);
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(isRealAddr || isVirtualAddr, BT_ERR_INVALID_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(isRealAddr || isVirtualAddr, BT_ERR_HID_INVALID_ADDRESS);
         if (deviceId.rawAddressType.has_value()) {
             uint8_t rawAddrType = static_cast<uint8_t>(deviceId.rawAddressType.value().get_value());
             bool isPublicAddr = (rawAddrType == RawAddressType::PUBLIC_ADDRESS);
             bool isRandomAddr = (rawAddrType == RawAddressType::RANDOM_ADDRESS);
-            TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(isPublicAddr || isRandomAddr, BT_ERR_INVALID_PARAM);
+            TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(isPublicAddr || isRandomAddr, BT_ERR_HID_INVALID_ADDRESS);
         }
         AddressInfo addressInfo;
         addressInfo.SetAddress(std::string(deviceId.address));
@@ -395,9 +395,9 @@ public:
         std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                                BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR, BT_ERR_HID_APP_NOT_REGISTER,
                                                BT_ERR_HID_DEVICE_NOT_CONNECTED };
-        TAIHE_BT_CONTEXT_HA(taihe::get_env(), "hid.ReportError", validErrCodes);
+        TAIHE_BT_CONTEXT_HA(taihe::get_env(), "hid.reportError", validErrCodes);
         TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(
-            IsValidErrorReason(error.get_value()), BT_ERR_INVALID_PARAM);
+            IsValidErrorReason(error.get_value()), BT_ERR_HID_INVALID_REPORT_ERROR_PARAM);
         HidDevice *profile = HidDevice::GetProfile();
         int32_t errorCode = profile->ReportError(static_cast<ErrorReason>(error.get_value()));
         HILOGI("errorCode:%{public}d", errorCode);
@@ -443,7 +443,8 @@ public:
                                                BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR, BT_ERR_HID_APP_NOT_REGISTER,
                                                BT_ERR_HID_DEVICE_NOT_CONNECTED };
         TAIHE_BT_CONTEXT_HA(taihe::get_env(), "hid.replyReport", validErrCodes);
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidReportType(type.get_value()), BT_ERR_INVALID_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidReportType(type.get_value()),
+            BT_ERR_HID_INVALID_REPLY_REPORT_PARAM);
         std::vector<uint8_t> data;
         if (reportData.size() > 0) {
             data.assign(reportData.data(), reportData.data() + reportData.size());
@@ -466,9 +467,9 @@ public:
                                                BT_ERR_HID_APP_HAS_BEEN_REGISTERED };
         TAIHE_BT_CONTEXT_HA(taihe::get_env(), "hid.registerHidDevice", validErrCodes);
 
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidHidDeviceSdp(sdp), BT_ERR_INVALID_PARAM);
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidHidDeviceQos(inQos), BT_ERR_INVALID_PARAM);
-        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidHidDeviceQos(outQos), BT_ERR_INVALID_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidHidDeviceSdp(sdp), BT_ERR_HID_INVALID_REGISTER_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidHidDeviceQos(inQos), BT_ERR_HID_INVALID_REGISTER_PARAM);
+        TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(IsValidHidDeviceQos(outQos), BT_ERR_HID_INVALID_REGISTER_PARAM);
 
         BluetoothHidDeviceSdp sdpSetting = ConvertHidDeviceSdp(sdp);
         BluetoothHidDeviceQos inQosSetting = ConvertHidDeviceQos(inQos);
@@ -492,7 +493,7 @@ public:
         TAIHE_BT_CONTEXT_WITHOUT_HA(validErrCodes);
         std::string remoteAddr = std::string(deviceId);
         bool checkRet = CheckDeviceIdParam(remoteAddr);
-        TAIHE_BT_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_INVALID_PARAM,
+        TAIHE_BT_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_HID_INVALID_ADDRESS,
             ::ohos::bluetooth::constant::ProfileConnectionState::from_value(0));
 
         HidDevice *profile = HidDevice::GetProfile();
@@ -537,7 +538,7 @@ public:
         TAIHE_BT_CONTEXT_HA(taihe::get_env(), "hid.getConnectionStrategy", validErrCodes);
         std::string remoteAddr = std::string(deviceId);
         bool checkRet = CheckDeviceIdParam(remoteAddr);
-        TAIHE_BT_HA_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_INVALID_PARAM,
+        TAIHE_BT_HA_ASSERT_RETURN_VERIFY(checkRet, BT_ERR_HID_INVALID_ADDRESS,
             ::ohos::bluetooth::baseProfile::ConnectionStrategy::from_value(0));
 
         BluetoothRemoteDevice remoteDevice(remoteAddr, BT_TRANSPORT_BREDR);

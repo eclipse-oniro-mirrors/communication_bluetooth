@@ -355,6 +355,25 @@ public:
         return;
     }
 
+    void OnCongestionChanged(const BluetoothGattDevice &device, bool congested) override
+    {
+        HILOGI("remote device: %{public}s, congested: %{public}d",
+            GET_ENCRYPT_GATT_ADDR(device), static_cast<int>(congested));
+        auto serverSptr = GetServerSptr();
+        if (!serverSptr) {
+            return;
+        }
+
+        if (serverSptr->pimpl->callback_) {
+            serverSptr->pimpl->callback_->OnCongestionChanged(
+                BluetoothRemoteDevice(device.addr_.GetAddress(),
+                    (device.transport_ == GATT_TRANSPORT_TYPE_LE) ? BT_TRANSPORT_BLE : BT_TRANSPORT_BREDR),
+                congested);
+        }
+
+        return;
+    }
+
     void OnAddService(int32_t ret, const BluetoothGattService &service) override
     {
         HILOGI("enter, ret: %{public}d, handle: %{public}d", ret, service.handle_);
@@ -828,10 +847,13 @@ int GattServer::GetServices(std::list<GattService> &outServices)
 }
 
 int GattServer::NotifyCharacteristicChanged(
-    const BluetoothRemoteDevice &device, const GattCharacteristic &characteristic, bool confirm)
+    const BluetoothRemoteDevice &device, const GattCharacteristic &characteristic, bool confirm,
+    bool isCongestionReportEnabled)
 {
-    HILOGI("remote device: %{public}s, handle: 0x%{public}04X, confirm: %{public}d",
-        GET_ENCRYPT_ADDR(device), characteristic.GetHandle(), confirm);
+    HILOGI("remote device: %{public}s, handle: 0x%{public}04X, confirm: %{public}d, "
+           "isCongestionReportEnabled: %{public}d",
+        GET_ENCRYPT_ADDR(device), characteristic.GetHandle(), confirm,
+        static_cast<int>(isCongestionReportEnabled));
     if (!IS_BLE_ENABLED()) {
         HILOGE("bluetooth is off.");
         return BT_ERR_INVALID_STATE;
@@ -856,7 +878,7 @@ int GattServer::NotifyCharacteristicChanged(
         bluetooth::Characteristic(characteristic.GetHandle(), characterValue.get(), length));
     std::string address = device.GetDeviceAddr();
     int ret = proxy->NotifyClient(
-        bluetooth::GattDevice(bluetooth::RawAddress(address), 0), &character, confirm);
+        bluetooth::GattDevice(bluetooth::RawAddress(address), 0), &character, confirm, isCongestionReportEnabled);
     HILOGI("ret = %{public}d.", ret);
     return ret;
 }
