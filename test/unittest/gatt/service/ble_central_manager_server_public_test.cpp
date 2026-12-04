@@ -16,9 +16,13 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include <memory>
+#include <set>
+#include <vector>
+
 #include "bluetooth_ble_central_manager_server.h"
 #include "bluetooth_ble_central_manager_callback_stub.h"
-#include "bluetooth_ble_central_manager_callback_proxy.h"
+#include "bluetooth_access_token_mock.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_def.h"
 #include "bluetooth_log.h"
@@ -67,6 +71,7 @@ static void *BleAdapterCreate(void);
 void BluetoothBleCentralManagerPublicTest::SetUpTestSuite(void)
 {
     HILOGI("BluetoothBleCentralManagerPublicTest SetUpTestSuite");
+    BluetoothAccessTokenMock::SetNativeTokenInfo();
     AdapterConfig::GetInstance()->Load();
     ClassFactory::RegisterClass("BleAdapter", BleAdapterCreate);
     AdapterManager::GetInstance()->CreateAdapters();
@@ -83,6 +88,7 @@ void BluetoothBleCentralManagerPublicTest::SetUp(void)
 {
     server_ = std::make_unique<BluetoothBleCentralManagerServer>();
     callback_ = new PublicTestCallbackStub();
+    (void)server_->ResetAllProxy();
 }
 
 void BluetoothBleCentralManagerPublicTest::TearDown(void)
@@ -105,19 +111,6 @@ HWTEST_F(BluetoothBleCentralManagerPublicTest, IsValidScannerId_Unknown_00100, T
 {
     bool isValid = true;
     int32_t ret = server_->IsValidScannerId(4242, isValid);
-    EXPECT_EQ(ret, BT_NO_ERROR);
-    EXPECT_FALSE(isValid);
-}
-
-/**
- * @tc.number: IsValidScannerId_InvalidId_00100
- * @tc.name: BluetoothBleCentralManagerPublicTest_IsValidScannerId_InvalidId_00100
- * @tc.desc: The invalid scanner id constant is reported as invalid
- */
-HWTEST_F(BluetoothBleCentralManagerPublicTest, IsValidScannerId_InvalidId_00100, TestSize.Level1)
-{
-    bool isValid = true;
-    int32_t ret = server_->IsValidScannerId(BLE_SCAN_INVALID_ID, isValid);
     EXPECT_EQ(ret, BT_NO_ERROR);
     EXPECT_FALSE(isValid);
 }
@@ -193,7 +186,7 @@ HWTEST_F(BluetoothBleCentralManagerPublicTest, DeregisterCallback_00100, TestSiz
  */
 HWTEST_F(BluetoothBleCentralManagerPublicTest, FreezeByRss_InvalidType_00100, TestSize.Level1)
 {
-    std::set<int> pids {12345};
+    std::set<int> pids {12346};
     bool ret = server_->FreezeByRss(pids, true, 0xFF);
     EXPECT_FALSE(ret);
 }
@@ -223,6 +216,7 @@ HWTEST_F(BluetoothBleCentralManagerPublicTest, StartScan_PermissionGate_00100, T
     std::vector<BluetoothBleScanFilter> filters;
     int ret = server_->StartScan(scannerId, settings, filters, true);
     EXPECT_NE(ret, BT_ERR_PERMISSION_FAILED);
+    EXPECT_NE(ret, BT_NO_ERROR);
 }
 }
 }

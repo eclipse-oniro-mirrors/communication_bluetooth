@@ -575,5 +575,48 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_IsProfileExistInner_Truncated_00100, 
     MessageParcel reply;
     EXPECT_EQ(hostServer->IsProfileExistInner(data, reply), BT_ERR_INTERNAL_ERROR);
 }
+
+/**
+ * @tc.number: GetRemoteServicesInner_Complete_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteServicesInner_Complete_00100
+ * @tc.desc: A complete address parcel gets past the validation guards and the reply carries the result
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteServicesInner_Complete_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    data.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->GetRemoteServicesInner(data, reply), BT_NO_ERROR);
+    int32_t result = BT_ERR_INTERNAL_ERROR;
+    EXPECT_TRUE(reply.ReadInt32(result));
+}
+
+/**
+ * @tc.number: StartRemoteSdpSearchInner_Complete_00100
+ * @tc.name: HostStub_ModuleTest_StartRemoteSdpSearchInner_Complete_00100
+ * @tc.desc: A valid address and uuid pair is forwarded to the service instead of being rejected
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_StartRemoteSdpSearchInner_Complete_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    data.WriteString("11:22:33:44:55:66");
+    data.WriteString("00001101-0000-1000-8000-00805F9B34FB");
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(data, reply), BT_NO_ERROR);
+}
+
+/**
+ * @tc.number: GetRemoteDeviceInfoInner_Complete_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteDeviceInfoInner_Complete_00100
+ * @tc.desc: A complete info request fills the reply with a parcelable device info
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteDeviceInfoInner_Complete_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    data.WriteString("11:22:33:44:55:66");
+    data.WriteInt32(0);
+    EXPECT_EQ(hostServer->GetRemoteDeviceInfoInner(data, reply), BT_NO_ERROR);
+}
 }
 }
