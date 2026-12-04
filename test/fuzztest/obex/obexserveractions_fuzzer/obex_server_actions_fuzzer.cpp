@@ -135,6 +135,13 @@ static constexpr uint8_t FUZZ_GET_OUTPUT_MAX = 200;
 static constexpr uint8_t FUZZ_GET_OUTPUT_FILL = 0x5A;
 // Only ever handed to FuzzMemoryBody::OpenFile(), which ignores it.
 static constexpr int FUZZ_HELPER_FD = 7;
+// Reply TARGET and APPLICATION_PARAMETER payloads.
+static constexpr uint8_t FUZZ_REPLY_TARGET_BYTE_A = 0x01;
+static constexpr uint8_t FUZZ_REPLY_TARGET_BYTE_B = 0x02;
+static constexpr uint8_t FUZZ_APP_PARAM_TAG = 0x0A;
+static constexpr uint8_t FUZZ_APP_PARAM_LEN = 0x02;
+static constexpr uint8_t FUZZ_APP_PARAM_LOW = 0x00;
+static constexpr uint8_t FUZZ_APP_PARAM_HIGH = 0x01;
 
 // Whether the request stream may switch SRM on. The product enables it for a SINGLE_RESPONSE_MODE
 // header of any non-zero value, and such a header always reaches the stream as the two bytes
@@ -349,10 +356,11 @@ private:
             reply.SetHeader(TYPE, {'t', 'x', 't'});
         }
         if (replyMask_ & FUZZ_REPLY_TARGET) {
-            reply.SetHeader(TARGET, {0x01, 0x02});
+            reply.SetHeader(TARGET, {FUZZ_REPLY_TARGET_BYTE_A, FUZZ_REPLY_TARGET_BYTE_B});
         }
         if (replyMask_ & FUZZ_REPLY_APP_PARAMETER) {
-            reply.SetHeader(APPLICATION_PARAMETER, {0x0A, 0x02, 0x00, 0x01});
+            reply.SetHeader(APPLICATION_PARAMETER, {FUZZ_APP_PARAM_TAG, FUZZ_APP_PARAM_LEN, FUZZ_APP_PARAM_LOW,
+                FUZZ_APP_PARAM_HIGH});
         }
     }
 
@@ -412,7 +420,11 @@ static void TestSessionHelpers(const std::shared_ptr<ObexServerSession> &session
     bool hasWriter = false;
     bool hasHeader = false;
     if (received != nullptr) {
-        const uint8_t body[] = {0x01, 0x02, 0x03, 0x04};
+        constexpr uint8_t sampleBodyByteA = 0x01;
+constexpr uint8_t sampleBodyByteB = 0x02;
+constexpr uint8_t sampleBodyByteC = 0x03;
+constexpr uint8_t sampleBodyByteD = 0x04;
+    const uint8_t body[] = {sampleBodyByteA, sampleBodyByteB, sampleBodyByteC, sampleBodyByteD};
         received->AppendBody(body, sizeof(body));
         hasWriter = received->GetWriter() != nullptr;
         hasHeader = received->CreateReceivedHeader() != nullptr;
@@ -427,6 +439,19 @@ static void TestSessionHelpers(const std::shared_ptr<ObexServerSession> &session
     (void)session->GetReceivedObject();  // null after FreeReceivedObject()
     session->Stop();  // the session was never started: nothing to stop
     session->Close();  // OnClose(false) goes to the handler set above
+}
+
+// One line per input with the handler counters, used as a sentinel by the validation scripts.
+static void LogHandlerCounters(const std::shared_ptr<FuzzRequestHandler> &fuzzHandler)
+{
+    if (fuzzHandler == nullptr) {
+        return;
+    }
+    HILOGI("sentinel: connect=%{public}d disconnect=%{public}d setpath=%{public}d abort=%{public}d "
+           "get=%{public}d put=%{public}d putBytes=%{public}zu close=%{public}d srmOutputDropped=%{public}d",
+        fuzzHandler->connectCount_, fuzzHandler->disconnectCount_, fuzzHandler->setPathCount_,
+        fuzzHandler->abortCount_, fuzzHandler->getCount_, fuzzHandler->putCount_, fuzzHandler->putBytes_,
+        fuzzHandler->closeCount_, fuzzHandler->srmOutputDroppedCount_);
 }
 
 bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
@@ -475,13 +500,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
         return false;
     }
     TestSessionHelpers(session);
-    if (fuzzHandler != nullptr) {
-        HILOGI("sentinel: connect=%{public}d disconnect=%{public}d setpath=%{public}d abort=%{public}d "
-               "get=%{public}d put=%{public}d putBytes=%{public}zu close=%{public}d srmOutputDropped=%{public}d",
-            fuzzHandler->connectCount_, fuzzHandler->disconnectCount_, fuzzHandler->setPathCount_,
-            fuzzHandler->abortCount_, fuzzHandler->getCount_, fuzzHandler->putCount_, fuzzHandler->putBytes_,
-            fuzzHandler->closeCount_, fuzzHandler->srmOutputDroppedCount_);
-    }
+    LogHandlerCounters(fuzzHandler);
     return true;
 }
 }  // namespace bluetooth

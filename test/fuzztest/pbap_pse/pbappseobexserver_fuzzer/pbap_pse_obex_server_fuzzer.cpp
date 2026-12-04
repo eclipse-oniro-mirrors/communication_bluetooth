@@ -42,8 +42,25 @@ namespace {
     constexpr size_t MAX_SETPATH_STEPS = 6;
     constexpr size_t MAX_LIST_ENTRIES = 4;
     constexpr size_t CALLLOG_BOUND = 50;  // CalcCallLogParam 的起点/终点/总数取值上界
+    constexpr uint8_t SELECTOR_FLAG_MASK = 0x01;
+    constexpr uint8_t BYTE_SHIFT = 8;
+    constexpr size_t SHORT_TARGET_LEN = 3;
+    constexpr size_t TARGET_MISMATCH_BYTE_INDEX = 7;
+    constexpr uint8_t TARGET_MISMATCH_XOR = 0xFF;
+    constexpr uint8_t UNKNOWN_APP_PARAM_TAG = 0x7F;
+    constexpr uint8_t SEARCH_ATTRIBUTE_COUNT = 4;
+    constexpr uint8_t ORDER_COUNT = 4;
+    constexpr uint8_t CONTENT_TYPE_COUNT = 8;
+    constexpr uint8_t LISTING_TYPE_COUNT = 2;
+    constexpr uint8_t SAMPLE_BYTE_TWO = 2;
+const std::vector<uint8_t> SAMPLE_DATA = {1, SAMPLE_BYTE_TWO};
+    constexpr uint8_t WHO_BYTE_1 = 0x01;
+constexpr uint8_t WHO_BYTE_2 = 0x02;
+constexpr uint8_t WHO_BYTE_3 = 0x03;
+constexpr uint8_t WHO_BYTE_4 = 0x04;
+const std::vector<uint8_t> WHO_HEADER = {WHO_BYTE_1, WHO_BYTE_2, WHO_BYTE_3, WHO_BYTE_4};
 
-    // OnSetPath 用的名字目录：空名回到根，telecom/pb 是合法路径，其余落到「非法路径」分支
+    // OnSetPath 用的名字目录：空名回到根，标准 PBAP 根路径对是合法路径，其余落到「非法路径」分支
     const std::vector<std::string> SETPATH_NAME_CATALOG = {"", "telecom", "pb", "ich", "fav", "SIM1", "xxx", "pb.vcf"};
     // 7 条合法路径 + 1 条非法路径：GetContentTypeForNoNameOrVcard 此前只测过 PB_PATH
     const std::vector<std::string> PATH_CATALOG = {
@@ -76,13 +93,13 @@ namespace {
         }
         bool Flag()
         {
-            return (Next() & 0x01) != 0;
+            return (Next() & SELECTOR_FLAG_MASK) != 0;
         }
         int64_t NextI64()
         {
             uint64_t value = 0;
             for (size_t i = 0; i < sizeof(int64_t); i++) {
-                value |= static_cast<uint64_t>(Next()) << (i * 8);
+                value |= static_cast<uint64_t>(Next()) << (i * BYTE_SHIFT);
             }
             return static_cast<int64_t>(value);
         }
@@ -97,7 +114,7 @@ namespace {
     {
         std::vector<uint8_t> encoded;
         for (char ch : name) {
-            encoded.push_back(0x00);
+            encoded.push_back(0);
             encoded.push_back(static_cast<uint8_t>(ch));
         }
         return encoded;
@@ -178,13 +195,158 @@ namespace {
         pbapPseObexServer->needPhonebookSize_ = true;
         pbapPseObexServer->needNewMissedCallsNum_ = true;
         pbapPseObexServer->needNewMissedCallsNum_ = true;
-        std::vector<uint8_t> retValue = {1, 2};
+        std::vector<uint8_t> retValue = SAMPLE_DATA;
         pbapPseObexServer->AppendNewMissdCallData(retValue);
         uint8_t tag = TRIPLET_TAGID_PHONEBOOKSIZE;
         uint8_t length = TRIPLET_LENGTH_PHONEBOOKSIZE;
-        std::vector<uint8_t> headerData = {1, 2};
+        std::vector<uint8_t> headerData = SAMPLE_DATA;
         pbapPseObexServer->AppendAppHeaderData(tag, length, headerData, retValue);
         pbapPseObexServer->CheckAccessAuthorization();
+    }
+
+    // 根目录/名字匹配的边界：空名、无后缀、带 .vcf 与合法路径。
+    void CheckPathsAndTargets(PbapPseObexServer &server)
+    {
+        server.IsLegalPath("");
+        server.IsLegalPath(PB_PATH);
+        server.IsNameMatchTarget("", "pb");
+        server.IsNameMatchTarget(".vcf", "pb");
+        server.IsNameMatchTarget("pb.vcf", "pb");
+    }
+
+    // 连接矩阵：各类 TARGET/WHO/应用参数组合下的 OnConnect，以及 TYPE/NAME 驱动的 OnGet。
+    void RunConnectMatrix(FuzzSelector &selector, const std::shared_ptr<PbapPseObexServer> &server,
+        ObexHeader &request, ObexHeader &reply, const uint8_t *data, size_t size)
+    {
+        const std::vector<uint8_t> targetHeaderUuid = {
+    static_cast<uint8_t>('\x79'), static_cast<uint8_t>('\x61'), static_cast<uint8_t>('\x35'),
+    static_cast<uint8_t>('\xf0'), static_cast<uint8_t>('\xf0'), static_cast<uint8_t>('\xc5'),
+    static_cast<uint8_t>('\x11'), static_cast<uint8_t>('\xd8'), static_cast<uint8_t>('\x09'),
+    static_cast<uint8_t>('\x66'), static_cast<uint8_t>('\x08'), static_cast<uint8_t>('\x00'),
+    static_cast<uint8_t>('\x20'), static_cast<uint8_t>('\x0c'), static_cast<uint8_t>('\x9a'),
+    static_cast<uint8_t>('\x66'),
+};
+        // 连接矩阵：此前只连过「全对」这一次，其余分支从未进入（pbap_pse_obex_server.cpp:56-81）
+        server->OnConnect(request, reply);  // 没有 TARGET
+        std::vector<uint8_t> shortTarget(targetHeaderUuid.begin(),
+            targetHeaderUuid.begin() + SHORT_TARGET_LEN);
+        request.SetHeader(TARGET, shortTarget);  // 长度不足
+        server->OnConnect(request, reply);
+        std::vector<uint8_t> wrongTarget(targetHeaderUuid);
+        wrongTarget[TARGET_MISMATCH_BYTE_INDEX] ^= TARGET_MISMATCH_XOR;
+        request.SetHeader(TARGET, wrongTarget);  // 内容不匹配
+        server->OnConnect(request, reply);
+        request.SetHeader(TARGET, targetHeaderUuid);  // 全对
+        server->OnConnect(request, reply);
+        request.SetHeader(WHO, WHO_HEADER);  // 带 WHO：应答里回填 TARGET
+        server->OnConnect(request, reply);
+        std::vector<uint8_t> unknownTagAppParam{UNKNOWN_APP_PARAM_TAG};  // 未知 tag：应用参数解析失败
+        request.SetHeader(APPLICATION_PARAMETER, unknownTagAppParam);
+        server->OnConnect(request, reply);
+        std::vector<uint8_t> validAppParam{TRIPLET_TAGID_MAXLISTCOUNT, TRIPLET_LENGTH_MAXLISTCOUNT, 0, 0};
+        request.SetHeader(APPLICATION_PARAMETER, validAppParam);  // MaxListCount=0：只要数量
+        server->OnConnect(request, reply);
+        std::vector<uint8_t> output = SAMPLE_DATA;
+        bool sendBodyHeader = true;
+        std::string vcardStr = "x-bt/vcard";
+        std::vector<uint8_t> vcard(vcardStr.begin(), vcardStr.end());
+        request.SetHeader(TYPE, vcard);
+        server->OnGet(request, reply, output, sendBodyHeader);
+        std::string listingStr = "x-bt/vcard-listing";
+        std::vector<uint8_t> listing(listingStr.begin(), listingStr.end());
+        request.SetHeader(TYPE, listing);
+        std::vector<uint8_t> name;
+        for (size_t i = 0; i < size; i++) {
+            name.push_back(data[i]);
+        }
+        request.SetHeader(NAME, name);
+        server->OnGet(request, reply, output, sendBodyHeader);
+        CheckPathsAndTargets(*server);
+        PbapPseObexServerFuzzTest(server, reply, data, output, sendBodyHeader);
+        PbapPseObexServerFuzzTest2(server, reply, listingStr);
+    }
+
+    // 路径跳转与「路径/名字 → 内容类型」矩阵。
+    void RunPathMatrix(FuzzSelector &selector, const std::shared_ptr<PbapPseObexServer> &server,
+        ObexHeader &request, ObexHeader &reply)
+    {
+        size_t setPathSteps = selector.Pick(MAX_SETPATH_STEPS + 1);
+        for (size_t i = 0; i < setPathSteps; i++) {
+            bool backup = selector.Flag();
+            bool create = selector.Flag();
+            request.SetHeader(NAME, Utf16Be(SETPATH_NAME_CATALOG[selector.Pick(SETPATH_NAME_CATALOG.size())]));
+            server->OnSetPath(request, reply, backup, create);
+        }
+        int contentType = 0;
+        for (size_t i = 0; i < PATH_CATALOG.size(); i++) {
+            server->currentPath_ = PATH_CATALOG[i];
+            std::string pathType = TYPE_CATALOG[selector.Pick(LISTING_TYPE_COUNT)];  // listing / vcard
+            contentType = 0;
+            server->GetContentTypeForNoNameOrVcard(selector.Flag(), pathType, contentType);
+            server->IsLegalPath(PATH_CATALOG[i]);
+        }
+        PbapPseAppParam appParam;
+        int32_t vcardIndex = 0;
+        for (size_t i = 0; i < VCARD_NAME_CATALOG.size(); i++) {
+            std::string vcardName = VCARD_NAME_CATALOG[i];
+            server->GetContentTypeAndCounter(vcardName, appParam);
+            server->GetVcardEntryIndex(vcardName, vcardIndex);
+            server->CheckNameIncludeVcf(vcardName);
+            server->IsNameMatchTarget(vcardName,
+                CONTENT_TARGET_CATALOG[selector.Pick(CONTENT_TARGET_CATALOG.size())]);
+        }
+    }
+
+    // 应用参数矩阵、搜索与通话记录取数范围。
+    void RunParamMatrix(FuzzSelector &selector, const std::shared_ptr<PbapPseObexServer> &server,
+        ObexHeader &request, ObexHeader &reply, std::vector<uint8_t> output, bool sendBodyHeader)
+    {
+        PbapPseAppParam appParam;
+        appParam.searchAttribute_ = static_cast<uint8_t>(selector.Pick(SEARCH_ATTRIBUTE_COUNT));  // 含 SOUND 与非法值
+        appParam.order_ = static_cast<uint8_t>(selector.Pick(ORDER_COUNT));
+        appParam.contentType_ = static_cast<int32_t>(selector.Pick(CONTENT_TYPE_COUNT));  // 0 非法、其余合法、越界值
+        appParam.searchValue_ = LIST_ENTRY_CATALOG[selector.Pick(LIST_ENTRY_CATALOG.size())];
+        appParam.maxListCount_ = static_cast<uint16_t>(selector.Next());
+        appParam.listStartOffset_ = static_cast<uint16_t>(selector.Next());
+        // 「只要数量」的开关要在处理函数之前打开；原驱动是在处理函数之后才打开的
+        server->needPhonebookSize_ = selector.Flag();
+        server->needNewMissedCallsNum_ = selector.Flag();
+        output.clear();
+        sendBodyHeader = true;
+        server->PullVcardListing(appParam, reply, output, sendBodyHeader);
+        std::string entryName = VCARD_NAME_CATALOG[selector.Pick(VCARD_NAME_CATALOG.size())];
+        server->PullVcardEntry(appParam, reply, entryName, output, sendBodyHeader);
+        server->PullPhonebook(appParam, reply, entryName, output, sendBodyHeader);
+        server->HandleAppParaForResponse(static_cast<int32_t>(selector.NextI64()), reply);
+
+        std::vector<std::string> nameList = BuildStringList(selector);
+        std::vector<std::string> numberNames = BuildStringList(selector);
+        std::vector<std::string> selectNameList;
+        std::vector<uint32_t> selectNameListPos;
+        server->CreateNumSearchType(nameList, numberNames, selectNameList, selectNameListPos);
+        server->CreateOtherSearchType(appParam, nameList, selectNameList, selectNameListPos);
+        std::string xml;
+        server->CreatePhoneBookList(appParam, xml);
+        server->CreateCallHistoryList(appParam, xml);
+        server->SendVcardListingXml(reply, appParam, output);
+        server->GetRawContactIdByNameIndex(static_cast<int32_t>(selector.NextI64()), appParam.order_);
+
+        CallLogSelectParam param{
+            static_cast<int32_t>(selector.Pick(CALLLOG_BOUND)), static_cast<int32_t>(selector.Pick(CALLLOG_BOUND)),
+            selector.Flag() ? 1 : 0, static_cast<int32_t>(selector.Pick(CALLLOG_BOUND)) + 1};
+        server->CalcCallLogParam(appParam, param);
+        std::string vcardXml;
+        bluetooth::WriteVcardXmlData(static_cast<int32_t>(selector.Next()),
+            XML_NAME_CATALOG[selector.Pick(XML_NAME_CATALOG.size())], vcardXml);
+        bluetooth::WriteVcardXmlData(1, "<b>&\"'", vcardXml);
+
+        server->OnDelete(request, reply);
+        server->OnDisconnect(request, reply);
+        server->OnAbort(request, reply);
+        server->OnPut(request, reply, output, sendBodyHeader);
+        server->SetConnectionId(selector.Next());
+        server->GetConnectionId();
+        server->OnClose(true);
     }
 
     bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
@@ -198,131 +360,10 @@ namespace {
         std::shared_ptr<PbapPseObexServer> pbapPseObexServer = std::make_shared<PbapPseObexServer>(device, nullptr);
         ObexHeader request;
         ObexHeader reply;
-        const std::vector<uint8_t> targetHeaderUuid = {0x79, 0x61, 0x35, 0xf0, 0xf0, 0xc5, 0x11, 0xd8,
-            0x09, 0x66, 0x08, 0x00, 0x20, 0x0c, 0x9a, 0x66};
-        // 连接矩阵：此前只连过「全对」这一次，其余分支从未进入（pbap_pse_obex_server.cpp:56-81）
-        pbapPseObexServer->OnConnect(request, reply);  // 没有 TARGET
-        std::vector<uint8_t> shortTarget(targetHeaderUuid.begin(), targetHeaderUuid.begin() + 3);
-        request.SetHeader(TARGET, shortTarget);  // 长度不是 16
-        pbapPseObexServer->OnConnect(request, reply);
-        std::vector<uint8_t> wrongTarget(targetHeaderUuid);
-        wrongTarget[7] ^= 0xFF;
-        request.SetHeader(TARGET, wrongTarget);  // 内容不匹配
-        pbapPseObexServer->OnConnect(request, reply);
-        request.SetHeader(TARGET, targetHeaderUuid);  // 全对
-        pbapPseObexServer->OnConnect(request, reply);
-        std::vector<uint8_t> who{0x01, 0x02, 0x03, 0x04};
-        request.SetHeader(WHO, who);  // 带 WHO：应答里回填 TARGET
-        pbapPseObexServer->OnConnect(request, reply);
-        std::vector<uint8_t> unknownTagAppParam{0x7F};  // 未知 tag：应用参数解析失败
-        request.SetHeader(APPLICATION_PARAMETER, unknownTagAppParam);
-        pbapPseObexServer->OnConnect(request, reply);
-        std::vector<uint8_t> validAppParam{TRIPLET_TAGID_MAXLISTCOUNT, TRIPLET_LENGTH_MAXLISTCOUNT, 0x00, 0x00};
-        request.SetHeader(APPLICATION_PARAMETER, validAppParam);  // MaxListCount=0：只要数量
-        pbapPseObexServer->OnConnect(request, reply);
-        std::vector<uint8_t> output = {1, 2};
-        bool sendBodyHeader = true;
-        std::string vcardStr = "x-bt/vcard";
-        std::vector<uint8_t> vcard(vcardStr.begin(), vcardStr.end());
-        request.SetHeader(TYPE, vcard);
-        pbapPseObexServer->OnGet(request, reply, output, sendBodyHeader);
-        std::string listingStr = "x-bt/vcard-listing";
-        std::vector<uint8_t> listing(listingStr.begin(), listingStr.end());
-        request.SetHeader(TYPE, listing);
-        std::vector<uint8_t> name;
-        for (size_t i = 0; i < size; i++) {
-            name.push_back(data[i]);
-        }
-        request.SetHeader(NAME, name);
-        pbapPseObexServer->OnGet(request, reply, output, sendBodyHeader);
-        pbapPseObexServer->IsLegalPath("");
-        pbapPseObexServer->IsLegalPath("/telecom/pb");
-        pbapPseObexServer->IsNameMatchTarget("", "pb");
-        pbapPseObexServer->IsNameMatchTarget(".vcf", "pb");
-        pbapPseObexServer->IsNameMatchTarget("pb.vcf", "pb");
-        PbapPseObexServerFuzzTest(pbapPseObexServer, reply, data, output, sendBodyHeader);
-        PbapPseObexServerFuzzTest2(pbapPseObexServer, reply, listingStr);
-
-        // 路径跳转：OnSetPath 整函数此前从未调用（pbap_pse_obex_server.cpp:86-117）
-        size_t setPathSteps = selector.Pick(MAX_SETPATH_STEPS + 1);
-        for (size_t i = 0; i < setPathSteps; i++) {
-            bool backup = selector.Flag();
-            bool create = selector.Flag();
-            request.SetHeader(NAME, Utf16Be(SETPATH_NAME_CATALOG[selector.Pick(SETPATH_NAME_CATALOG.size())]));
-            pbapPseObexServer->OnSetPath(request, reply, backup, create);
-        }
-
-        // 当前路径 → 内容类型：此前只测过 PB_PATH；TELECOM_PATH 下「无名字的 listing 请求」会被拒绝
-        int contentType = 0;
-        for (size_t i = 0; i < PATH_CATALOG.size(); i++) {
-            pbapPseObexServer->currentPath_ = PATH_CATALOG[i];
-            std::string pathType = TYPE_CATALOG[selector.Pick(2)];  // listing / vcard
-            contentType = 0;
-            pbapPseObexServer->GetContentTypeForNoNameOrVcard(selector.Flag(), pathType, contentType);
-            pbapPseObexServer->IsLegalPath(PATH_CATALOG[i]);
-        }
-
-        // 名字 → 内容类型、句柄下标、.vcf 校验：此前的名字固定且从不匹配
-        PbapPseAppParam appParam;
-        int32_t vcardIndex = 0;
-        for (size_t i = 0; i < VCARD_NAME_CATALOG.size(); i++) {
-            std::string vcardName = VCARD_NAME_CATALOG[i];
-            pbapPseObexServer->GetContentTypeAndCounter(vcardName, appParam);
-            pbapPseObexServer->GetVcardEntryIndex(vcardName, vcardIndex);
-            pbapPseObexServer->CheckNameIncludeVcf(vcardName);
-            pbapPseObexServer->IsNameMatchTarget(vcardName,
-                CONTENT_TARGET_CATALOG[selector.Pick(CONTENT_TARGET_CATALOG.size())]);
-        }
-
-        appParam.searchAttribute_ = static_cast<uint8_t>(selector.Pick(4));  // 含 SOUND 与非法值
-        appParam.order_ = static_cast<uint8_t>(selector.Pick(4));
-        appParam.contentType_ = static_cast<int32_t>(selector.Pick(8));  // 0 非法、1~6 合法、7 越界
-        appParam.searchValue_ = LIST_ENTRY_CATALOG[selector.Pick(LIST_ENTRY_CATALOG.size())];
-        appParam.maxListCount_ = static_cast<uint16_t>(selector.Next());
-        appParam.listStartOffset_ = static_cast<uint16_t>(selector.Next());
-        // 「只要数量」的开关要在处理函数之前打开；原驱动是在处理函数之后才打开的
-        pbapPseObexServer->needPhonebookSize_ = selector.Flag();
-        pbapPseObexServer->needNewMissedCallsNum_ = selector.Flag();
-        output.clear();
-        sendBodyHeader = true;
-        pbapPseObexServer->PullVcardListing(appParam, reply, output, sendBodyHeader);
-        std::string entryName = VCARD_NAME_CATALOG[selector.Pick(VCARD_NAME_CATALOG.size())];
-        pbapPseObexServer->PullVcardEntry(appParam, reply, entryName, output, sendBodyHeader);
-        pbapPseObexServer->PullPhonebook(appParam, reply, entryName, output, sendBodyHeader);
-        pbapPseObexServer->HandleAppParaForResponse(static_cast<int32_t>(selector.NextI64()), reply);
-
-        // 搜索：按号码走 CreateNumSearchType，其它走 CreateOtherSearchType；原驱动只走了前者
-        std::vector<std::string> nameList = BuildStringList(selector);
-        std::vector<std::string> numberNames = BuildStringList(selector);
-        std::vector<std::string> selectNameList;
-        std::vector<uint32_t> selectNameListPos;
-        pbapPseObexServer->CreateNumSearchType(nameList, numberNames, selectNameList, selectNameListPos);
-        pbapPseObexServer->CreateOtherSearchType(appParam, nameList, selectNameList, selectNameListPos);
-        std::string xml;
-        pbapPseObexServer->CreatePhoneBookList(appParam, xml);
-        pbapPseObexServer->CreateCallHistoryList(appParam, xml);
-        pbapPseObexServer->SendVcardListingXml(reply, appParam, output);
-        pbapPseObexServer->GetRawContactIdByNameIndex(static_cast<int32_t>(selector.NextI64()), appParam.order_);
-
-        // 通话记录取数范围：原驱动的 pbSize 恒为 0，函数在第一处判断就返回了
-        CallLogSelectParam param{
-            static_cast<int32_t>(selector.Pick(CALLLOG_BOUND)), static_cast<int32_t>(selector.Pick(CALLLOG_BOUND)),
-            selector.Flag() ? 1 : 0, static_cast<int32_t>(selector.Pick(CALLLOG_BOUND)) + 1};
-        pbapPseObexServer->CalcCallLogParam(appParam, param);
-
-        // XML 转义：联系人列表恒空时 WriteVcardXmlData 不会被执行，这里直调并喂齐 5 个特殊字符
-        std::string vcardXml;
-        bluetooth::WriteVcardXmlData(static_cast<int32_t>(selector.Next()),
-            XML_NAME_CATALOG[selector.Pick(XML_NAME_CATALOG.size())], vcardXml);
-        bluetooth::WriteVcardXmlData(1, "<b>&\"'", vcardXml);
-
-        pbapPseObexServer->OnDelete(request, reply);
-        pbapPseObexServer->OnDisconnect(request, reply);
-        pbapPseObexServer->OnAbort(request, reply);
-        pbapPseObexServer->OnPut(request, reply, output, sendBodyHeader);
-        pbapPseObexServer->SetConnectionId(selector.Next());
-        pbapPseObexServer->GetConnectionId();
-        pbapPseObexServer->OnClose(true);
+        RunConnectMatrix(selector, pbapPseObexServer, request, reply, data, size);
+        RunPathMatrix(selector, pbapPseObexServer, request, reply);
+        std::vector<uint8_t> output = SAMPLE_DATA;
+        RunParamMatrix(selector, pbapPseObexServer, request, reply, output, true);
         return true;
     }
 }

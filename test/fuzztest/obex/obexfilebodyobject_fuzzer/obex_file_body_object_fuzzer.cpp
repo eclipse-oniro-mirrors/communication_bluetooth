@@ -16,6 +16,7 @@
 #include <atomic>
 #include <climits>
 #include <cstdio>
+#include <cstdlib>
 #include <future>
 #include <map>
 #include <memory>
@@ -48,6 +49,39 @@ namespace OHOS {
  * (bluetooth::ObexServerTransport, see TestTransportIo).
  */
 
+static constexpr int FDS_PAIR_LEN = 2;
+static constexpr size_t FUZZ_BODY_IO_MIN = 1;
+static constexpr size_t FUZZ_BODY_IO_MAX = 256;
+static constexpr size_t FUZZ_BODY_FILE_DATA_MAX = 1024;
+static constexpr size_t FUZZ_BODY_FILE_READ_MAX = 512;
+static constexpr size_t FUZZ_BODY_FILE_WRITE_MAX = 128;
+
+// Return-value sink: every body-object call below is made for its side effect, the values must be handled.
+volatile size_t g_bodySink = 0;
+
+// Unique temp file in the system temp dir: mkstemp creates it safely, unlink keeps it anonymous.
+FILE *CreateTempFile()
+{
+    char path[] = "/tmp/obex_fuzz_XXXXXX";
+    int fd = mkstemp(path);
+    if (fd < 0) {
+        return nullptr;
+    }
+    (void)unlink(path);
+    FILE *file = fdopen(fd, "w+");
+    if (file == nullptr) {
+        close(fd);
+    }
+    return file;
+}
+
+void CloseTempFile(FILE *file)
+{
+    if (file != nullptr && fclose(file) != 0) {
+        HILOGE("closing the fuzz temp file failed");
+    }
+}
+
 // An fd number that cannot be open in this process: -1, INT_MAX, or the number of a socketpair
 // end that was closed right away. Never a random number: that could hit an fd the runtime uses.
 static constexpr int FUZZ_INVALID_FD_CASES = 3;
@@ -74,7 +108,7 @@ static constexpr uint8_t FUZZ_TRANSPORT_SOCKET_TYPE_COUNT = 3;
 static int PickInvalidFd(FuzzedDataProvider &provider)
 {
     int closedFd = -1;
-    int fds[2] = {-1, -1};
+    int fds[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0) {
         close(fds[0]);
         close(fds[1]);
@@ -97,70 +131,70 @@ void TestSendObjectWithFuzzedFd(FuzzedDataProvider &provider, bluetooth::OppSend
     int fd = PickInvalidFd(provider);
     sendObj.OpenFile(fd);
     sendObj.IsReadFinished();
-    sendObj.GetFileSize();
-    sendObj.GetFileSendSize();
+    g_bodySink += sendObj.GetFileSize();
+    g_bodySink += sendObj.GetFileSendSize();
 
-    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(1, 256);
+    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> readBuf(bufLen, 0);
     sendObj.Read(readBuf.data(), readBuf.size());
     sendObj.IsReadFinished();
     // nullptr buffer edge case: read() returns -1 which is handled by the class
     sendObj.Read(nullptr, bufLen);
 
-    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, 256);
+    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> writeData = provider.ConsumeBytes<uint8_t>(writeLen);
     if (!writeData.empty()) {
-        sendObj.Write(writeData.data(), writeData.size());
+        g_bodySink += sendObj.Write(writeData.data(), writeData.size());
     }
-    sendObj.Close();
+    g_bodySink += static_cast<size_t>(sendObj.Close());
 }
 
 // Fuzz OppSendFileBodyObject with a real temp file: full open/read/finish/close lifecycle.
 void TestSendObjectWithValidFile(FuzzedDataProvider &provider)
 {
-    FILE *tmp = tmpfile();
+    FILE *tmp = CreateTempFile();
     if (tmp == nullptr) {
         return;
     }
-    size_t dataLen = provider.ConsumeIntegralInRange<size_t>(1, 1024);
+    size_t dataLen = provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_FILE_DATA_MAX);
     std::vector<uint8_t> fileData = provider.ConsumeBytes<uint8_t>(dataLen);
     if (fileData.empty() || fwrite(fileData.data(), 1, fileData.size(), tmp) != fileData.size()) {
-        fclose(tmp);
+        CloseTempFile(tmp);
         return;
     }
     fflush(tmp);
     // dup so that the body object owns its own fd; fclose(tmp) keeps the original one
     int validFd = dup(fileno(tmp));
     if (validFd == -1) {
-        fclose(tmp);
+        CloseTempFile(tmp);
         return;
     }
     bluetooth::OppSendFileBodyObject sendObj(validFd, "obex_file_body_fuzz_test");
-    std::vector<uint8_t> readBuf(provider.ConsumeIntegralInRange<size_t>(1, 512), 0);
+    std::vector<uint8_t> readBuf(provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_FILE_READ_MAX), 0);
     while (!sendObj.IsReadFinished()) {
         size_t readSize = sendObj.Read(readBuf.data(), readBuf.size());
         if (readSize == 0) {
             break;
         }
     }
-    (void)sendObj.Read(readBuf.data(), 0);  // zero length
-    sendObj.GetFileSize();
-    sendObj.GetFileSendSize();
+    g_bodySink += sendObj.Read(readBuf.data(), 0);  // zero length
+    g_bodySink += sendObj.GetFileSize();
+    g_bodySink += sendObj.GetFileSendSize();
 
-    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, 128);
+    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, FUZZ_BODY_FILE_WRITE_MAX);
     std::vector<uint8_t> writeData = provider.ConsumeBytes<uint8_t>(writeLen);
     if (!writeData.empty()) {
-        sendObj.Write(writeData.data(), writeData.size());
+        g_bodySink += sendObj.Write(writeData.data(), writeData.size());
     }
-    sendObj.Close();   // closes the dup'ed fd, safe to call twice
-    fclose(tmp);       // closes the original fd
+    g_bodySink += static_cast<size_t>(sendObj.Close());  // closes the dup'ed fd, safe to call twice
+    CloseTempFile(tmp);  // closes the original fd
 }
 
 // Fuzz OppSendFileBodyObject with an empty file: the size check in OpenFile() closes the stream
 // again and every read reports an empty file.
 void TestSendObjectWithEmptyFile()
 {
-    FILE *tmp = tmpfile();
+    FILE *tmp = CreateTempFile();
     if (tmp == nullptr) {
         return;
     }
@@ -168,29 +202,29 @@ void TestSendObjectWithEmptyFile()
     if (validFd != -1) {
         bluetooth::OppSendFileBodyObject sendObj(validFd, "obex_file_body_fuzz_test");
         std::vector<uint8_t> readBuf(FUZZ_EMPTY_FILE_BUF_LEN, 0);
-        (void)sendObj.Read(readBuf.data(), readBuf.size());
-        (void)sendObj.IsReadFinished();
-        (void)sendObj.GetFileSize();
-        (void)sendObj.GetFileSendSize();
+        g_bodySink += sendObj.Read(readBuf.data(), readBuf.size());
+        g_bodySink += sendObj.IsReadFinished() ? 1 : 0;
+        g_bodySink += sendObj.GetFileSize();
+        g_bodySink += sendObj.GetFileSendSize();
     }
-    fclose(tmp);
+    CloseTempFile(tmp);
 }
 
 // Fuzz OppSendFileBodyObject with a pipe: seeking to the end fails, so OpenFile() closes the
 // stream again. The file size stays 0, so Read() returns before it could block on the pipe.
 void TestSendObjectWithNonSeekableFd()
 {
-    int fds[2] = {-1, -1};
+    int fds[FDS_PAIR_LEN] = {-1, -1};
     if (pipe(fds) != 0) {
         return;
     }
     {
         bluetooth::OppSendFileBodyObject sendObj(fds[0], "obex_file_body_fuzz_test");
         std::vector<uint8_t> readBuf(FUZZ_EMPTY_FILE_BUF_LEN, 0);
-        (void)sendObj.Read(readBuf.data(), readBuf.size());
-        (void)sendObj.Read(readBuf.data(), 0);
-        (void)sendObj.IsReadFinished();
-        (void)sendObj.Write(readBuf.data(), readBuf.size());
+        g_bodySink += sendObj.Read(readBuf.data(), readBuf.size());
+        g_bodySink += sendObj.Read(readBuf.data(), 0);
+        g_bodySink += sendObj.IsReadFinished() ? 1 : 0;
+        g_bodySink += sendObj.Write(readBuf.data(), readBuf.size());
     }
     // fds[0] was already closed by the fclose() in OpenFile().
     close(fds[1]);
@@ -242,12 +276,12 @@ void TestTransportIo(FuzzedDataProvider &provider)
 void TestReceiveObject(FuzzedDataProvider &provider)
 {
     bluetooth::OppReceiveFileBodyObject recvObj;
-    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(1, 256);
+    size_t bufLen = provider.ConsumeIntegralInRange<size_t>(FUZZ_BODY_IO_MIN, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> buf(bufLen, 0);
     recvObj.Read(buf.data(), buf.size());
     recvObj.IsReadFinished();
 
-    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, 256);
+    size_t writeLen = provider.ConsumeIntegralInRange<size_t>(0, FUZZ_BODY_IO_MAX);
     std::vector<uint8_t> writeData = provider.ConsumeBytes<uint8_t>(writeLen);
     if (!writeData.empty()) {
         // no OppServiceImpl attached: Write returns 0 immediately (null service branch)
@@ -256,14 +290,14 @@ void TestReceiveObject(FuzzedDataProvider &provider)
     recvObj.Write(nullptr, bufLen);
     recvObj.OpenFile(-1);   // invalid fd short-circuit branch
 
-    FILE *tmp = tmpfile();
+    FILE *tmp = CreateTempFile();
     if (tmp != nullptr) {
         int validFd = dup(fileno(tmp));
         if (validFd != -1) {
             recvObj.OpenFile(validFd);
             recvObj.Write(buf.data(), buf.size());
         }
-        fclose(tmp);
+        CloseTempFile(tmp);
     }
     // destructor performs the single Close()
 }

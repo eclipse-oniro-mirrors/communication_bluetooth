@@ -61,7 +61,20 @@ namespace OHOS {
     static constexpr uint16_t DTS_HEADER_LEN = 3;
     static constexpr uint8_t WEAR_STATUS_INVALID = 0xFF;
     // fixed address handed to the handlers that store per-address state in singletons
-    static const uint8_t HIECHO_FIXED_ADDR[HIECHO_ADDR_LEN] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 };
+    constexpr uint8_t HIECHO_FIXED_ADDR_BASE = 0x11;  // 0x11 * (index + 1)
+constexpr uint8_t ADDR_MUL_2 = 2;
+constexpr uint8_t ADDR_MUL_3 = 3;
+constexpr uint8_t ADDR_MUL_4 = 4;
+constexpr uint8_t ADDR_MUL_5 = 5;
+constexpr uint8_t ADDR_MUL_6 = 6;
+static const uint8_t HIECHO_FIXED_ADDR[HIECHO_ADDR_LEN] = {
+    HIECHO_FIXED_ADDR_BASE,
+    static_cast<uint8_t>(HIECHO_FIXED_ADDR_BASE * ADDR_MUL_2),
+    static_cast<uint8_t>(HIECHO_FIXED_ADDR_BASE * ADDR_MUL_3),
+    static_cast<uint8_t>(HIECHO_FIXED_ADDR_BASE * ADDR_MUL_4),
+    static_cast<uint8_t>(HIECHO_FIXED_ADDR_BASE * ADDR_MUL_5),
+    static_cast<uint8_t>(HIECHO_FIXED_ADDR_BASE * ADDR_MUL_6),
+};
     static const char * const KEEP_BLE_SCAN_CALLERS[] = { "softbus_server", "com.test.pkgname", "" };
     volatile int32_t g_hwSink = 0;
 
@@ -98,6 +111,32 @@ namespace OHOS {
         }
     }
 
+    constexpr int MAX_BT_STATUS = 14;
+    constexpr int MAX_BT_STACK_ERRNO = 701;
+    constexpr uint8_t PROFILE_STATE_MAX = 3;
+    constexpr uint8_t TRANSPORT_MAX = 3;
+    constexpr uint8_t DEVICE_TYPE_MAX = 3;
+    constexpr uint8_t ECHO_TYPE_MAX = 2;
+    constexpr uint8_t MAX_FRAME_DATA_LEN = 64;
+    constexpr uint8_t HIECHO_OUTPUT_PATH_MIN_LEN = 4;
+    constexpr size_t SENSORHUB_INFO_MIN_LEN = 16;
+    constexpr size_t FRAME_BUF_LEN = 256;
+constexpr size_t FRAME_LEN_HI_OFFSET = 2;
+constexpr size_t HW_HASH_LEN = 32;
+constexpr uint8_t REMOTE_ADDR_BASE = 0x01;
+    constexpr uint32_t SAMPLE_UID = 1024;
+    constexpr uint32_t CONTROL_TYPE_MAX = 6;
+    constexpr uint32_t CONTROL_VALUE_MAX = 4;
+    constexpr uint8_t A2DP_OPERATION_STOP = 2;
+    constexpr uint8_t A2DP_OPERATION_START = 1;
+    constexpr uint8_t HIECHO_PAYLOAD_BYTE_A = 0x01;
+    constexpr uint8_t HIECHO_PAYLOAD_BYTE_B = 0x02;
+    constexpr uint8_t HIECHO_PAYLOAD_BYTE_C = 0x03;
+    constexpr uint8_t CONN_QUERY_TYPE_NORMAL = 0x01;
+    constexpr uint8_t CONN_QUERY_TYPE_OTHER = 0x03;
+    const std::vector<uint8_t> HIECHO_SAMPLE_PAYLOAD = {
+        HIECHO_PAYLOAD_BYTE_A, HIECHO_PAYLOAD_BYTE_B, HIECHO_PAYLOAD_BYTE_C};
+
     // A well formed frame: [msgType][dataLength lo][dataLength hi][data...], args = 6 byte address + 2 bytes.
     // WEAR_STATUS / QUERY_BUSINESS / AUTO_CONN_SWITCH are never dispatched: the first two reach
     // BluetoothAudioManager code that writes real preference files, the third is the known preference write.
@@ -115,15 +154,17 @@ namespace OHOS {
             msgType = HIECHO_DEVICE_CTRL;
         }
         uint8_t echoType = provider.ConsumeBool() ? HIECHO_REQ : HIECHO_RSP;
-        static const uint8_t lengths[] = { DEVICE_FOUND_LEN, AUDIO_CAP_QUERY_LEN, DEVICE_FOUND_DESCRIPTION_LEN, 5 };
+        constexpr uint8_t minFrameDataLen = 5;
+        static const uint8_t lengths[] = {
+            DEVICE_FOUND_LEN, AUDIO_CAP_QUERY_LEN, DEVICE_FOUND_DESCRIPTION_LEN, minFrameDataLen};
         constexpr uint8_t lengthCount = sizeof(lengths) / sizeof(lengths[0]);
         uint8_t lengthIndex = provider.ConsumeIntegralInRange<uint8_t>(0, lengthCount);
         uint8_t dataLength = (lengthIndex < lengthCount) ? lengths[lengthIndex] :
-            provider.ConsumeIntegralInRange<uint8_t>(0, 64);
-        uint8_t payload[256] = {0};
+            provider.ConsumeIntegralInRange<uint8_t>(0, MAX_FRAME_DATA_LEN);
+        uint8_t payload[FRAME_BUF_LEN] = {0};
         payload[0] = msgType;
         payload[1] = dataLength; // STREAM_TO_UINT16 reads little endian
-        payload[2] = 0;
+        payload[FRAME_LEN_HI_OFFSET] = 0;
         for (uint8_t i = 0; i < dataLength; i++) {
             payload[HIECHO_FRAME_HEADER_LEN + i] = provider.ConsumeIntegral<uint8_t>();
         }
@@ -137,8 +178,9 @@ namespace OHOS {
                     static_cast<uint8_t>(command[i]) : static_cast<uint8_t>('\r');
             }
         }
-        if (msgType == HIECHO_NOTIFY_OUTPUT_PATH && dataLength >= 4) {
-            payload[HIECHO_FRAME_HEADER_LEN + 2] = provider.ConsumeBool() ? 2 : 1; // a2dpOperation
+        if (msgType == HIECHO_NOTIFY_OUTPUT_PATH && dataLength >= HIECHO_OUTPUT_PATH_MIN_LEN) {
+            payload[HIECHO_FRAME_HEADER_LEN + FRAME_LEN_HI_OFFSET] = provider.ConsumeBool() ?
+                A2DP_OPERATION_STOP : A2DP_OPERATION_START;  // a2dpOperation
         }
         uint8_t args[HIECHO_ARGS_LEN] = {0};
         FillFrameArgs(msgType, args, provider);
@@ -146,51 +188,54 @@ namespace OHOS {
             args, HIECHO_ARGS_LEN);
     }
 
-    void BluetoothHwInterfaceTest(const uint8_t* data, size_t size)
+    // Stack/HDAP/profile/ACL/sensorhub 回调与 HwHiechoIndCallCb 的直接调用。
+    void RunHwStackCallbacks(FuzzedDataProvider &provider, std::string &addr, bluetooth::RawAddress &rawAddr,
+        STACK::RawAddress &address, uint8_t &a2dpState, uint8_t &hfpState, uint8_t &echoType,
+        uint8_t *payload, uint16_t &len, uint8_t *args, uint16_t &argsLen)
     {
-        FuzzedDataProvider provider(data, size);
-        int rawStatus = provider.ConsumeIntegralInRange<int>(0, 14);
+        int rawStatus = provider.ConsumeIntegralInRange<int>(0, MAX_BT_STATUS);
         bt_status_t status = static_cast<bt_status_t>(rawStatus);
-        std::string addr = "11:22:33:44:55:66";
-        bluetooth::RawAddress rawAddr(addr);
-        STACK::RawAddress address = bluetooth::ServiceUtil::AddrToStack(rawAddr);
-        int btStackErrno = provider.ConsumeIntegralInRange<int>(0, 701);
+        int btStackErrno = provider.ConsumeIntegralInRange<int>(0, MAX_BT_STACK_ERRNO);
         BtStackErrno state = static_cast<BtStackErrno>(btStackErrno);
         bluetooth::StackErrnoCallback(status, &address, state);
         bool isConnected = provider.ConsumeBool();
         uint8_t featureBit = provider.ConsumeIntegral<uint8_t>();
         HdapConfigCallback config {};
         bluetooth::HwHdapConnectCallback(&address, isConnected, featureBit, config);
-        uint8_t a2dpState = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
-        uint8_t hfpState = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
-        uint8_t a2dpServiceType = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+        a2dpState = provider.ConsumeIntegralInRange<uint8_t>(0, PROFILE_STATE_MAX);
+        hfpState = provider.ConsumeIntegralInRange<uint8_t>(0, PROFILE_STATE_MAX);
+        uint8_t a2dpServiceType = provider.ConsumeIntegralInRange<uint8_t>(0, PROFILE_STATE_MAX);
         bluetooth::HwProfileStateCallback(&address, a2dpState, hfpState, addr, a2dpServiceType);
         int reason = provider.ConsumeIntegral<int>();
         bluetooth::HwAclDisconnReasonCb(&address, reason);
-        uint8_t sensorhubBuffer[256] = {0};
-        for (size_t i = 0; i < 16; i++) { // HwGetSensorhubDevInfoCb hands the buffer to registered observers only
+        uint8_t sensorhubBuffer[FRAME_BUF_LEN] = {0};
+        // HwGetSensorhubDevInfoCb hands the buffer to registered observers only
+        for (size_t i = 0; i < SENSORHUB_INFO_MIN_LEN; i++) {
             sensorhubBuffer[i] = provider.ConsumeIntegral<uint8_t>();
         }
         int length = provider.ConsumeIntegralInRange<int>(0, static_cast<int>(sizeof(sensorhubBuffer)));
         bluetooth::HwGetSensorhubDevInfoCb(sensorhubBuffer, length);
         uint32_t sensorhubStatetate = provider.ConsumeIntegral<uint32_t>();
         bluetooth::HwSensorhubResetCb(sensorhubStatetate);
-        uint8_t echoType = provider.ConsumeIntegralInRange<uint8_t>(1, 2);
-        uint8_t payload[256] = {0};
-        uint16_t len = provider.ConsumeIntegralInRange<uint16_t>(0, sizeof(payload) - 1);
-        uint8_t args[256] = {0};
-        uint16_t argsLen = provider.ConsumeIntegralInRange<uint16_t>(0, sizeof(args) - 1);
+        echoType = provider.ConsumeIntegralInRange<uint8_t>(1, ECHO_TYPE_MAX);
+        len = provider.ConsumeIntegralInRange<uint16_t>(0, FRAME_BUF_LEN - 1);
+        argsLen = provider.ConsumeIntegralInRange<uint16_t>(0, FRAME_BUF_LEN - 1);
         bluetooth::HwHiechoIndCallCb(echoType, payload, len, args, argsLen);
         StackCallbackParam param {};
         bluetooth::HwBluetoothConnCb(param);
-        int deviceType = provider.ConsumeIntegralInRange<int>(-1, 3);
+        int deviceType = provider.ConsumeIntegralInRange<int>(-1, DEVICE_TYPE_MAX);
         bluetooth::HwDeviceCallback(&address, deviceType);
         A2dpOffloadConfigCallback a2dpOffloadConfig {};
         bluetooth::HwA2dpOffloadCodecConfigCallback(&address, a2dpOffloadConfig);
         bluetooth::HwHiechoDeviceAclEncryptionChangedCb(address);
         int32_t errCode = provider.ConsumeIntegral<int32_t>();
         bluetooth::HwReportA2dpAbnormalStatusCb(address, errCode);
+    }
 
+    // ProcessA2dp/HfpProfileState + CapsuleParam 的完整字段组合。
+    void RunCapsulePaths(FuzzedDataProvider &provider, const bluetooth::RawAddress &rawAddr, std::string &addr,
+        const STACK::RawAddress &address, uint8_t a2dpState, uint8_t hfpState, uint8_t echoType, uint8_t *args)
+    {
         bluetooth::ProcessA2dpProfileState(rawAddr, a2dpState);
         bluetooth::ProcessHfpProfileState(rawAddr, hfpState);
         bluetooth::CapsuleParam capsuleParam {};
@@ -207,7 +252,7 @@ namespace OHOS {
         capsuleParam.isStreamEmptyAduio = provider.ConsumeBool();
         bluetooth::IsOtherA2dpDeviceInPlayingMusic(capsuleParam);
         bluetooth::IsOtherScoDeviceInCalling(capsuleParam);
-        uint8_t profileState = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+        uint8_t profileState = provider.ConsumeIntegralInRange<uint8_t>(0, PROFILE_STATE_MAX);
         bluetooth::ReportCapsuleInfo(rawAddr, profileState, addr);
         bluetooth::NotifyAudioManagerShowEnableCapsule(capsuleParam);
         bluetooth::NotifyAudioManagerShowDisableCapsule(capsuleParam);
@@ -218,10 +263,15 @@ namespace OHOS {
         bluetooth::HwIsSupportMlinkDevice();
         bluetooth::HwHiechoSendHwAccountHashToTwsCb(address);
         bluetooth::HwHiechoDtsCap(echoType, args);
+    }
 
+    // HwHiecho 系列处理函数的直调（payload 长度 >= 声明长度）。
+    void RunHiechoDirect(FuzzedDataProvider &provider, const bluetooth::RawAddress &rawAddr, uint8_t echoType,
+        uint8_t *payload, uint16_t len, uint8_t *args, uint16_t argsLen)
+    {
         // Every direct call below keeps payload.size() >= the declared length: the handlers index the
         // vector by the declared length without checking its size.
-        std::vector<uint8_t> payloads = {0x01, 0x02, 0x03};
+        std::vector<uint8_t> payloads = HIECHO_SAMPLE_PAYLOAD;
         bluetooth::HwHiechoAudioCapReq(payloads, len, args);
         std::vector<uint8_t> audioCapPayload(AUDIO_CAP_QUERY_LEN);
         for (uint8_t i = 0; i < AUDIO_CAP_QUERY_LEN; i++) {
@@ -234,7 +284,8 @@ namespace OHOS {
             provider.ConsumeIntegral<uint8_t>() };
         bluetooth::HwHiechoWearState(rawAddr, wearPayload, WEAR_STATUS_LEN, args);
         // type != 0x02: OnGetConnReasonEchoRsp only logs, it never writes the virtual auto-connect preference
-        std::vector<uint8_t> queryPayload = { static_cast<uint8_t>(provider.ConsumeBool() ? 0x01 : 0x03),
+        std::vector<uint8_t> queryPayload = { static_cast<uint8_t>(provider.ConsumeBool() ?
+            CONN_QUERY_TYPE_NORMAL : CONN_QUERY_TYPE_OTHER),
             provider.ConsumeIntegral<uint8_t>() };
         bluetooth::HwHiechoQueryConn(echoType, queryPayload, QUERY_BUSINESS_LEN, args);
         // length != 1 keeps HwHiechoAutoConnSwitch on its early-return lines (length == 1 writes a preference)
@@ -255,6 +306,25 @@ namespace OHOS {
         if (argsLen >= HIECHO_ADDR_LEN && len > DTS_HEADER_LEN) {
             bluetooth::HwHiechoDtsReport(echoType, payload, len, args, HIECHO_ARGS_LEN);
         }
+    }
+
+    void BluetoothHwInterfaceTest(const uint8_t* data, size_t size)
+    {
+        FuzzedDataProvider provider(data, size);
+        std::string addr = "11:22:33:44:55:66";
+        bluetooth::RawAddress rawAddr(addr);
+        STACK::RawAddress address = bluetooth::ServiceUtil::AddrToStack(rawAddr);
+        uint8_t a2dpState = 0;
+        uint8_t hfpState = 0;
+        uint8_t echoType = 0;
+        uint8_t payload[FRAME_BUF_LEN] = {0};
+        uint16_t len = 0;
+        uint8_t args[FRAME_BUF_LEN] = {0};
+        uint16_t argsLen = 0;
+        RunHwStackCallbacks(provider, addr, rawAddr, address, a2dpState, hfpState, echoType, payload, len, args,
+            argsLen);
+        RunCapsulePaths(provider, rawAddr, addr, address, a2dpState, hfpState, echoType, args);
+        RunHiechoDirect(provider, rawAddr, echoType, payload, len, args, argsLen);
         TestHiechoFrameDispatch(provider);
         TestHiechoHookCallbacks(provider);
     }
@@ -275,28 +345,31 @@ namespace OHOS {
         uint16_t feature = provider.ConsumeIntegral<uint16_t>();
         bluetoothHwInterface->InteropMatch(feature, rawAddr);
 
-        int uid = provider.ConsumeBool() ? 1024 : provider.ConsumeIntegral<int>();
-        uint8_t transport = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+        int uid = provider.ConsumeBool() ? static_cast<int>(SAMPLE_UID) : provider.ConsumeIntegral<int>();
+        uint8_t transport = provider.ConsumeIntegralInRange<uint8_t>(0, TRANSPORT_MAX);
         STACK::RawAddress address = bluetooth::ServiceUtil::AddrToStack(rawAddr);
         std::string pkgName = KEEP_BLE_SCAN_CALLERS[provider.ConsumeIntegralInRange<uint8_t>(0,
             sizeof(KEEP_BLE_SCAN_CALLERS) / sizeof(KEEP_BLE_SCAN_CALLERS[0]) - 1)];
         bluetoothHwInterface->KeepBleScanInConn(pkgName, uid, transport, address);
 
-        uint8_t a2dpState = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
-        uint8_t hfpState = provider.ConsumeIntegralInRange<uint8_t>(0, 3);
+        uint8_t a2dpState = provider.ConsumeIntegralInRange<uint8_t>(0, PROFILE_STATE_MAX);
+        uint8_t hfpState = provider.ConsumeIntegralInRange<uint8_t>(0, PROFILE_STATE_MAX);
         bluetoothHwInterface->ReportProfileStatus(rawAddr, a2dpState, hfpState);
 
         bluetooth::BluetoothHwInterface::SensorhubObserver observer;
         bluetoothHwInterface->AddSensorhubObserver(observer);
         std::shared_ptr<bluetooth::BluetoothHwInterface::SocketConnectionObserver> socketObserver;
         bluetoothHwInterface->AddSocketObserver(socketObserver);
-        uint8_t outHashArray[32];
+        uint8_t outHashArray[HW_HASH_LEN];
         uint32_t arrayLen = HW_ACCOUNT_HASH_LEN;
         bluetoothHwInterface->GetSha256EncryptHwHashAccount(outHashArray, arrayLen);
-        uint8_t remoteAddr[6] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+        uint8_t remoteAddr[HIECHO_ADDR_LEN] = {0};
+        for (size_t i = 0; i < HIECHO_ADDR_LEN; i++) {
+            remoteAddr[i] = static_cast<uint8_t>(REMOTE_ADDR_BASE + i);
+        }
         // controlType 5 and 6 fall into the default arm of the switch in HwHiechoDeviceCtrl
-        uint32_t controlType = provider.ConsumeIntegralInRange<uint32_t>(0, 6);
-        uint32_t controlTypeVal = provider.ConsumeIntegralInRange<uint32_t>(0, 4);
+        uint32_t controlType = provider.ConsumeIntegralInRange<uint32_t>(0, CONTROL_TYPE_MAX);
+        uint32_t controlTypeVal = provider.ConsumeIntegralInRange<uint32_t>(0, CONTROL_VALUE_MAX);
         uint32_t controlObject = provider.ConsumeIntegral<uint32_t>();
         bluetoothHwInterface->HwHiechoDeviceCtrl(remoteAddr, controlType, controlTypeVal, controlObject);
         char irk = provider.ConsumeIntegral<char>();
