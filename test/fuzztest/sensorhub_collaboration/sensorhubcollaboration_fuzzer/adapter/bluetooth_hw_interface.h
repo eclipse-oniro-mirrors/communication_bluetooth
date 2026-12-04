@@ -78,6 +78,8 @@ private:
 
 void HwSensorhubCollaborationCb(const std::vector<uint8_t> &notifyValue);
 
+void HwSensorhubResetCb(uint32_t state);
+
 }  // namespace bluetooth
 }  // namespace OHOS
 
