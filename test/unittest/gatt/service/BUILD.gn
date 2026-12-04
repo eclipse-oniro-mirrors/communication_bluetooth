@@ -359,6 +359,62 @@ ohos_unittest("btfw_ble_central_manager_server_test") {
   }
 }
 
+ohos_unittest("btfw_ble_central_manager_server_public_test") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+    debug = false
+    blocklist = "./libbt_gatt_service_blocklist.txt"
+  }
+  cflags_cc = ["-Wno-return-type-c-linkage",]
+  sources = [
+    "ble_central_manager_server_public_test.cpp",
+  ]
+
+  configs = [
+    ":module_private_config",
+    "${bluetooth_config_path}:feature_flags",
+    ]
+  configs += [ "${bluetooth_unittest_utils_path}:unittest_utils_config" ]
+
+  deps = [
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
+    "${bluetooth_unittest_utils_path}:unittest_utils_static",
+    "$PART_DIR/service:btservice_static",
+    "$PART_DIR/server:bluetooth_server_static",
+    "$PART_DIR/ipc:bt_service_ipc",
+    "//foundation/communication/bluetooth/services/bluetooth/stack_interface:stack_interface",
+    "//foundation/communication/bluetooth/services/bluetooth/vendor_interface:vendor_interface",
+  ]
+
+  external_deps = [
+    "common_event_service:cesfwk_innerkits",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "resource_management:global_resmgr",
+    "access_token:libaccesstoken_sdk",
+    "safwk:system_ability_fwk",
+    "eventhandler:libeventhandler",
+    "hisysevent:libhisysevent",
+    "hitrace:hitrace_meter",
+    "samgr:samgr_proxy",
+    "init:libbegetutil",
+    "wifi:wifi_sdk",
+  ]
+
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+  if (bluetooth_resourceschedule) {
+    external_deps += [ "resource_schedule_service:ressched_client" ]
+  }
+}
+
 ohos_unittest("btfw_ble_advertiser_server_unit_test") {
   module_out_path = module_output_path
   sanitize = {
