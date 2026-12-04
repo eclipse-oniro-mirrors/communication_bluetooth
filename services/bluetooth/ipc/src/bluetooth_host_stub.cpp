@@ -207,11 +207,17 @@ BluetoothHostStub::BluetoothHostStub()
 BluetoothHostStub::~BluetoothHostStub()
 {}
 
+static constexpr uint32_t REMOVE_PAIR_HICOLLIE_TIMEOUT_SECOND = 40;
+
 int32_t BluetoothHostStub::OnRemoteRequest(
     uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option)
 {
     std::string name = "BluetoothHost ipcCode: " + std::to_string(code);
-    BtHicollieAdapter hicollie(name);
+    uint32_t timeout = BtHicollieAdapter::TIMEOUT_SECOND_DEFAULT;
+    if (code == static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_REMOVE_PAIR)) {
+        timeout = REMOVE_PAIR_HICOLLIE_TIMEOUT_SECOND;
+    }
+    BtHicollieAdapter hicollie(name, timeout);
     CHECK_PERMISSION_AND_EXECUTE_FUNC_RETURN(BluetoothHostStub);
 }
 

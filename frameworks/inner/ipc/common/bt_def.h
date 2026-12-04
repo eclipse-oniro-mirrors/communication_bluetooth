@@ -2012,7 +2012,7 @@ enum class HfpFeatureType {
 
 enum DialogBoxType {
     BLUETOOTH_SWITCH = 0,
-    CANCEL_PAIR = 1,
+    BLUETOOTH_UNPAIR = 1,
 };
 
 enum SetAdvDataType : int32_t {

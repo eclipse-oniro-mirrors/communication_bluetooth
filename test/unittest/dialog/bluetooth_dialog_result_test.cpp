@@ -132,7 +132,7 @@ HWTEST_F(DialogResultTest, dialog_result_006, TestSize.Level1)
     g_dialogResult->SetDialogResult(false);
     // CANCEL_PAIR notify should not affect switch state
     g_dialogResult->NotifyBluetoothSwitchDialogResult(
-        static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR), true);
+        static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), true);
     EXPECT_FALSE(g_dialogResult->GetIsDialogResultReceived());
     // BLUETOOTH_SWITCH notify should flip switch state
     g_dialogResult->NotifyBluetoothSwitchDialogResult(
@@ -156,7 +156,7 @@ HWTEST_F(DialogResultTest, dialog_result_007, TestSize.Level1)
         static_cast<uint32_t>(DialogBoxType::BLUETOOTH_SWITCH), true);
     // CANCEL_PAIR type should update internal state without crash
     g_dialogResult->NotifyCancelPairDialogResult(
-        static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR), false);
+        static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), false);
     EXPECT_TRUE(g_dialogResult != nullptr);
     HILOGI("dialog_result_007 end");
 }

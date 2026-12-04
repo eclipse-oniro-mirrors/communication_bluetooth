@@ -48,7 +48,8 @@ enum BluetoothState: i32 {
 }
 
 enum DialogType: i32 {
-    BLUETOOTH_SWITCH = 0
+    BLUETOOTH_SWITCH = 0,
+    BLUETOOTH_UNPAIR = 1
 }
 
 struct NotifyDialogResultParams {

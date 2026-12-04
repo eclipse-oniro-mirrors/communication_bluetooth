@@ -93,7 +93,7 @@ void DialogResult::NotifyBluetoothSwitchDialogResult(uint32_t dialogType, bool d
 void DialogResult::NotifyCancelPairDialogResult(uint32_t dialogType, bool dialogResult)
 {
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
-    if (dialogType == static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR)) {
+    if (dialogType == static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR)) {
         isCancelPairDialogResultReceived_ = true; // dialog result is received
         cancelPairDialogResult_ = dialogResult;
         HILOGI("[DialogResult] cancelPairDialogResult_ is %{public}d", cancelPairDialogResult_);
@@ -112,7 +112,8 @@ int32_t DialogResult::HandleCancelPairDialogResult(void)
     std::string callingName = PermissionManager::GetCallingName();
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
     if (!isCancelPairDialogResultReceived_) {
-        HILOGI("[DialogResult] No cancel pair dialog result within %{public}d milliseconds", DIALOG_RESULT_DELAY_MS);
+        HILOGI("[DialogResult] No cancel pair dialog result within %{public}d milliseconds",
+            CANCEL_PAIR_DIALOG_RESULT_DELAY_MS);
         BtChrUeManager::GetInstance()->WriteSwitchDialogResultUe(UE_COMMON_SCENE_CASE3,
             UE_COMMON_SCENE_CASE2, callingName);
         return BT_ERR_DIALOG_FOR_USER_NOT_RESPOND;
@@ -136,7 +137,8 @@ void DialogResult::WaitCancelPairDialogResultComplete(void)
         return;
     }
     // waiting for the cancel pair dialog result to be received or timed out
-    if (!cancelPairDialogConditionVariable_.wait_for(lock, std::chrono::milliseconds(DIALOG_RESULT_DELAY_MS),
+    if (!cancelPairDialogConditionVariable_.wait_for(lock,
+        std::chrono::milliseconds(CANCEL_PAIR_DIALOG_RESULT_DELAY_MS),
         [this]() { return isCancelPairDialogResultReceived_; })) {
         HILOGW("get cancel pair dialog result failed");
         return;

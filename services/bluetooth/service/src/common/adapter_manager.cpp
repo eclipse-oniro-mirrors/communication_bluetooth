@@ -897,7 +897,7 @@ int32_t AdapterManager::NotifyDialogResult(uint32_t dialogType, bool dialogResul
         dialogType, dialogResult);
     if (dialogType == static_cast<uint32_t>(DialogBoxType::BLUETOOTH_SWITCH)) {
         dialogResult_->NotifyBluetoothSwitchDialogResult(dialogType, dialogResult);
-    } else if (dialogType == static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR)) {
+    } else if (dialogType == static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR)) {
         dialogResult_->NotifyCancelPairDialogResult(dialogType, dialogResult);
     } else {
         HILOGE("[ADAPTER_MANAGER]Unknown dialog type.");
