@@ -90,10 +90,10 @@ constexpr size_t AIRTIME_TEST_HEX_MASK = 0x0F;
 
 std::string MakeCacheAddr(size_t index)
 {
-    static const char HEX_DIGITS[] = "0123456789ABCDEF";
+    static const char hexDigits[] = "0123456789ABCDEF";
     std::string addr = "11:22:33:44:55:";
-    addr.push_back(HEX_DIGITS[(index >> AIRTIME_TEST_HEX_SHIFT) & AIRTIME_TEST_HEX_MASK]);
-    addr.push_back(HEX_DIGITS[index & AIRTIME_TEST_HEX_MASK]);
+    addr.push_back(hexDigits[(index >> AIRTIME_TEST_HEX_SHIFT) & AIRTIME_TEST_HEX_MASK]);
+    addr.push_back(hexDigits[index & AIRTIME_TEST_HEX_MASK]);
     return addr;
 }
 

@@ -517,7 +517,7 @@ void BtChrUeManager::WriteContactsSynStatusRecordUe(const std::string &pbapConne
     params.push_back(BtChrEventParam("SYNCSTARTTIME", syncStart));
     params.push_back(BtChrEventParam("SYNCENDTIME", syncEnd));
     params.push_back(BtChrEventParam("PBAPCLIENTDISCONNECTED", pbapDisconnected));
-    BtChrUeEventWrite(CHR_UE_CONTACTS_SYN_STATUS_RECORD, params);
+    BtChrCarUeEventWrite(CHR_UE_CONTACTS_SYN_STATUS_RECORD, params);
 }
 
 #ifdef BLUETOOTH_CAR_POLICY_FEATURE

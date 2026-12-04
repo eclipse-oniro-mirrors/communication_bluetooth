@@ -392,7 +392,7 @@ void BluetoothBleAdvertiserServer::TryCacheAdvPkgName(int32_t advHandle, const s
     int32_t pid = IPCSkeleton::GetCallingPid();
     int32_t uid = IPCSkeleton::GetCallingAppUid();
     if (pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
-        BtChr2g4BleAdvPkgNameSet(advHandle, callingName);
+        BtChrUe2g4BleAdvPkgNameSet(advHandle, callingName);
     } else {
         HILOGW("skip airtime pkg name, advHandle:%{public}d is not owned by caller", advHandle);
     }
@@ -441,7 +441,7 @@ int BluetoothBleAdvertiserServer::EnableAdvertising(uint8_t advHandle, uint16_t 
     int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
     CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     if (!pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
         return BT_ERR_INVALID_PARAM;
     }
@@ -456,7 +456,7 @@ int BluetoothBleAdvertiserServer::DisableAdvertising(uint8_t advHandle)
 {
     HILOGI("advHandle: %{public}d", advHandle);
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     if (!pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
         return BT_ERR_INVALID_PARAM;
     }
@@ -470,7 +470,7 @@ int BluetoothBleAdvertiserServer::DisableAdvertising(uint8_t advHandle)
 int BluetoothBleAdvertiserServer::StopAdvertising(int32_t advHandle)
 {
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     if (!pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
         return BT_ERR_INVALID_PARAM;
     }
@@ -505,7 +505,7 @@ void BluetoothBleAdvertiserServer::Close(int32_t advHandle)
 void BluetoothBleAdvertiserServer::RegisterBleAdvertiserCallback(const sptr<IBluetoothBleAdvertiseCallback> &callback)
 {
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("pid: %{public}d, uid: %{public}d, callingName: %{public}s", pid, uid, callingName.c_str());
 

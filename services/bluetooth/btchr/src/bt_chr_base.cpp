@@ -333,7 +333,8 @@ void BtChrBaseReleaseAll(const std::vector<std::string> &notClearAddrs)
     BtChrReleaseMap(g_btChrEventMap, notClearAddrs, BT_CHR_EVENT_MAP);
 }
 
-void BtChrUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam>& params)
+static void WriteUeEvent(const char *domain, const std::string& eventName,
+    std::vector<BtChrEventParam>& params)
 {
     HITRACE_METER(BT_TRACE_TAG);
     HILOGD("eventName: %{public}s, params size: %{public}zu", eventName.c_str(), params.size());
@@ -356,32 +357,18 @@ void BtChrUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam
     }
     HiSysEventParam eventParamArr[hiSysEventParams.size()];
     std::copy(hiSysEventParams.begin(), hiSysEventParams.end(), eventParamArr);
-    OH_HiSysEvent_Write(
-        "BLUETOOTH_UE", eventName.c_str(), HISYSEVENT_BEHAVIOR, eventParamArr, hiSysEventParams.size());
+    OH_HiSysEvent_Write(domain, eventName.c_str(), HISYSEVENT_BEHAVIOR, eventParamArr,
+        hiSysEventParams.size());
+}
+
+void BtChrUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam>& params)
+{
+    WriteUeEvent("BLUETOOTH_UE", eventName, params);
 }
 
 void BtChrCarUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam>& params)
 {
-    HITRACE_METER(BT_TRACE_TAG);
-    HILOGD("eventName: %{public}s, params size: %{public}zu", eventName.c_str(), params.size());
-    CarKey::RecordWalletChr(eventName, params);
-    // Ue event common Parameters
-    params.push_back(BtChrEventParam("PNAMEID", "Bluetooth"));
-    params.push_back(BtChrEventParam("PVERSIONID", "1.0"));
-    std::vector<HiSysEventParam> hiSysEventParams;
-    std::vector<std::vector<char*>> strArrayStorage;
-    convertToHiSysEventParams(params, hiSysEventParams, strArrayStorage);
-    size_t strArrayIdx = 0;
-    for (auto& hp : hiSysEventParams) {
-        if (hp.t == HISYSEVENT_STRING_ARRAY) {
-            hp.v.array = strArrayStorage[strArrayIdx].data();
-            strArrayIdx++;
-        }
-    }
-    HiSysEventParam eventParamArr[hiSysEventParams.size()];
-    std::copy(hiSysEventParams.begin(), hiSysEventParams.end(), eventParamArr);
-    OH_HiSysEvent_Write(
-        "CAR_BLUETOOTH_UE", eventName.c_str(), HISYSEVENT_BEHAVIOR, eventParamArr, hiSysEventParams.size());
+    WriteUeEvent("CAR_BLUETOOTH_UE", eventName, params);
 }
 
 void BtChrStaticticsEventWrite(uint8_t eventType, const std::string& eventValue)
