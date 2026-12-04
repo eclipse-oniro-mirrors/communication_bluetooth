@@ -412,5 +412,168 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetBleMacByBrMacInner_00200, TestSize
     EXPECT_EQ(ret, BT_ERR_IPC_TRANS_FAILED);
     HILOGI("HostStub_ModuleTest_GetBleMacByBrMacInner_00200 end");
 }
+
+/**
+ * @tc.number: GetRemoteServicesInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteServicesInner_Truncated_00100
+ * @tc.desc: A parcel without the address string is rejected before the device is queried
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteServicesInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetRemoteServicesInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badAddress;
+    badAddress.WriteString("bad");
+    EXPECT_EQ(hostServer->GetRemoteServicesInner(badAddress, reply), BT_ERR_INVALID_PARAM);
+
+    MessageParcel partial;
+    partial.WriteInt32(16);
+    EXPECT_EQ(hostServer->GetRemoteServicesInner(partial, reply), BT_ERR_IPC_TRANS_FAILED);
+}
+
+/**
+ * @tc.number: StartRemoteSdpSearchInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_StartRemoteSdpSearchInner_Truncated_00100
+ * @tc.desc: Address present but uuid missing or malformed is rejected
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_StartRemoteSdpSearchInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badUuid;
+    badUuid.WriteString("11:22:33:44:55:66");
+    badUuid.WriteString("not-a-uuid");
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(badUuid, reply), BT_ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.number: GetRemoteDeviceInfoInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteDeviceInfoInner_Truncated_00100
+ * @tc.desc: Missing address or missing info type must fail before filling the reply
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteDeviceInfoInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetRemoteDeviceInfoInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->GetRemoteDeviceInfoInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+}
+
+/**
+ * @tc.number: SetDevicePinInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_SetDevicePinInner_Truncated_00100
+ * @tc.desc: Address without pin is rejected as a transfer failure
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_SetDevicePinInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->SetDevicePinInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->SetDevicePinInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+}
+
+/**
+ * @tc.number: GetBrAddressByBleAddressInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetBrAddressByBleAddressInner_Truncated_00100
+ * @tc.desc: Empty and malformed BLE address are rejected independently
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetBrAddressByBleAddressInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetBrAddressByBleAddressInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badAddress;
+    badAddress.WriteString("bad");
+    EXPECT_EQ(hostServer->GetBrAddressByBleAddressInner(badAddress, reply), BT_ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.number: GetBleMacByBrMacInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetBleMacByBrMacInner_Truncated_00100
+ * @tc.desc: Empty and malformed BR address are rejected independently
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetBleMacByBrMacInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetBleMacByBrMacInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badAddress;
+    badAddress.WriteString("bad");
+    EXPECT_EQ(hostServer->GetBleMacByBrMacInner(badAddress, reply), BT_ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.number: SetCallingPackageNameInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_SetCallingPackageNameInner_Truncated_00100
+ * @tc.desc: Address and package name are both required; a complete pair is accepted
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_SetCallingPackageNameInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->SetCallingPackageNameInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->SetCallingPackageNameInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel complete;
+    complete.WriteString("11:22:33:44:55:66");
+    complete.WriteString("com.example.bluetooth");
+    EXPECT_EQ(hostServer->SetCallingPackageNameInner(complete, reply), BT_NO_ERROR);
+}
+
+/**
+ * @tc.number: GetVirtualAddressByHashInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetVirtualAddressByHashInner_Truncated_00100
+ * @tc.desc: Hash type is validated before the hash value, and both failures are distinguishable
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(data, reply), BT_ERR_INTERNAL_ERROR);
+
+    MessageParcel typeOnly;
+    typeOnly.WriteInt32(0);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(typeOnly, reply), BT_ERR_INTERNAL_ERROR);
+
+    MessageParcel shortHash;
+    shortHash.WriteInt32(0);
+    shortHash.WriteString("abc");
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(shortHash, reply), BT_ERR_PARAM_NOT_COMPLIANT);
+
+    MessageParcel badType;
+    badType.WriteInt32(1);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(badType, reply), BT_ERR_PARAM_NOT_COMPLIANT);
+}
+
+/**
+ * @tc.number: IsProfileExistInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_IsProfileExistInner_Truncated_00100
+ * @tc.desc: A missing profile name is reported as an internal read error
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_IsProfileExistInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->IsProfileExistInner(data, reply), BT_ERR_INTERNAL_ERROR);
+}
 }
 }
