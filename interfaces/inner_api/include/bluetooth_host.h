@@ -982,6 +982,8 @@ public:
      */
     bool IsBluetoothSupported();
 
+    bool IsBluetoothSystemAbilityOn() const;
+
     /**
      * @brief set the package name of calling app which is pairing or connecting remote bluetooth device.
      *

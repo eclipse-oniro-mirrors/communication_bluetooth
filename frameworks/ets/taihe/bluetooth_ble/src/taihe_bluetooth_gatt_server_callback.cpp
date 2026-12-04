@@ -33,7 +33,8 @@ TaiheGattServerCallback::TaiheGattServerCallback()
         STR_BT_GATT_SERVER_CALLBACK_DESCRIPTOR_WRITE,
         STR_BT_GATT_SERVER_CALLBACK_CONNECT_STATE_CHANGE,
         STR_BT_GATT_SERVER_CALLBACK_MTU_CHANGE,
-        STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE},
+        STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE,
+        STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE},
         "bluetoothBleGattServer_taihe")
 {}
 
@@ -82,6 +83,19 @@ void TaiheGattServerCallback::OnCharacteristicWriteRequest(const BluetoothRemote
     auto &module = eventSubscribe_.GetModule<void(::ohos::bluetooth::ble::CharacteristicWriteRequest const&)
         >(STR_BT_GATT_SERVER_CALLBACK_CHARACTERISTIC_WRITE);
     module.PublishEvent(request);
+}
+
+void TaiheGattServerCallback::OnCongestionChanged(const BluetoothRemoteDevice &device, bool congested)
+{
+    HILOGI("enter, remote device address: %{public}s, congested: %{public}d",
+        GET_ENCRYPT_ADDR(device), static_cast<int>(congested));
+    ::ohos::bluetooth::ble::CongestionChangeState changeState{
+        taihe::string(device.GetDeviceAddr()),
+        congested
+    };
+    auto &module = eventSubscribe_.GetModule<void(::ohos::bluetooth::ble::CongestionChangeState const&)
+        >(STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE);
+    module.PublishEvent(changeState);
 }
 
 void TaiheGattServerCallback::OnConnectionStateUpdate(const BluetoothRemoteDevice &device, int state)

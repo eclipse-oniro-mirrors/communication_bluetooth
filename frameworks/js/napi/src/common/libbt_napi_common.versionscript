@@ -288,6 +288,7 @@
     _ZTVN4OHOS9Bluetooth30NapiNativeSyncStateChangeParamE;
     _ZTVN4OHOS9Bluetooth32NapiNativeOppTransferInformationE;
     _ZTVN4OHOS9Bluetooth34NapiNativeDiscoveryInfoResultArrayE;
+    *NapiNativeCongestionState*;
     __cfi_check;
     _fini;
     _init;

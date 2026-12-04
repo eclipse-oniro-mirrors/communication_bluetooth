@@ -35,8 +35,15 @@ public:
     void SendResponse(ohos::bluetooth::ble::ServerResponse serverResponse);
     uintptr_t NotifyCharacteristicChangedPromise(taihe::string_view deviceId,
         const ohos::bluetooth::ble::NotifyCharacteristic &notifyCharacteristic);
+    uintptr_t NotifyCharacteristicChangedCongestionPromise(taihe::string_view deviceId,
+        const ohos::bluetooth::ble::NotifyCharacteristic &notifyCharacteristic, bool isCongestionReportEnabled);
     void NotifyCharacteristicChangedAsync(taihe::string_view deviceId,
         const ohos::bluetooth::ble::NotifyCharacteristic &notifyCharacteristic, uintptr_t callback);
+    void OnCongestionChange(
+        ::taihe::callback_view<void(::ohos::bluetooth::ble::CongestionChangeState const& data)> callback);
+    void OffCongestionChange(
+        ::taihe::optional_view<::taihe::callback<
+            void(::ohos::bluetooth::ble::CongestionChangeState const& data)>> callback);
     void OnBlePhyUpdate(::taihe::callback_view<void(::ohos::bluetooth::ble::PhyValue const& data)> callback);
     void OffBlePhyUpdate(
         ::taihe::optional_view<::taihe::callback<void(::ohos::bluetooth::ble::PhyValue const& data)>> callback);

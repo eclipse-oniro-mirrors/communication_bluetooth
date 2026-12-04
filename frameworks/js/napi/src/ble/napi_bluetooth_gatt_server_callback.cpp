@@ -34,7 +34,8 @@ NapiGattServerCallback::NapiGattServerCallback()
         STR_BT_GATT_SERVER_CALLBACK_DESCRIPTOR_WRITE,
         STR_BT_GATT_SERVER_CALLBACK_CONNECT_STATE_CHANGE,
         STR_BT_GATT_SERVER_CALLBACK_MTU_CHANGE,
-        STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE},
+        STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE,
+        STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE},
         BT_MODULE_NAME)
 {}
 
@@ -119,6 +120,14 @@ void NapiGattServerCallback::OnMtuUpdate(const BluetoothRemoteDevice &device, in
         GET_ENCRYPT_ADDR(device), mtu);
     auto nativeObject = std::make_shared<NapiNativeInt>(mtu);
     eventSubscribe_.PublishEvent(STR_BT_GATT_SERVER_CALLBACK_MTU_CHANGE, nativeObject);
+}
+
+void NapiGattServerCallback::OnCongestionChanged(const BluetoothRemoteDevice &device, bool congested)
+{
+    HILOGI("enter, remote device address: %{public}s, congested: %{public}d",
+        GET_ENCRYPT_ADDR(device), static_cast<int>(congested));
+    auto nativeObject = std::make_shared<NapiNativeCongestionState>(device.GetDeviceAddr(), congested);
+    eventSubscribe_.PublishEvent(STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE, nativeObject);
 }
 
 void NapiGattServerCallback::OnNotificationCharacteristicChanged(const BluetoothRemoteDevice &device, int ret)

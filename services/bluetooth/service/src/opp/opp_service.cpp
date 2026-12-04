@@ -155,7 +155,7 @@ int OppService::SendFile(const RawAddress &device, const std::vector<IOppTransfe
         .addr = device.GetAddress(),
         .filePaths = filePaths,
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     if (!ControlInterceptIsAllowedOppWrite(msg)) {
         return RET_NO_SUPPORT;
@@ -232,7 +232,7 @@ void OppService::LoadOppServiceManagerInterfaceLib(void)
         ControlInterceptMessage msg {
             .addr = addr,
             .pid = IPCSkeleton::GetCallingPid(),
-            .uid = IPCSkeleton::GetCallingUid(),
+            .uid = IPCSkeleton::GetCallingAppUid(),
         };
         return ControlInterceptIsAllowedOppRead(msg);
     };

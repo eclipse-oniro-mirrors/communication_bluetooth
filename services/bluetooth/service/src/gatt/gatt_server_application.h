@@ -26,8 +26,8 @@
 #include "igatt_api.h"
 #include "gatt_data.h"
 #include "gatt_service_base.h"
+#include "gatt_sync_result.h"
 #include "interface_profile_gatt_server.h"
-#include "semaphore_utils.h"
 #include "service_util.h"
 
 namespace OHOS {
@@ -52,7 +52,7 @@ public:
     void ClearServices(void);
     void NotifyClient(const RawAddress &addr, uint16_t handle, std::vector<uint8_t> value);
     void NotifyClientNoCfm(const RawAddress &addr, uint16_t handle, std::vector<uint8_t> value,
-        const std::shared_ptr<utility::Semaphore> &semaphore);
+        const std::shared_ptr<GattSyncResult> &result);
     void RespondCharacteristicRead(const RawAddress &addr, uint16_t handle, std::vector<uint8_t> value, int ret);
     void RespondCharacteristicWrite(const RawAddress &addr, uint16_t handle, int ret);
     void RespondDescriptorRead(const RawAddress &addr, uint16_t handle, std::vector<uint8_t> value, int ret);
@@ -109,6 +109,7 @@ public:
         int offset, bool needRsp, bool isPrep, std::vector<uint8_t> value) override;
     void RequestExecWriteCallback(int connId, int transId, const STACK::RawAddress &bda, int execWrite) override;
     void IndicationSentCallback(int connId, int status) override;
+    void CongestionCallback(int connId, bool congested) override;
     void MtuChangedCallback(int connId, int mtu) override;
     void ConnUpdatedCallback(int connId, uint16_t interval, uint16_t latency, uint16_t timeout,
         uint8_t status) override;
@@ -161,8 +162,9 @@ private:
         uint16_t notifyHandle;
         GattDevice device;
         GattLongValue longValue;
-        // Used for notify no confirm sync
-        std::shared_ptr<utility::Semaphore> notifyNoCfmSem {nullptr};
+        // Caches the IndicationSentCallback result of a no-confirm notify, so the
+        // caller can wait on the callback and read its GATT status.
+        std::shared_ptr<GattSyncResult> notifyNoCfmResult {nullptr};
     };
 
     inline bool IsValidConnId(int connId) const

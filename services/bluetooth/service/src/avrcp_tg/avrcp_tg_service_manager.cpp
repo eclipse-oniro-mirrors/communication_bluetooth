@@ -72,7 +72,7 @@ void AvrcpServiceManager::Connect(const RawAddress &rawAddr)
     ControlInterceptMessage msg {
         .addr = rawAddr.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG(ControlInterceptIsAllowedAvrcpConn(msg), "Restricted by control intercept");
     if (avrcpServiceInterface_) {

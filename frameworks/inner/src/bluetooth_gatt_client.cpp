@@ -329,6 +329,17 @@ public:
         WPTR_GATT_CBACK(clientSptr->pimpl->callback_, OnMtuUpdate, mtu, state);
     }
 
+    void OnCongestionChanged(bool congested) override
+    {
+        HILOGI("congested: %{public}d", static_cast<int>(congested));
+        std::shared_ptr<GattClient> clientSptr = (client_).lock();
+        if (!clientSptr) {
+            HILOGE("callback client is nullptr");
+            return;
+        }
+        WPTR_GATT_CBACK(clientSptr->pimpl->callback_, OnCongestionChanged, congested);
+    }
+
     void OnServicesDiscovered(int32_t status) override
     {
         HILOGI("status: %{public}d", status);
@@ -1060,17 +1071,18 @@ int GattClient::SetIndicateCharacteristic(GattCharacteristic &characteristic, bo
     return SetNotifyCharacteristicInner(characteristic, enable, (enable ? enableIndicateValue : disableValue));
 }
 
-int GattClient::WriteCharacteristic(GattCharacteristic &characteristic, bool isWithContext)
+int GattClient::WriteCharacteristic(GattCharacteristic &characteristic, bool isWithContext,
+    bool isCongestionReportEnabled)
 {
     size_t length = 0;
     const uint8_t *pData = characteristic.GetValue(&length).get();
     std::vector<uint8_t> value(pData, pData + length);
-    return WriteCharacteristic(characteristic, std::move(value), isWithContext);
+    return WriteCharacteristic(characteristic, std::move(value), isWithContext, isCongestionReportEnabled);
 }
 
-int GattClient::WriteCharacteristic(GattCharacteristic &characteristic, std::vector<uint8_t> value, bool isWithContext)
+int GattClient::WriteCharacteristic(GattCharacteristic &characteristic, std::vector<uint8_t> value,
+    bool isWithContext, bool isCongestionReportEnabled)
 {
-    HILOGD("enter");
     if (!IS_BLE_ENABLED()) {
         HILOGE("bluetooth is off.");
         return BT_ERR_INVALID_STATE;
@@ -1113,7 +1125,8 @@ int GattClient::WriteCharacteristic(GattCharacteristic &characteristic, std::vec
         pimpl->requestInformation_.type_ = REQUEST_TYPE_CHARACTERISTICS_WRITE;
         // if withoutRespond is true, no need wait for callback
         pimpl->requestInformation_.doing_ = (!withoutRespond);
-        result = proxy->WriteCharacteristic(pimpl->applicationId_, &character, withoutRespond, isWithContext);
+        result = proxy->WriteCharacteristic(
+            pimpl->applicationId_, &character, withoutRespond, isWithContext, isCongestionReportEnabled);
     }
     if (result != GattStatus::GATT_SUCCESS) {
         HILOGE("Write failed, ret: %{public}d", result);

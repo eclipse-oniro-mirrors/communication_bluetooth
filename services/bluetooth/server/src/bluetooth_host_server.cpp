@@ -26,6 +26,7 @@
 
 #include "adapter_device_config.h"
 #include "bt_chr_dft_exception.h"
+#include "bt_chr_local_data.h"
 #include "bt_chr_ue_manager.h"
 #include "bluetooth_a2dp_sink_server.h"
 #include "bluetooth_a2dp_source_server.h"
@@ -101,6 +102,7 @@ namespace Bluetooth {
 using namespace OHOS::bluetooth;
 
 static constexpr int32_t CONNECT_ALL_TIMEOUT = 30000; // 30s
+// audio_server 为 native 系统进程，1041 与 OHOS::AudioStandard::UID_AUDIO 一致。
 static constexpr int32_t AUDIO_SERVER_UID = 1041;
 const std::string CALLING_NAME_RESOURCE_SCHEDULE = "resource_schedule_service";
 static int64_t GetNowTimestamp(void)
@@ -298,7 +300,7 @@ public:
             HandleAdapterTurnOnOffState(state);
             if (state == BTStateID::STATE_TURN_ON || state == BTStateID::STATE_TURN_OFF) {
                 int32_t pid = IPCSkeleton::GetCallingPid();
-                int32_t uid = IPCSkeleton::GetCallingUid();
+                int32_t uid = IPCSkeleton::GetCallingAppUid();
                 HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "BR_SWITCH_STATE",
                     HiviewDFX::HiSysEvent::EventType::STATISTIC, "PID", pid, "UID", uid, "STATE", state);
             }
@@ -314,7 +316,7 @@ public:
             });
             if (state == BTStateID::STATE_TURN_ON || state == BTStateID::STATE_TURN_OFF) {
                 int32_t pid = IPCSkeleton::GetCallingPid();
-                int32_t uid = IPCSkeleton::GetCallingUid();
+                int32_t uid = IPCSkeleton::GetCallingAppUid();
                 HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "BLE_SWITCH_STATE",
                     HiviewDFX::HiSysEvent::EventType::STATISTIC, "PID", pid, "UID", uid, "STATE", state);
             }
@@ -406,7 +408,7 @@ public:
         });
         if (status == DISCOVERY_STOPED) {
             int32_t pid = IPCSkeleton::GetCallingPid();
-            int32_t uid = IPCSkeleton::GetCallingUid();
+            int32_t uid = IPCSkeleton::GetCallingAppUid();
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "DISCOVERY_STATE",
                 HiviewDFX::HiSysEvent::EventType::STATISTIC, "PID", pid, "UID", uid, "STATE", DISCOVERY_STOPED);
         }
@@ -1168,10 +1170,12 @@ void BluetoothHostServer::impl::Init()
 #endif
     BluetoothDeviceManager::GetInstance()->AddPairedDevInfo();
     createServers();
+    BtChrLocalData::GetInstance().Start();
 }
 
 void BluetoothHostServer::impl::Clear()
 {
+    BtChrLocalData::GetInstance().Stop();
     /// systerm state observer
     IAdapterManager::GetInstance()->DeregisterSystemStateObserver(*systemStateObserver_);
 
@@ -1384,16 +1388,19 @@ void BluetoothHostServer::OnStop()
 }
 
 #ifdef FUSION_CONNECTIVITY_SUPPORTED
+// 融合短距应用（系统 HAP）的固定 uid，7035 为既有身份号。
+static constexpr int32_t FUSION_CONNECTIVITY_UID = 7035;
+// 资源调度服务（native）的 uid，1096 对应 resource_schedule_service。
+static constexpr int32_t RSS_UID = 1096;
+
 static bool IsFusionConnectivityApp()
 {
-    int32_t fusionConnUid = 7035;
-    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingUid() == fusionConnUid);
+    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == FUSION_CONNECTIVITY_UID);
 }
 
 static bool IsRssApp()
 {
-    int32_t rssUid = 1096;
-    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingUid() == rssUid);
+    return  (PermissionManager::IsSystemHap() && IPCSkeleton::GetCallingAppUid() == RSS_UID);
 }
 
 static bool IsBluetoothSwitchAllowed()
@@ -1983,7 +1990,7 @@ int32_t BluetoothHostServer::SetRemoteDeviceBatteryInfo(const std::string &addre
     HILOGI("callingName(%{public}s), address(%{public}s)", PermissionManager::GetCallingName().c_str(),
         GET_ENCRYPT_STR_ADDR(address));
 
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     if (uid != AUDIO_SERVER_UID) {
         HILOGE("This API is only for audio_server.");
         return BT_ERR_PERMISSION_FAILED;
@@ -2881,7 +2888,7 @@ int32_t BluetoothHostServer::GetVirtualAddressByHash(int hashAlgorithmType,
             int result = BluetoothDeviceManager::GetInstance()->GetDeviceRandomAddr(rawAddress, randomAddr);
             if (result == bluetooth::RET_NO_EXIST) {
                 HILOGE("convert to random addr failed");
-                return BT_ERR_INTERNAL_ERROR;
+                return BT_ERR_RANDOM_ADDRESS_CONVERT_FAILED;
             }
             virtualAddress = randomAddr.GetAddress();
             return BT_NO_ERROR;
