@@ -92,55 +92,55 @@ void FuzzCountryInfo()
 }
 
 // ---- render package name set: cap, insert/erase and the first-package side effect ----
-void FuzzPkgNameManager(FuzzedDataProvider &provider)
+// Clear every bounded id/type this target can have inserted in earlier inputs. The product has no reset
+// API and caps only package entries, not per-package streamIds.
+void ClearFixedPkgNames(BtChrPkgNameManager &manager, const char *const fixedNames[])
 {
-    auto &manager = BtChrPkgNameManager::GetInstance();
-    int32_t businessType = provider.ConsumeIntegralInRange<int32_t>(
-        0, static_cast<int32_t>(BUSINESS_TYPE_MAX_VALUE));
-    bool isRunning = provider.ConsumeBool();
-    uint32_t streamId = provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_STREAM_ID_MAX);
-    static const char *const kFixedPkgNames[] = {
-        "com.fuzz.btchr.one", "com.fuzz.btchr.two", "com.fuzz.btchr.three",
-        "com.fuzz.btchr.four", "com.fuzz.btchr.five", "com.fuzz.btchr.six",
-    };
-    const std::string randomName = "com.fuzz.btchr.random";
-
-    // The product has no reset API and caps only package entries, not per-package streamIds. Clear every
-    // bounded id/type that this target can insert in earlier inputs before adding new ones.
     for (int32_t i = 0; i < FUZZ_PKG_NAME_MAX; i++) {
-        manager.UpdateRenderPkgName(kFixedPkgNames[i], false, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
+        manager.UpdateRenderPkgName(fixedNames[i], false, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
     }
+    manager.UpdateRenderPkgName(fixedNames[0], false, BUSINESS_TYPE_CALL, 0);
+}
+
+void ClearRandomPkgName(BtChrPkgNameManager &manager, const std::string &randomName)
+{
     for (int32_t type = 0; type <= 1; type++) {
         for (uint32_t id = 0; id <= FUZZ_STREAM_ID_MAX; id++) {
             manager.UpdateRenderPkgName(randomName, false, static_cast<BtChrBusinessType>(type), id);
         }
     }
-    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_CALL, 0);
+}
 
-    // Fixed names: name 0 gets two media ids, then removing one keeps the package and removing the
-    // second takes the empty-set removal branch; the remaining names exercise the five-entry cap.
-    manager.UpdateRenderPkgName(kFixedPkgNames[0], true, BUSINESS_TYPE_MEDIA, 0);
-    manager.UpdateRenderPkgName(kFixedPkgNames[0], true, BUSINESS_TYPE_MEDIA, 1);
+// Fixed names: name 0 gets two media ids, then removing one keeps the package and removing the second
+// takes the empty-set removal branch; the remaining names exercise the five-entry cap.
+void FuzzFixedPkgNames(BtChrPkgNameManager &manager, const char *const fixedNames[])
+{
+    manager.UpdateRenderPkgName(fixedNames[0], true, BUSINESS_TYPE_MEDIA, 0);
+    manager.UpdateRenderPkgName(fixedNames[0], true, BUSINESS_TYPE_MEDIA, 1);
     // insert CALL before the MEDIA names fill the five-entry cap, so the CALL key really exists
-    manager.UpdateRenderPkgName(kFixedPkgNames[0], true, BUSINESS_TYPE_CALL, 0);
+    manager.UpdateRenderPkgName(fixedNames[0], true, BUSINESS_TYPE_CALL, 0);
     for (int32_t i = 1; i < FUZZ_PKG_NAME_MAX; i++) {
-        manager.UpdateRenderPkgName(kFixedPkgNames[i], true, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
+        manager.UpdateRenderPkgName(fixedNames[i], true, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
     }
-    manager.UpdateRenderPkgName(kFixedPkgNames[1], true,
+    manager.UpdateRenderPkgName(fixedNames[1], true,
         static_cast<BtChrBusinessType>(BUSINESS_TYPE_MAX_VALUE), 0);
     (void)manager.GetRenderPkgName(BUSINESS_TYPE_CALL);
     (void)manager.GetRenderPkgName(BUSINESS_TYPE_MEDIA);
 
-    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_MEDIA, 0);
-    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_MEDIA, 1);
+    manager.UpdateRenderPkgName(fixedNames[0], false, BUSINESS_TYPE_MEDIA, 0);
+    manager.UpdateRenderPkgName(fixedNames[0], false, BUSINESS_TYPE_MEDIA, 1);
     for (int32_t i = 1; i < FUZZ_PKG_NAME_MAX; i++) {
-        manager.UpdateRenderPkgName(kFixedPkgNames[i], false, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
+        manager.UpdateRenderPkgName(fixedNames[i], false, BUSINESS_TYPE_MEDIA, static_cast<uint32_t>(i));
     }
-    manager.UpdateRenderPkgName(kFixedPkgNames[0], false, BUSINESS_TYPE_CALL, 0);
+    manager.UpdateRenderPkgName(fixedNames[0], false, BUSINESS_TYPE_CALL, 0);
+}
 
-    // The random-name slot is a fixed name so its ids can be cleared deterministically. It covers
-    // running true/false, the provider-selected type, an always-valid media insert/remove, the invalid
-    // type early return and the empty-name early return.
+// The random-name slot is a fixed name so its ids can be cleared deterministically. It covers running
+// true/false, the provider-selected type, an always-valid media insert/remove, the invalid-type early
+// return and the empty-name early return.
+void FuzzRandomPkgName(BtChrPkgNameManager &manager, const std::string &randomName,
+    int32_t businessType, bool isRunning, uint32_t streamId)
+{
     BtChrBusinessType randomType = static_cast<BtChrBusinessType>(businessType);
     manager.UpdateRenderPkgName(randomName, isRunning, randomType, streamId);
     manager.UpdateRenderPkgName(randomName, false, randomType, streamId);
@@ -152,6 +152,25 @@ void FuzzPkgNameManager(FuzzedDataProvider &provider)
     (void)manager.GetRenderPkgName(randomType);
     (void)manager.GetRenderPkgName(BUSINESS_TYPE_MEDIA);
     (void)BtChrBusinessEvent::GetInstance().GetSavedPkgName();
+}
+
+void FuzzPkgNameManager(FuzzedDataProvider &provider)
+{
+    auto &manager = BtChrPkgNameManager::GetInstance();
+    static const char *const kFixedPkgNames[] = {
+        "com.fuzz.btchr.one", "com.fuzz.btchr.two", "com.fuzz.btchr.three",
+        "com.fuzz.btchr.four", "com.fuzz.btchr.five", "com.fuzz.btchr.six",
+    };
+    const std::string randomName = "com.fuzz.btchr.random";
+    int32_t businessType = provider.ConsumeIntegralInRange<int32_t>(
+        0, static_cast<int32_t>(BUSINESS_TYPE_MAX_VALUE));
+    bool isRunning = provider.ConsumeBool();
+    uint32_t streamId = provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_STREAM_ID_MAX);
+
+    ClearFixedPkgNames(manager, kFixedPkgNames);
+    ClearRandomPkgName(manager, randomName);
+    FuzzFixedPkgNames(manager, kFixedPkgNames);
+    FuzzRandomPkgName(manager, randomName, businessType, isRunning, streamId);
 }
 
 // ---- switch CHR HiSysEvent writer (the persisted switch state machine is intentionally not driven) ----

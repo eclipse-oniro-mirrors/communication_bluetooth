@@ -44,9 +44,9 @@ const char *const FUZZ_ADDR_POOL[FUZZ_ADDR_POOL_SIZE] = {
 };
 constexpr int32_t FUZZ_GROUP_COUNT = 4;
 constexpr int32_t FUZZ_GROUPS_PER_INPUT = 2;
+constexpr int32_t FUZZ_GROUP_OFFSET = 2;
 constexpr int32_t FUZZ_APP_WAKEUP_MAX = 3;
 constexpr int32_t FUZZ_BUSINESS_TYPE_MAX = 2;
-constexpr uint32_t FUZZ_BAD_SCO_LEN = 0;
 
 std::string ConsumeOptionalString(FuzzedDataProvider &provider)
 {
@@ -59,6 +59,21 @@ std::string SecondAddr(const std::string &addr)
 }
 
 // ---- device property helpers and the WriteCommonUe overload matrix ----
+// Empty device, device-not-in-map and empty cur/pre-device branches live here to keep the overload
+// matrix function short.
+void FuzzDeviceEdgeCases(BtChrUeManager &ueManager, const std::string &event, const RawAddress &device,
+    const RawAddress &secondDevice, const RawAddress &emptyDevice, const RawAddress &unknownDevice,
+    int32_t value, const std::string &pkgName)
+{
+    ueManager.WriteCommonUe(event, emptyDevice, value, value);
+    ueManager.WriteCommonUe(event, unknownDevice, value, value);
+    ueManager.WriteSupportUe(event, emptyDevice, value);
+    ueManager.WriteSupportUe(event, unknownDevice, value);
+    ueManager.WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, device, secondDevice, value, pkgName);
+    ueManager.WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, emptyDevice, device, value, pkgName);
+    ueManager.WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, device, emptyDevice, value, pkgName);
+}
+
 void FuzzDeviceProperties(const std::string &addr, FuzzedDataProvider &provider)
 {
     auto ueManager = BtChrUeManager::GetInstance();
@@ -96,15 +111,7 @@ void FuzzDeviceProperties(const std::string &addr, FuzzedDataProvider &provider)
     ueManager->WriteCommonUe(event, device, BtChrDeviceInfo {}, value, pkgName);
     ueManager->WriteCommonUe(event, device, deviceInfo, value, pkgName);
     ueManager->WriteCommonUe(event, emptyDevice, deviceInfo, value, pkgName);
-    // empty device and device-not-in-map reach the two PutDeviceProperties early returns
-    ueManager->WriteCommonUe(event, emptyDevice, value, value);
-    ueManager->WriteCommonUe(event, unknownDevice, value, value);
-    ueManager->WriteSupportUe(event, emptyDevice, value);
-    ueManager->WriteSupportUe(event, unknownDevice, value);
-    ueManager->WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, device, secondDevice, value, pkgName);
-    ueManager->WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, emptyDevice, device, value, pkgName);
-    // empty curDevice takes the cur-device skip branch
-    ueManager->WriteSetActiveDevUe(CHR_UE_SET_A2DP_ACTIVE_DEV, device, emptyDevice, value, pkgName);
+    FuzzDeviceEdgeCases(*ueManager, event, device, secondDevice, emptyDevice, unknownDevice, value, pkgName);
     ueManager->WriteStateChangeUe(event, device, value, value, value);
     ueManager->WriteStateChangeUe(event, device, value, pkgName, value);
     ueManager->WriteCommandUe(event, device, value, value);
@@ -172,23 +179,14 @@ void FuzzSwitchScoCloud(const std::string &addr, FuzzedDataProvider &provider)
     ueManager->ReportBandWearStateUe(CHR_UE_TWS_WEAR_STATE_SUPPORT, device, value);
     ueManager->ReportPublishProfileDisableUe(CHR_UE_BT_UI_SWITCH_CHANGE, device, pkgName, pkgName, value);
     ueManager->ReportHdapRecordOperUe(CHR_UE_BT_HDAP_OPER_EVENT, device, pkgName, value);
-    (void)FUZZ_BAD_SCO_LEN;
 }
 
 // ---- app wakeup queue and the four status-record events ----
-void FuzzRecordAndWakeup(const std::string &addr, FuzzedDataProvider &provider)
+void FuzzAppWakeup(BtChrUeManager &ueManager, FuzzedDataProvider &provider, const std::string &text)
 {
-    auto ueManager = BtChrUeManager::GetInstance();
-    if (ueManager == nullptr) {
-        return;
-    }
-    int32_t value = provider.ConsumeIntegral<int32_t>();
-    std::string text = ConsumeOptionalString(provider);
-    const std::string secondAddr = SecondAddr(addr);
-
     // empty queue takes the early return; non-empty queues cover empty and non-empty app names
     std::vector<AppBehaviorDataInternal> emptyQueue;
-    ueManager->WriteAppWakeupUe(emptyQueue);
+    ueManager.WriteAppWakeupUe(emptyQueue);
     int32_t queueSize = provider.ConsumeIntegralInRange<int32_t>(1, FUZZ_APP_WAKEUP_MAX);
     std::vector<AppBehaviorDataInternal> queue;
     for (int32_t i = 0; i < queueSize; i++) {
@@ -201,8 +199,20 @@ void FuzzRecordAndWakeup(const std::string &addr, FuzzedDataProvider &provider)
         };
         queue.push_back(internal);
     }
-    ueManager->WriteAppWakeupUe(queue);
+    ueManager.WriteAppWakeupUe(queue);
+}
 
+void FuzzRecordAndWakeup(const std::string &addr, FuzzedDataProvider &provider)
+{
+    auto ueManager = BtChrUeManager::GetInstance();
+    if (ueManager == nullptr) {
+        return;
+    }
+    int32_t value = provider.ConsumeIntegral<int32_t>();
+    std::string text = ConsumeOptionalString(provider);
+    const std::string secondAddr = SecondAddr(addr);
+
+    FuzzAppWakeup(*ueManager, provider, text);
     ueManager->WriteCallMusicLinkStatusRecordUe(value, value, text, text, text);
     ueManager->WriteCallServiceStatusRecordUe(text, text, text, text);
     ueManager->WriteContactsSynStatusRecordUe(text, text, text, text, text);
@@ -241,7 +251,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
         FuzzDeviceProperties, FuzzAudioPlayback, FuzzSwitchScoCloud, FuzzRecordAndWakeup,
     };
     int32_t first = provider.ConsumeIntegralInRange<int32_t>(0, FUZZ_GROUP_COUNT - 1);
-    const int32_t indexes[FUZZ_GROUPS_PER_INPUT] = {first, (first + 2) % FUZZ_GROUP_COUNT};
+    const int32_t indexes[FUZZ_GROUPS_PER_INPUT] = {first, (first + FUZZ_GROUP_OFFSET) % FUZZ_GROUP_COUNT};
 
     // Seed device properties so PutDeviceProperties reaches the DEV_NAME/DEV_TYPE branches; the fixed
     // pool keeps the sub-event device map bounded.

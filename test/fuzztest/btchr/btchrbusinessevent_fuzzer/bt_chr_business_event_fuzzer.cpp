@@ -125,7 +125,7 @@ void FuzzWatchStateMachine(const std::string &addr, FuzzedDataProvider &provider
     (void)BtChrBusinessEventHandler(CHR_BT_WATCH_CONNECT, secondAddr, "DISCONNECTREASON", 0);
 
     // BtChrFillWatchConnectParam / BtChrFillWatchRemovePairParam take the empty-map early return;
-    // BtChrFillWatchConnectParams has no map check and always assembles the 47-param event cache.
+    // BtChrFillWatchConnectParams has no map check and always assembles the 46-param event cache.
     BtChrFillWatchConnectParams(secondAddr, CHR_BT_WATCH_CONNECT, localEvent);
     (void)BtChrFillWatchConnectParam(secondAddr, CHR_BT_WATCH_CONNECT, "DISCONNECTREASON");
     (void)BtChrFillWatchRemovePairParam(secondAddr, CHR_BT_WATCH_REMOVE_PAIR, "REMOVEPAIRRESULT");
