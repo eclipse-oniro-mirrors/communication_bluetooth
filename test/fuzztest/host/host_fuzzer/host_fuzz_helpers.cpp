@@ -59,6 +59,16 @@ const std::string HOST_ADDRESS_POOL[] = {
 };
 constexpr size_t HOST_ADDRESS_POOL_SIZE = sizeof(HOST_ADDRESS_POOL) / sizeof(HOST_ADDRESS_POOL[0]);
 const char HEX_DIGITS[] = "0123456789abcdef";
+constexpr size_t HEX_DIGIT_COUNT = sizeof(HEX_DIGITS) - 1;
+// 8-4-4-4-12 textual UUID form.
+constexpr size_t UUID_STRING_LEN = 36;
+constexpr size_t UUID_HYPHEN_POS_1 = 8;
+constexpr size_t UUID_HYPHEN_POS_2 = 13;
+constexpr size_t UUID_HYPHEN_POS_3 = 18;
+constexpr size_t UUID_HYPHEN_POS_4 = 23;
+constexpr uint8_t ADDRESS_VARIANT_COUNT = 3;
+constexpr uint8_t MAX_MULTI_PERM = 4;
+constexpr size_t HASH_HEX_LEN = 32;
 
 // Reply shape per operation: first value is a bool for the pairing/ACL replies that carry one.
 const bool HOST_OP_REPLY_IS_BOOL[HOST_OP_COUNT] = {
@@ -155,7 +165,7 @@ std::string PickHex(FuzzedDataProvider &provider, size_t len)
     std::string hex;
     hex.reserve(len);
     for (size_t i = 0; i < len; i++) {
-        hex.push_back(HEX_DIGITS[provider.ConsumeIntegral<uint8_t>() % 16]);
+        hex.push_back(HEX_DIGITS[provider.ConsumeIntegral<uint8_t>() % HEX_DIGIT_COUNT]);
     }
     return hex;
 }
@@ -164,12 +174,13 @@ std::string PickUuidString(FuzzedDataProvider &provider)
 {
     // 8-4-4-4-12 hex digits, the format the SDP search path expects.
     std::string uuid;
-    uuid.reserve(36);
-    for (size_t i = 0; i < 36; i++) {
-        if (i == 8 || i == 13 || i == 18 || i == 23) {
+    uuid.reserve(UUID_STRING_LEN);
+    for (size_t i = 0; i < UUID_STRING_LEN; i++) {
+        if (i == UUID_HYPHEN_POS_1 || i == UUID_HYPHEN_POS_2 || i == UUID_HYPHEN_POS_3 ||
+            i == UUID_HYPHEN_POS_4) {
             uuid.push_back('-');
         } else {
-            uuid.push_back(HEX_DIGITS[provider.ConsumeIntegral<uint8_t>() % 16]);
+            uuid.push_back(HEX_DIGITS[provider.ConsumeIntegral<uint8_t>() % HEX_DIGIT_COUNT]);
         }
     }
     return uuid;
@@ -397,7 +408,7 @@ void RunHostOp(uint8_t op, FuzzedDataProvider &provider, HostObserverStubs &stub
                 device.SetDeviceName(PickString(provider, MAX_STRING_LEN));
                 device.SetToken(PickBytes(provider, MAX_BYTES_LEN));
                 std::vector<std::string> uuids;
-                uuids.push_back(PickHex(provider, 36));
+                uuids.push_back(PickHex(provider, UUID_STRING_LEN));
                 device.SetUuid(uuids);
                 device.SetSecureAdvertisingInfo(PickBytes(provider, MAX_BYTES_LEN));
                 device.SetProductId(PickString(provider, MAX_STRING_LEN));
@@ -619,7 +630,7 @@ const HostCodeSpec HOST_CODE_SPECS[] = {
 
 std::string PickAddressVariant(FuzzedDataProvider &provider)
 {
-    switch (provider.ConsumeIntegral<uint8_t>() % 3) {
+    switch (provider.ConsumeIntegral<uint8_t>() % ADDRESS_VARIANT_COUNT) {
         case 0:
             return PickAddress(provider);
         case 1:
@@ -642,7 +653,7 @@ void BuildTrustPairDevice(FuzzedDataProvider &provider, BluetoothTrustPairDevice
     device.SetDeviceName(PickString(provider, MAX_STRING_LEN));
     device.SetToken(PickBytes(provider, MAX_BYTES_LEN));
     std::vector<std::string> uuids;
-    uuids.push_back(PickHex(provider, 36));
+    uuids.push_back(PickHex(provider, UUID_STRING_LEN));
     device.SetUuid(uuids);
     device.SetSecureAdvertisingInfo(PickBytes(provider, MAX_BYTES_LEN));
     device.SetProductId(PickString(provider, MAX_STRING_LEN));
@@ -692,28 +703,33 @@ uint32_t DeregisterCodeForRegister(uint32_t code)
     }
 }
 
-bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provider, HostObserverStubs &stubs,
-    MessageParcel &datas)
+// Two-string shape: the first string depends on the interface code.
+bool WriteHostStrStrPayload(uint32_t code, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    std::string first;
+    if (code == Code::SET_DEVICE_ALIAS || code == Code::SET_DEVICE_PIN ||
+        code == Code::BT_SET_CALLING_PACKAGE_NAME || code == Code::SYNC_RANDOM_ADDRESS) {
+        first = PickAddressVariant(provider);
+    } else if (code == Code::START_REMOTE_SDP_SEARCH) {
+        first = PickAddress(provider);
+    } else {
+        first = PickString(provider, MAX_STRING_LEN);
+    }
+    std::string second = (code == Code::START_REMOTE_SDP_SEARCH) ? PickUuidString(provider)
+        : PickString(provider, MAX_STRING_LEN);
+    return datas.WriteString(first) && datas.WriteString(second);
+}
+
+// Shapes 0..7: scalar strings / ints.
+bool WriteHostPayloadAlpha(HostShape shape, uint32_t code, FuzzedDataProvider &provider, MessageParcel &datas)
 {
     switch (shape) {
         case HostShape::NONE:
             return true;
         case HostShape::STR:
             return datas.WriteString(PickAddressVariant(provider));
-        case HostShape::STR_STR: {
-            std::string first;
-            if (code == Code::SET_DEVICE_ALIAS || code == Code::SET_DEVICE_PIN ||
-                code == Code::BT_SET_CALLING_PACKAGE_NAME || code == Code::SYNC_RANDOM_ADDRESS) {
-                first = PickAddressVariant(provider);
-            } else if (code == Code::START_REMOTE_SDP_SEARCH) {
-                first = PickAddress(provider);
-            } else {
-                first = PickString(provider, MAX_STRING_LEN);
-            }
-            std::string second = (code == Code::START_REMOTE_SDP_SEARCH) ? PickUuidString(provider)
-                : PickString(provider, MAX_STRING_LEN);
-            return datas.WriteString(first) && datas.WriteString(second);
-        }
+        case HostShape::STR_STR:
+            return WriteHostStrStrPayload(code, provider, datas);
         case HostShape::STR_INT:
             return datas.WriteString(PickAddressVariant(provider)) && datas.WriteInt32(PickValue(provider));
         case HostShape::STR_INT_INT:
@@ -726,10 +742,21 @@ bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provid
         case HostShape::INT_INT64:
             return datas.WriteInt32(PickValue(provider)) && datas.WriteInt32(PickValue(provider)) &&
                 datas.WriteInt64(provider.ConsumeIntegral<int64_t>());
+        default:
+            return false;
+    }
+}
+
+// Shapes 8..16: int/string/bool mixes and the remote-object shape.
+bool WriteHostPayloadBeta(HostShape shape, uint32_t code, FuzzedDataProvider &provider, HostObserverStubs &stubs,
+    MessageParcel &datas)
+{
+    switch (shape) {
         case HostShape::INT_STR: {
             // GET_VIRTUAL_ADDRESS_BY_HASH only accepts SHA256 (0) in the stub/server.
-            int32_t first = (code == Code::GET_VIRTUAL_ADDRESS_BY_HASH) ? HASH_ALGORITHM_SHA256 : PickValue(provider);
-            std::string second = (code == Code::GET_VIRTUAL_ADDRESS_BY_HASH) ? PickHex(provider, 32)
+            int32_t first = (code == Code::GET_VIRTUAL_ADDRESS_BY_HASH) ? HASH_ALGORITHM_SHA256
+                                                                        : PickValue(provider);
+            std::string second = (code == Code::GET_VIRTUAL_ADDRESS_BY_HASH) ? PickHex(provider, HASH_HEX_LEN)
                 : PickAddressVariant(provider);
             return datas.WriteInt32(first) && datas.WriteString(second);
         }
@@ -744,15 +771,29 @@ bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provid
         case HostShape::BOOL_STR:
             return datas.WriteBool(provider.ConsumeBool()) && datas.WriteString(PickAddressVariant(provider));
         case HostShape::BOOL_U32:
-            return datas.WriteBool(provider.ConsumeBool()) && datas.WriteUint32(provider.ConsumeIntegral<uint32_t>());
+            return datas.WriteBool(provider.ConsumeBool()) &&
+                datas.WriteUint32(provider.ConsumeIntegral<uint32_t>());
         case HostShape::U32_BOOL:
-            return datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) && datas.WriteBool(provider.ConsumeBool());
+            return datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) &&
+                datas.WriteBool(provider.ConsumeBool());
         case HostShape::INT_REMOTE:
-            return datas.WriteInt32(PickValue(provider)) && datas.WriteRemoteObject(stubs.oobObserver->AsObject());
+            return datas.WriteInt32(PickValue(provider)) &&
+                datas.WriteRemoteObject(stubs.oobObserver->AsObject());
         case HostShape::STR_INT64:
-            return datas.WriteString(PickAddressVariant(provider)) && datas.WriteUint64(provider.ConsumeIntegral<uint64_t>());
+            return datas.WriteString(PickAddressVariant(provider)) &&
+                datas.WriteUint64(provider.ConsumeIntegral<uint64_t>());
+        default:
+            return false;
+    }
+}
+
+// Shapes 17..20: single parcelable shapes.
+bool WriteHostPayloadGamma(HostShape shape, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    switch (shape) {
         case HostShape::STR_U32_U32_U32:
-            return datas.WriteString(PickAddress(provider)) && datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) &&
+            return datas.WriteString(PickAddress(provider)) &&
+                datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) &&
                 datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) &&
                 datas.WriteUint32(provider.ConsumeIntegral<uint32_t>());
         case HostShape::START_PAIR: {
@@ -780,13 +821,22 @@ bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provid
             }
             return true;
         }
+        default:
+            return false;
+    }
+}
+
+// Shapes 21..23: collection shapes.
+bool WriteHostPayloadDelta(HostShape shape, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    switch (shape) {
         case HostShape::BATTERY: {
             BluetoothBatteryInfo info;
             BuildBatteryInfo(provider, info);
             return datas.WriteString(PickAddressVariant(provider)) && datas.WriteParcelable(&info);
         }
         case HostShape::MULTI_PERM: {
-            int32_t size = static_cast<int32_t>(provider.ConsumeIntegral<uint8_t>() % 4);
+            int32_t size = static_cast<int32_t>(provider.ConsumeIntegral<uint8_t>() % MAX_MULTI_PERM);
             if (!datas.WriteBool(provider.ConsumeBool()) || !datas.WriteInt32(size)) {
                 return false;
             }
@@ -810,9 +860,23 @@ bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provid
             return true;
         }
         default:
-            // REMOTE_OBJ / REMOTE_OBJ_PAIR / SKIP are handled by RunHostMatrixCode.
             return false;
     }
+}
+
+bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provider, HostObserverStubs &stubs,
+    MessageParcel &datas)
+{
+    if (shape <= HostShape::INT_INT64) {
+        return WriteHostPayloadAlpha(shape, code, provider, datas);
+    }
+    if (shape <= HostShape::STR_INT64) {
+        return WriteHostPayloadBeta(shape, code, provider, stubs, datas);
+    }
+    if (shape <= HostShape::CLOUD) {
+        return WriteHostPayloadGamma(shape, provider, datas);
+    }
+    return WriteHostPayloadDelta(shape, provider, datas);
 }
 
 void RunHostMatrixCode(const HostCodeSpec &spec, FuzzedDataProvider &provider, HostObserverStubs &stubs)

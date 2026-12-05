@@ -57,7 +57,7 @@ constexpr int MAX_INCLUDE_DEPTH = 2;
 constexpr int32_t UNCHECKED = -1;
 constexpr int32_t NO_REPLY = -2;
 // Set by FillGattClientOpThird for BY_UUID variants the stub rejects without writing a reply.
-bool gGattClientSkipReplyCheck = false;
+bool g_gattClientSkipReplyCheck = false;
 
 // Fixed, non-zero addresses (bluetooth::IsValidAddr rejects the all-zero address).
 const std::string GATT_ADDRESS_POOL[] = {
@@ -80,6 +80,7 @@ constexpr size_t UUID_HYPHEN_POS_4 = 23;
 constexpr uint8_t UUID_WIDTH_COUNT = 3;
 constexpr uint8_t MAX_INCLUDE_SERVICES = 3;
 constexpr uint16_t GATT_HANDLE_MAX = 0xFFFF;
+constexpr uint16_t GATT_HANDLE_SECOND = 2;
 constexpr uint16_t GATT_HANDLE_RANGE = 0xFFFE;
 
 // First reply value expected while no adapter is enabled in the fuzz process.
@@ -447,12 +448,12 @@ bool FillGattClientOpSecond(uint8_t op, FuzzedDataProvider &provider, MessagePar
     return true;
 }
 
-// Parcel shapes SET_PHY..GET_CONNECTED_STATE (ops 10..14).
-bool FillGattClientOpThird(uint8_t op, FuzzedDataProvider &provider, MessageParcel &datas, uint32_t &code)
+// Parcel shapes SET_PHY..READ_CHARACTERISTIC_BY_UUID.
+bool FillGattClientOpThird(uint8_t op, int32_t appId, FuzzedDataProvider &provider, MessageParcel &datas,
+    uint32_t &code)
 {
     using Code = BluetoothGattClientInterfaceCode;
-    const int32_t appId = PickAppId(provider);
-    if (op < GATT_CLIENT_OP_SET_PHY) {
+    if (op < GATT_CLIENT_OP_SET_PHY || op > GATT_CLIENT_OP_READ_CHARACTERISTIC_BY_UUID) {
         return true;
     }
     switch (op) {
@@ -477,25 +478,39 @@ bool FillGattClientOpThird(uint8_t op, FuzzedDataProvider &provider, MessageParc
                 uint16_t endHandle = static_cast<uint16_t>(startHandle + provider.ConsumeIntegral<uint16_t>() %
                     static_cast<uint16_t>(GATT_HANDLE_MAX - startHandle + 1U));
                 if (variant == 1) {
-                    startHandle = 2;
+                    startHandle = GATT_HANDLE_SECOND;
                     endHandle = 1;
                 }
-                gGattClientSkipReplyCheck = (variant == 0 || variant == 1);
+                g_gattClientSkipReplyCheck = (variant == 0 || variant == 1);
                 datas.WriteInt32(static_cast<int32_t>(startHandle));
                 datas.WriteInt32(static_cast<int32_t>(endHandle));
             }
             code = Code::BT_GATT_READ_CHARACTERISTIC_BY_UUID;
             break;
-        case GATT_CLIENT_OP_REQUEST_FASTEST_CONNECTION:
-            {
-                BluetoothRawAddress address(static_cast<int32_t>(provider.ConsumeIntegral<uint8_t>()),
-                    PickAddress(provider));
-                if (!datas.WriteParcelable(&address)) {
-                    return false;
-                }
+        default:
+            break;
+    }
+    return true;
+}
+
+// Parcel shapes REQUEST_FASTEST_CONNECTION..REFRESH_SERVICES.
+bool FillGattClientOpFourth(uint8_t op, int32_t appId, FuzzedDataProvider &provider, MessageParcel &datas,
+    uint32_t &code)
+{
+    using Code = BluetoothGattClientInterfaceCode;
+    if (op < GATT_CLIENT_OP_REQUEST_FASTEST_CONNECTION) {
+        return true;
+    }
+    switch (op) {
+        case GATT_CLIENT_OP_REQUEST_FASTEST_CONNECTION: {
+            BluetoothRawAddress address(static_cast<int32_t>(provider.ConsumeIntegral<uint8_t>()),
+                PickAddress(provider));
+            if (!datas.WriteParcelable(&address)) {
+                return false;
             }
             code = Code::BT_GATT_CLIENT_REQUEST_FASTEST_CONNECTION;
             break;
+        }
         case GATT_CLIENT_OP_DEREGISTER_APP:
             datas.WriteInt32(appId);
             code = Code::BT_GATT_CLIENT_DEREGISTER_APP;
@@ -541,30 +556,29 @@ void RunGattClientOp(
     MessageOption option;
     datas.WriteInterfaceToken(descriptor);
     uint32_t code = Code::BT_GATT_CLIENT_REGISTER_APP;
-    gGattClientSkipReplyCheck = false;
+    const int32_t appId = PickAppId(provider);
+    g_gattClientSkipReplyCheck = false;
     if (!FillGattClientOpFirst(op, provider, datas, callback, code) ||
         !FillGattClientOpSecond(op, provider, datas, code) ||
-        !FillGattClientOpThird(op, provider, datas, code)) {
+        !FillGattClientOpThird(op, appId, provider, datas, code) ||
+        !FillGattClientOpFourth(op, appId, provider, datas, code)) {
         return;
     }
     server.OnRemoteRequest(code, datas, reply, option);
-    if (!gGattClientSkipReplyCheck) {
+    if (!g_gattClientSkipReplyCheck) {
         LogReply(op, code, reply, GATT_CLIENT_OP_EXPECTED);
     }
-    gGattClientSkipReplyCheck = false;
+    g_gattClientSkipReplyCheck = false;
 }
 
-void RunGattServerOp(
-    uint8_t op, FuzzedDataProvider &provider, BluetoothGattServerServer &server, const sptr<IRemoteObject> &callback)
+// Parcel shapes ADD_SERVICE..NOTIFY_CLIENT (ops 0..4).
+bool FillGattServerOpFirst(uint8_t op, int32_t appId, uint32_t &code, FuzzedDataProvider &provider,
+    MessageParcel &datas, const sptr<IRemoteObject> &callback)
 {
     using Code = BluetoothGattServerInterfaceCode;
-    const int32_t appId = PickAppId(provider);
-    const std::u16string descriptor = BluetoothGattServerStub::GetDescriptor();
-    MessageParcel datas;
-    MessageParcel reply;
-    MessageOption option;
-    datas.WriteInterfaceToken(descriptor);
-    uint32_t code = Code::GATT_SERVER_ADD_SERVICE;
+    if (op > GATT_SERVER_OP_NOTIFY_CLIENT) {
+        return true;
+    }
     switch (op) {
         case GATT_SERVER_OP_ADD_SERVICE:
         case GATT_SERVER_OP_REMOVE_SERVICE:
@@ -573,7 +587,7 @@ void RunGattServerOp(
                 bluetooth::Service service = BuildService(provider, 0);
                 BluetoothGattService parcelService(service);
                 if (!datas.WriteParcelable(&parcelService)) {
-                    return;
+                    return false;
                 }
             }
             code = (op == GATT_SERVER_OP_ADD_SERVICE) ? Code::GATT_SERVER_ADD_SERVICE
@@ -601,21 +615,44 @@ void RunGattServerOp(
             datas.WriteBool(provider.ConsumeBool());
             code = Code::GATT_SERVER_NOTIFY_CLIENT;
             break;
+        default:
+            break;
+    }
+    return true;
+}
+
+// RESPOND_DESCRIPTOR_READ/WRITE 共用一套 device+descriptor+status 参数。
+uint32_t FillGattServerRespondDescriptor(uint8_t op, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    using Code = BluetoothGattServerInterfaceCode;
+    WriteDevice(datas, provider);
+    WriteDescriptor(datas, provider);
+    datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
+    return (op == GATT_SERVER_OP_RESPOND_DESCRIPTOR_READ) ? Code::GATT_SERVER_RESPOND_DESCRIPTOR_READ
+                                                          : Code::GATT_SERVER_RESPOND_DESCRIPTOR_WRITE;
+}
+
+// Parcel shapes RESPOND_CHARACTERISTIC_READ..DEREGISTER.
+bool FillGattServerOpSecond(uint8_t op, int32_t appId, uint32_t &code, FuzzedDataProvider &provider,
+    MessageParcel &datas)
+{
+    using Code = BluetoothGattServerInterfaceCode;
+    if (op < GATT_SERVER_OP_RESPOND_CHARACTERISTIC_READ) {
+        return true;
+    }
+    switch (op) {
         case GATT_SERVER_OP_RESPOND_CHARACTERISTIC_READ:
         case GATT_SERVER_OP_RESPOND_CHARACTERISTIC_WRITE:
             WriteDevice(datas, provider);
             WriteCharacteristic(datas, provider);
             datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
-            code = (op == GATT_SERVER_OP_RESPOND_CHARACTERISTIC_READ) ? Code::GATT_SERVER_RESPOND_CHARACTERISTIC_READ
-                                                                       : Code::GATT_SERVER_RESPOND_CHARACTERISTIC_WRITE;
+            code = (op == GATT_SERVER_OP_RESPOND_CHARACTERISTIC_READ)
+                ? Code::GATT_SERVER_RESPOND_CHARACTERISTIC_READ
+                : Code::GATT_SERVER_RESPOND_CHARACTERISTIC_WRITE;
             break;
         case GATT_SERVER_OP_RESPOND_DESCRIPTOR_READ:
         case GATT_SERVER_OP_RESPOND_DESCRIPTOR_WRITE:
-            WriteDevice(datas, provider);
-            WriteDescriptor(datas, provider);
-            datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
-            code = (op == GATT_SERVER_OP_RESPOND_DESCRIPTOR_READ) ? Code::GATT_SERVER_RESPOND_DESCRIPTOR_READ
-                                                                  : Code::GATT_SERVER_RESPOND_DESCRIPTOR_WRITE;
+            code = FillGattServerRespondDescriptor(op, provider, datas);
             break;
         case GATT_SERVER_OP_SET_PHY:
             datas.WriteInt32(appId);
@@ -643,9 +680,28 @@ void RunGattServerOp(
             code = Code::GATT_SERVER_GET_CONNECTED_STATE;
             break;
     }
+    return true;
+}
+
+void RunGattServerOp(
+    uint8_t op, FuzzedDataProvider &provider, BluetoothGattServerServer &server, const sptr<IRemoteObject> &callback)
+{
+    using Code = BluetoothGattServerInterfaceCode;
+    const std::u16string descriptor = BluetoothGattServerStub::GetDescriptor();
+    MessageParcel datas;
+    MessageParcel reply;
+    MessageOption option;
+    datas.WriteInterfaceToken(descriptor);
+    uint32_t code = Code::GATT_SERVER_ADD_SERVICE;
+    const int32_t appId = PickAppId(provider);
+    if (!FillGattServerOpFirst(op, appId, code, provider, datas, callback) ||
+        !FillGattServerOpSecond(op, appId, code, provider, datas)) {
+        return;
+    }
     server.OnRemoteRequest(code, datas, reply, option);
     LogReply(op, code, reply, GATT_SERVER_OP_EXPECTED);
 }
+
 } // namespace
 
 void FuzzGattClientHelpers(const uint8_t *data, size_t size)
@@ -662,8 +718,8 @@ void FuzzGattClientHelpers(const uint8_t *data, size_t size)
     sptr<IRemoteObject> callbackObject = callback->AsObject();
     CheckRemoteObjectRoundTrip(callbackObject, BluetoothGattClientStub::GetDescriptor(), true);
     for (uint8_t round = 0; round < GATT_OPS_PER_INPUT && provider.remaining_bytes() > 0; round++) {
-        RunGattClientOp(static_cast<uint8_t>(provider.ConsumeIntegralInRange<uint8_t>(0, GATT_CLIENT_OP_COUNT - 1)), provider,
-            server, callbackObject);
+        RunGattClientOp(static_cast<uint8_t>(
+            provider.ConsumeIntegralInRange<uint8_t>(0, GATT_CLIENT_OP_COUNT - 1)), provider, server, callbackObject);
     }
 }
 
@@ -679,8 +735,8 @@ void FuzzGattServerHelpers(const uint8_t *data, size_t size)
     sptr<IRemoteObject> callbackObject = callback->AsObject();
     CheckRemoteObjectRoundTrip(callbackObject, BluetoothGattServerStub::GetDescriptor(), false);
     for (uint8_t round = 0; round < GATT_OPS_PER_INPUT && provider.remaining_bytes() > 0; round++) {
-        RunGattServerOp(static_cast<uint8_t>(provider.ConsumeIntegralInRange<uint8_t>(0, GATT_SERVER_OP_COUNT - 1)), provider,
-            server, callbackObject);
+        RunGattServerOp(static_cast<uint8_t>(
+            provider.ConsumeIntegralInRange<uint8_t>(0, GATT_SERVER_OP_COUNT - 1)), provider, server, callbackObject);
     }
 }
 } // namespace Fuzz
