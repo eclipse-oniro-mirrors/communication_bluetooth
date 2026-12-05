@@ -703,7 +703,7 @@ bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provid
         case HostShape::STR_STR: {
             std::string first;
             if (code == Code::SET_DEVICE_ALIAS || code == Code::SET_DEVICE_PIN ||
-                code == Code::SET_CALLING_PACKAGE_NAME || code == Code::SYNC_RANDOM_ADDRESS) {
+                code == Code::BT_SET_CALLING_PACKAGE_NAME || code == Code::SYNC_RANDOM_ADDRESS) {
                 first = PickAddressVariant(provider);
             } else if (code == Code::START_REMOTE_SDP_SEARCH) {
                 first = PickAddress(provider);
