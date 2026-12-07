@@ -103,7 +103,10 @@ ohos_unittest("btfw_host_stub_unit_test") {
     debug = false
     blocklist = "./libbt_host_blocklist.txt"
   }
-  sources = [ "host_stub_test.cpp" ]
+  sources = [
+    "host_stub_test.cpp",
+    "host_stub_truncation_test.cpp",
+  ]
 
   configs = [ ":module_private_config" ]
 
