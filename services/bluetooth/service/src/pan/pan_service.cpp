@@ -123,7 +123,7 @@ int PanService::Connect(const bluetooth::RawAddress &device)
 {
     if (GetConnectStrategy(device) == static_cast<int>(BTStrategyType::CONNECTION_FORBIDDEN)) {
         HILOGE("Connection Strategy is FORBIDDEN!");
-        return Bluetooth::BT_ERR_INTERNAL_ERROR;
+        return Bluetooth::BT_ERR_PAN_CONNECT_FORBIDDEN;
     }
 
     if (!IsRemotePanSupported(device)) {

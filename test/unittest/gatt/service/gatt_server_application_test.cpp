@@ -850,19 +850,19 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_NotifyClientNoCfm_00
     RawAddress addr("11:22:33:44:55:66");
     uint16_t handle = 1;
     std::vector<uint8_t> value;
-    std::shared_ptr<utility::Semaphore> semaphore = nullptr;
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
-    semaphore = std::make_shared<utility::Semaphore>();
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
+    std::shared_ptr<GattSyncResult> result = nullptr;
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
+    result = std::make_shared<GattSyncResult>();
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
     SetConnStateConnected(1);
     sleep(1);
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
     EXPECT_CALL(gBtgattServerInterfaceMock, SendIndication(_, _, _, _, _))
         .Times(2)
         .WillOnce(Return(BT_STATUS_SUCCESS))
         .WillOnce(Return(BT_STATUS_FAIL));
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_NotifyClientNoCfm_001 end");
 }

@@ -313,16 +313,20 @@ napi_status CheckGetVirtualAddressByHashParam(napi_env env, napi_callback_info i
 napi_value GetVirtualAddressByHash(napi_env env, napi_callback_info info)
 {
     HILOGD("enter");
-    std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
-        "connection.GetVirtualAddressByHash");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_PARAM_NOT_COMPLIANT, BT_ERR_UNPAIRED_DEVICE,
+        BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "connection.GetVirtualAddressByHash", validErrCodes);
     HashAlgorithmType hashAlgorithmType = HashAlgorithmType::HASH_ALGORITHM_UNKNOWN;
     std::string hashValue;
     std::string virtualAddress;
     auto status = CheckGetVirtualAddressByHashParam(env, info, hashAlgorithmType, hashValue);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, status == napi_ok, BT_ERR_INVALID_HASH_PARAM);
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int32_t err = host->GetVirtualAddressByHash(static_cast<int>(hashAlgorithmType), hashValue, virtualAddress);
-    NAPI_BT_ASSERT_ERR_NUM_RETURN(env, err == BT_NO_ERROR, err);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, err == BT_NO_ERROR, err);
     napi_value result = nullptr;
     napi_create_string_utf8(env, virtualAddress.c_str(), virtualAddress.size(), &result);
     return result;

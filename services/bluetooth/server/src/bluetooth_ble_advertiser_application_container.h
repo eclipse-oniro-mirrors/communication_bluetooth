@@ -27,6 +27,10 @@ using TimePoint = std::chrono::system_clock::time_point;
 constexpr int ADV_PREEMPTION_TIMEOUT = 200;
 constexpr int64_t ADV_HOLDING_TIME_LIMIT = 300000; // 300000ms = 5min
 constexpr int ADV_NUM_LIMIT = 3;
+// 广播配额/审计白名单按 (callingName, uid) 标定。
+// SOFTBUS_UID=1024 是 softbus_server 的进程 uid；native 进程无独立 app uid，
+// GetCallingAppUid() 返回同值，因此 1024/SOFTBUS_ADV_NUM_LIMIT=6 仍然成立。
+// 若平台后续归一化 native 进程 appUid，需同步重标条目与配额。
 constexpr int SOFTBUS_UID = 1024;
 constexpr int SOFTBUS_ADV_NUM_LIMIT = 6;
 const std::map<std::pair<std::string, int>, int> g_advNumWhiteList = {

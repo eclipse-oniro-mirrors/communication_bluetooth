@@ -84,7 +84,7 @@ struct BluetoothHidDeviceServer::impl {
 
         void AddObject(const sptr<IRemoteObject> &remote)
         {
-            AddRemoteObject(IPCSkeleton::GetCallingPid(), IPCSkeleton::GetCallingUid(), remote);
+            AddRemoteObject(IPCSkeleton::GetCallingPid(), IPCSkeleton::GetCallingAppUid(), remote);
             std::lock_guard<std::mutex> lock(containerMutex_);
             auto it = GetApplicationIter(remote);
             if (it != container_.end() && it->tokenId == 0) {
@@ -308,13 +308,13 @@ int32_t BluetoothHidDeviceServer::Connect(const BluetoothRawAddress &device)
     CHECK_AND_RETURN_LOG_RET(bluetooth::IsValidAddr(device.GetAddress()), BT_ERR_INVALID_PARAM, "addr is invalid.");
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     RawAddress realAddr;
     int32_t addressType = device.GetAddressType();
     if (!BluetoothDeviceManager::GetInstance()->GetRealUsedAddrByAddrType(RawAddress(device), addressType, realAddr)) {
         HILOGE("address not exist");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_GET_REAL_ADDRESS_FAILED;
     }
     return pimpl->hidDeviceService_->Connect(realAddr);
 }
@@ -323,7 +323,7 @@ int32_t BluetoothHidDeviceServer::Disconnect()
 {
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     return pimpl->hidDeviceService_->DisconnectHidDevice();
 }
@@ -332,7 +332,7 @@ int32_t BluetoothHidDeviceServer::GetConnectedDevices(std::vector<BluetoothRawAd
 {
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
 
     std::list<bluetooth::RawAddress> serviceDeviceList = pimpl->hidDeviceService_->GetConnectDevices();
@@ -347,7 +347,7 @@ int32_t BluetoothHidDeviceServer::GetConnectionState(const BluetoothRawAddress &
     CHECK_AND_RETURN_LOG_RET(bluetooth::IsValidAddr(device.GetAddress()), BT_ERR_INVALID_PARAM, "addr is invalid.");
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
     state = pimpl->hidDeviceService_->GetConnectionState(realAddr);
@@ -360,7 +360,7 @@ int32_t BluetoothHidDeviceServer::RegisterHidDevice(const BluetoothHidDeviceSdp 
 {
     if (pimpl->hidDeviceService_ == nullptr) {
          HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     if (pimpl->GetHapTokenId() != INVALID_TOKEN) {
         HILOGE("dismatched tokenID");
@@ -373,7 +373,7 @@ int32_t BluetoothHidDeviceServer::RegisterHidDevice(const BluetoothHidDeviceSdp 
 int32_t BluetoothHidDeviceServer::UnregisterHidDevice() {
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     return pimpl->hidDeviceService_->UnregisterHidDevice();
 }
@@ -382,7 +382,7 @@ int32_t BluetoothHidDeviceServer::SendReport(int id, const std::vector<uint8_t> 
 {
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     return pimpl->hidDeviceService_->SendReport(id, data);
 }
@@ -391,7 +391,7 @@ int32_t BluetoothHidDeviceServer::ReplyReport(ReportType type, int id, const std
 {
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     return pimpl->hidDeviceService_->ReplyReport(static_cast<uint8_t>(type), id, data);
 }
@@ -400,7 +400,7 @@ int32_t BluetoothHidDeviceServer::ReportError(ErrorReason type)
 {
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     return pimpl->hidDeviceService_->ReportError(static_cast<uint8_t>(type));
 }
@@ -412,7 +412,7 @@ int32_t BluetoothHidDeviceServer::SetConnectStrategy(const BluetoothRawAddress &
 
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
     return pimpl->hidDeviceService_->SetConnectStrategy(realAddr, strategy);
@@ -424,14 +424,10 @@ int32_t BluetoothHidDeviceServer::GetConnectStrategy(const BluetoothRawAddress &
     CHECK_AND_RETURN_LOG_RET(bluetooth::IsValidAddr(device.GetAddress()), BT_ERR_INVALID_PARAM, "addr is invalid.");
     if (pimpl->hidDeviceService_ == nullptr) {
         HILOGE("hidDeviceService_ is null");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_HID_SERVICE_UNAVAILABLE;
     }
     RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(RawAddress(device));
-    if (pimpl->hidDeviceService_) {
-        strategy = pimpl->hidDeviceService_->GetConnectStrategy(realAddr);
-    } else {
-        return BT_ERR_INTERNAL_ERROR;
-    }
+    strategy = pimpl->hidDeviceService_->GetConnectStrategy(realAddr);
     return BT_NO_ERROR;
 }
 }  // namespace Bluetooth

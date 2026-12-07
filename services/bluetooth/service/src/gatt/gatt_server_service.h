@@ -38,7 +38,8 @@ public:
     int RemoveService(int appId, const Service &service) override;
     int ClearServices(int appId) override;
     int ClearServices(int appId, int32_t pid) override;
-    int NotifyClient(const GattDevice &device, Characteristic &characteristic, bool needConfirm = false) override;
+    int NotifyClient(const GattDevice &device, Characteristic &characteristic, bool needConfirm = false,
+        bool isCongestionReportEnabled = false) override;
     int RespondCharacteristicRead(const GattDevice &device, Characteristic &characteristic, int ret) override;
     int RespondCharacteristicReadByUuid(const GattDevice &device, Characteristic &characteristic, int ret) override;
     int RespondCharacteristicWrite(const GattDevice &device, const Characteristic &characteristic, int ret) override;

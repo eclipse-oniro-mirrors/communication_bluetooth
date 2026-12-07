@@ -165,6 +165,16 @@ public:
     {}
 
     /**
+     * @brief The function to notify GATT flow control congestion state changed.
+     *
+     * @param congested Whether the connection is congested.
+     * @since 26
+     *
+     */
+    virtual void OnCongestionChanged(bool congested)
+    {}
+
+    /**
      * @brief The function to OnServicesDiscovered.
      *
      * @param status Status object.
@@ -435,11 +445,13 @@ public:
      *
      * @param characteristic characteristic object.
      * @param isWithContext bool flag to identify WriteCharacteristic and WriteCharacteristicWithContext.
+     * @param isCongestionReportEnabled Whether to report GATT flow control congestion.
      * @return int write characteristic.
      * @since 23
      *
      */
-    int WriteCharacteristic(GattCharacteristic &characteristic, bool isWithContext = false);
+    int WriteCharacteristic(GattCharacteristic &characteristic, bool isWithContext = false,
+        bool isCongestionReportEnabled = false);
 
     /**
      * @brief The function to write characteristic.
@@ -455,12 +467,13 @@ public:
      *
      * @param characteristic characteristic object.
      * @param value characteristic value.
-     * @param isWithContext bool flag to identify WriteCharacteristic and WriteCharacteristicWithContext.
+     * @param isCongestionReportEnabled Whether to report GATT flow control congestion.
      * @return int write characteristic.
      * @since 23
      *
      */
-    int WriteCharacteristic(GattCharacteristic &characteristic, std::vector<uint8_t> value, bool isWithContext = false);
+    int WriteCharacteristic(GattCharacteristic &characteristic, std::vector<uint8_t> value, bool isWithContext = false,
+        bool isCongestionReportEnabled = false);
 
     /**
      * @brief The function to write characteristic.

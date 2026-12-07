@@ -13,21 +13,28 @@
  * limitations under the License.
  */
 
-#undef private
-#define private public
+#include <atomic>
+#include <climits>
+#include <cstdio>
+#include <future>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include "obex_file_body_object_fuzzer.h"
 #include "permission_manager.h"
-#include "opp_obex_client.h"
-#include "opp_obex_server.h"
 #include "bluetooth_log.h"
 #include "securec.h"
 #include "fuzzer/FuzzedDataProvider.h"
-
-#include <cstdio>
-#include <memory>
-#include <string>
-#include <vector>
+#include "../obex_fuzz_utils.h"
+#include "opp_obex_client.h"
+#include "opp_obex_server.h"
 
 using namespace std;
 namespace OHOS {
@@ -37,14 +44,57 @@ namespace OHOS {
  * codebase. The real file based OBEX body objects are:
  *   - bluetooth::OppSendFileBodyObject (src/opp/opp_obex_client.h)
  *   - bluetooth::OppReceiveFileBodyObject (src/opp/opp_obex_server.h)
- * This fuzzer targets those real classes.
+ * This fuzzer targets those real classes, plus the OBEX transport they are sent over
+ * (bluetooth::ObexServerTransport, see TestTransportIo).
  */
 
-// Fuzz OppSendFileBodyObject with arbitrary (mostly invalid) fds.
-// OpenFile/Read/Write/Close of this class are safe for any fd value.
+// An fd number that cannot be open in this process: -1, INT_MAX, or the number of a socketpair
+// end that was closed right away. Never a random number: that could hit an fd the runtime uses.
+static constexpr int FUZZ_INVALID_FD_CASES = 3;
+static constexpr int FUZZ_INVALID_FD_CASE_MAX = 1;
+static constexpr int FUZZ_INVALID_FD_CASE_CLOSED = 2;
+static constexpr size_t FUZZ_EMPTY_FILE_BUF_LEN = 16;
+
+// ObexServerTransport direct I/O: the parameter checks, both read paths, the poll based receive
+// timeout and the closed socket branches.
+static constexpr size_t FUZZ_TRANSPORT_BUF_LEN = 32;
+static constexpr uint8_t FUZZ_TRANSPORT_SCRIPT_MAX_LEN = 64;
+static constexpr int FUZZ_TRANSPORT_READ_ROUNDS = 4;
+static constexpr int FUZZ_TRANSPORT_TIMEOUT_TABLE[] = {0, 1, 5};
+static constexpr uint8_t FUZZ_TRANSPORT_TIMEOUT_COUNT = 3;
+static constexpr uint32_t FUZZ_TRANSPORT_MTU_TABLE[] = {8, 64, bluetooth::MAX_PACKET_SIZE};
+static constexpr uint8_t FUZZ_TRANSPORT_MTU_COUNT = 3;
+static constexpr bluetooth::SocketType FUZZ_TRANSPORT_SOCKET_TYPE_TABLE[] = {
+    bluetooth::SocketType::TYPE_RFCOMM,
+    bluetooth::SocketType::TYPE_L2CAP,
+    bluetooth::SocketType::TYPE_L2CAP_LE,
+};
+static constexpr uint8_t FUZZ_TRANSPORT_SOCKET_TYPE_COUNT = 3;
+
+static int PickInvalidFd(FuzzedDataProvider &provider)
+{
+    int closedFd = -1;
+    int fds[2] = {-1, -1};
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0) {
+        close(fds[0]);
+        close(fds[1]);
+        closedFd = fds[0];
+    }
+    const int fdCase = provider.ConsumeIntegralInRange<uint8_t>(0, FUZZ_INVALID_FD_CASES - 1);
+    if (fdCase == FUZZ_INVALID_FD_CASE_MAX) {
+        return INT_MAX;
+    }
+    if (fdCase == FUZZ_INVALID_FD_CASE_CLOSED) {
+        return closedFd;
+    }
+    return -1;
+}
+
+// Fuzz OppSendFileBodyObject with an fd that is known to be invalid.
+// OpenFile/Read/Write/Close of this class are safe for any invalid fd value.
 void TestSendObjectWithFuzzedFd(FuzzedDataProvider &provider, bluetooth::OppSendFileBodyObject &sendObj)
 {
-    int fd = provider.ConsumeIntegral<int>();
+    int fd = PickInvalidFd(provider);
     sendObj.OpenFile(fd);
     sendObj.IsReadFinished();
     sendObj.GetFileSize();
@@ -93,6 +143,7 @@ void TestSendObjectWithValidFile(FuzzedDataProvider &provider)
             break;
         }
     }
+    (void)sendObj.Read(readBuf.data(), 0);  // zero length
     sendObj.GetFileSize();
     sendObj.GetFileSendSize();
 
@@ -103,6 +154,83 @@ void TestSendObjectWithValidFile(FuzzedDataProvider &provider)
     }
     sendObj.Close();   // closes the dup'ed fd, safe to call twice
     fclose(tmp);       // closes the original fd
+}
+
+// Fuzz OppSendFileBodyObject with an empty file: the size check in OpenFile() closes the stream
+// again and every read reports an empty file.
+void TestSendObjectWithEmptyFile()
+{
+    FILE *tmp = tmpfile();
+    if (tmp == nullptr) {
+        return;
+    }
+    int validFd = dup(fileno(tmp));
+    if (validFd != -1) {
+        bluetooth::OppSendFileBodyObject sendObj(validFd, "obex_file_body_fuzz_test");
+        std::vector<uint8_t> readBuf(FUZZ_EMPTY_FILE_BUF_LEN, 0);
+        (void)sendObj.Read(readBuf.data(), readBuf.size());
+        (void)sendObj.IsReadFinished();
+        (void)sendObj.GetFileSize();
+        (void)sendObj.GetFileSendSize();
+    }
+    fclose(tmp);
+}
+
+// Fuzz OppSendFileBodyObject with a pipe: seeking to the end fails, so OpenFile() closes the
+// stream again. The file size stays 0, so Read() returns before it could block on the pipe.
+void TestSendObjectWithNonSeekableFd()
+{
+    int fds[2] = {-1, -1};
+    if (pipe(fds) != 0) {
+        return;
+    }
+    {
+        bluetooth::OppSendFileBodyObject sendObj(fds[0], "obex_file_body_fuzz_test");
+        std::vector<uint8_t> readBuf(FUZZ_EMPTY_FILE_BUF_LEN, 0);
+        (void)sendObj.Read(readBuf.data(), readBuf.size());
+        (void)sendObj.Read(readBuf.data(), 0);
+        (void)sendObj.IsReadFinished();
+        (void)sendObj.Write(readBuf.data(), readBuf.size());
+    }
+    // fds[0] was already closed by the fclose() in OpenFile().
+    close(fds[1]);
+}
+
+// ObexServerTransport over a scripted socketpair: null/zero length reads, both socket type read
+// paths with and without a receive timeout, a write, and reads/writes after Close().
+void TestTransportIo(FuzzedDataProvider &provider)
+{
+    const bluetooth::SocketType socketType = FUZZ_TRANSPORT_SOCKET_TYPE_TABLE[
+        provider.ConsumeIntegralInRange<uint8_t>(0, FUZZ_TRANSPORT_SOCKET_TYPE_COUNT - 1)];
+    const uint32_t maxPacketSize =
+        FUZZ_TRANSPORT_MTU_TABLE[provider.ConsumeIntegral<uint8_t>() % FUZZ_TRANSPORT_MTU_COUNT];
+    const int timeoutMs =
+        FUZZ_TRANSPORT_TIMEOUT_TABLE[provider.ConsumeIntegralInRange<uint8_t>(0, FUZZ_TRANSPORT_TIMEOUT_COUNT - 1)];
+    const size_t scriptLen = provider.ConsumeIntegralInRange<uint8_t>(0, FUZZ_TRANSPORT_SCRIPT_MAX_LEN);
+    const std::vector<uint8_t> script = provider.ConsumeBytes<uint8_t>(scriptLen);
+
+    bluetooth::FuzzObexStream stream(script, socketType, maxPacketSize);
+    if (!stream.IsValid()) {
+        return;
+    }
+    std::shared_ptr<bluetooth::ObexServerTransport> transport = stream.MakeTransport();
+    std::vector<uint8_t> buf(FUZZ_TRANSPORT_BUF_LEN, 0);
+    size_t readBytes = 0;
+    (void)transport->Read(nullptr, buf.size());
+    (void)transport->Read(buf.data(), 0);
+    for (int i = 0; i < FUZZ_TRANSPORT_READ_ROUNDS; i++) {
+        const size_t readLen = provider.ConsumeIntegralInRange<uint8_t>(1, FUZZ_TRANSPORT_BUF_LEN);
+        const ssize_t readRet = transport->Read(buf.data(), readLen, timeoutMs);
+        if (readRet > 0) {
+            readBytes += static_cast<size_t>(readRet);
+        }
+    }
+    const size_t writeLen = provider.ConsumeIntegralInRange<uint8_t>(0, FUZZ_TRANSPORT_BUF_LEN);
+    (void)transport->Write(buf.data(), writeLen);
+    transport->Close();
+    (void)transport->Read(buf.data(), buf.size());
+    (void)transport->Write(buf.data(), buf.size());
+    HILOGI("transport: srm=%{public}d readBytes=%{public}zu", transport->IsSrmSupported() != 0, readBytes);
 }
 
 // Fuzz OppReceiveFileBodyObject on safe paths only.
@@ -145,7 +273,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     HILOGI("start");
     FuzzedDataProvider provider(data, size);
 
-    int fd = provider.ConsumeIntegral<int>();
+    int fd = PickInvalidFd(provider);
     auto sendObj = std::make_shared<bluetooth::OppSendFileBodyObject>(fd, "obex_file_body_fuzz_test");
     TestSendObjectWithFuzzedFd(provider, *sendObj);
 
@@ -153,7 +281,10 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     TestSendObjectWithFuzzedFd(provider, *defaultObj);
 
     TestSendObjectWithValidFile(provider);
+    TestSendObjectWithEmptyFile();
+    TestSendObjectWithNonSeekableFd();
     TestReceiveObject(provider);
+    TestTransportIo(provider);
     return true;
 }
 }

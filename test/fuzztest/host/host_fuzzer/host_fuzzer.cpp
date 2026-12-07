@@ -16,6 +16,7 @@
 #include <singleton.h>
 
 #include "host_fuzzer.h"
+#include "host_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "bluetooth_host_stub.h"
 #include "bluetooth_host_server.h"
@@ -211,7 +212,7 @@ namespace OHOS {
         int32_t dataSize = provider.ConsumeIntegralInRange<int32_t>(0, 100);
         std::set<std::string> permissionsSet;
         for (int32_t i = 0; i < dataSize; i++) {
-            std::string permission = provider.ConsumeRandomLengthString();
+            std::string permission = provider.ConsumeRandomLengthString(256);
             permissionsSet.insert(permission);
         }
         MessageParcel datas;
@@ -251,5 +252,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     OHOS::GetRemoteServices(data, size);
     OHOS::StartRemoteSdpSearch(data, size);
     OHOS::VerifyMultiPermissionsFuzzTest(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzHostHelpers(data, size);
     return 0;
 }

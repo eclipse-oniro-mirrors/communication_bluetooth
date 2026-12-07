@@ -178,9 +178,9 @@ int32_t PermissionManager::GetApiVersion(uint32_t tokenId)
     return apiVersion;
 }
 
-int32_t PermissionManager::GetCallingUid()
+int32_t PermissionManager::GetCallingAppUid()
 {
-    return IPCSkeleton::GetCallingUid();
+    return IPCSkeleton::GetCallingAppUid();
 }
 
 int32_t PermissionManager::GetCallingUserId()
@@ -192,7 +192,7 @@ int32_t PermissionManager::GetCallingUserId()
         return hapTokenInfo.userID;
     }
     // Non-hap caller, fallback to uid arithmetic: uid = userId * BASE_USER_RANGE + bundleUid.
-    int32_t userId = IPCSkeleton::GetCallingUid() / BASE_USER_RANGE;
+    int32_t userId = IPCSkeleton::GetCallingAppUid() / BASE_USER_RANGE;
     if (userId <= SYSTEM_USERID) {
         return INVALID_USER_ID;
     }

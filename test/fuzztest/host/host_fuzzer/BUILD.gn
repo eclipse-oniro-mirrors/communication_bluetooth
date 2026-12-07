@@ -44,6 +44,7 @@ ohos_fuzztest("HostFuzzTest") {
 
   sources = [
     "host_fuzzer.cpp",
+    "host_fuzz_helpers.cpp",
     "../../bt_utils/fuzztest_utils.cpp",
   ]
 
@@ -62,6 +63,8 @@ ohos_fuzztest("HostFuzzTest") {
     "access_token:libtokenid_sdk",
     "hilog:libhilog",
     "ipc:ipc_single",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
     "bounds_checking_function:libsec_shared",
   ]
 }
