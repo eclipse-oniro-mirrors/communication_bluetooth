@@ -681,7 +681,6 @@ void PceConnectingState::ProcessObexTransportFailed(const utility::Message &msg)
     PCE_CONNECTING_LOG_INFO("%{public}s start, msg.what_=[%{public}d]", __PRETTY_FUNCTION__, msg.what_);
     stateMachine_.SetConnectFailReason(PBAP_PCE_CONN_FAIL_TRANSPORT);
     stateMachine_.MarkConnectFailed();
-    stateMachine_.ForceCloseObexClient();
     PCE_CONNECTING_LOG_INFO("%{public}s end, msg.what_=[%{public}d]", __PRETTY_FUNCTION__, msg.what_);
 }
 
