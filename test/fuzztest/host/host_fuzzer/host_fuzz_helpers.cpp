@@ -28,6 +28,7 @@
 #include "bluetooth_trust_pair_device.h"
 #include "bt_def.h"
 #include "fuzzer/FuzzedDataProvider.h"
+#include "interface_adapter_manager.h"
 #include "message_parcel.h"
 #include "message_option.h"
 #include "raw_address.h"
@@ -58,6 +59,16 @@ const std::string HOST_ADDRESS_POOL[] = {
 };
 constexpr size_t HOST_ADDRESS_POOL_SIZE = sizeof(HOST_ADDRESS_POOL) / sizeof(HOST_ADDRESS_POOL[0]);
 const char HEX_DIGITS[] = "0123456789abcdef";
+constexpr size_t HEX_DIGIT_COUNT = sizeof(HEX_DIGITS) - 1;
+// 8-4-4-4-12 textual UUID form.
+constexpr size_t UUID_STRING_LEN = 36;
+constexpr size_t UUID_HYPHEN_POS_1 = 8;
+constexpr size_t UUID_HYPHEN_POS_2 = 13;
+constexpr size_t UUID_HYPHEN_POS_3 = 18;
+constexpr size_t UUID_HYPHEN_POS_4 = 23;
+constexpr uint8_t ADDRESS_VARIANT_COUNT = 3;
+constexpr uint8_t MAX_MULTI_PERM = 4;
+constexpr size_t HASH_HEX_LEN = 32;
 
 // Reply shape per operation: first value is a bool for the pairing/ACL replies that carry one.
 const bool HOST_OP_REPLY_IS_BOOL[HOST_OP_COUNT] = {
@@ -125,6 +136,7 @@ struct HostObserverStubs {
     sptr<FuzzRemoteDeviceObserverStub> remoteDeviceObserver = new FuzzRemoteDeviceObserverStub();
     sptr<FuzzBlePeripheralObserverStub> blePeripheralObserver = new FuzzBlePeripheralObserverStub();
     sptr<FuzzResourceManagerObserverStub> resourceManagerObserver = new FuzzResourceManagerObserverStub();
+    sptr<FuzzOobObserverStub> oobObserver = new FuzzOobObserverStub();
 };
 
 std::string PickAddress(FuzzedDataProvider &provider)
@@ -153,9 +165,25 @@ std::string PickHex(FuzzedDataProvider &provider, size_t len)
     std::string hex;
     hex.reserve(len);
     for (size_t i = 0; i < len; i++) {
-        hex.push_back(HEX_DIGITS[provider.ConsumeIntegral<uint8_t>() % 16]);
+        hex.push_back(HEX_DIGITS[provider.ConsumeIntegral<uint8_t>() % HEX_DIGIT_COUNT]);
     }
     return hex;
+}
+
+std::string PickUuidString(FuzzedDataProvider &provider)
+{
+    // 8-4-4-4-12 hex digits, the format the SDP search path expects.
+    std::string uuid;
+    uuid.reserve(UUID_STRING_LEN);
+    for (size_t i = 0; i < UUID_STRING_LEN; i++) {
+        if (i == UUID_HYPHEN_POS_1 || i == UUID_HYPHEN_POS_2 || i == UUID_HYPHEN_POS_3 ||
+            i == UUID_HYPHEN_POS_4) {
+            uuid.push_back('-');
+        } else {
+            uuid.push_back(HEX_DIGITS[provider.ConsumeIntegral<uint8_t>() % HEX_DIGIT_COUNT]);
+        }
+    }
+    return uuid;
 }
 
 int32_t PickAddressType(FuzzedDataProvider &provider)
@@ -196,6 +224,23 @@ void CheckRemoteObjectRoundTrip(const sptr<IRemoteObject> &object)
     sptr<IBluetoothResourceManagerObserver> observer = iface_cast<IBluetoothResourceManagerObserver>(readBack);
     HILOGI("local remote object round trip: written %{public}d, same object %{public}d, iface_cast ok %{public}d",
         written ? 1 : 0, readBack.GetRefPtr() == object.GetRefPtr() ? 1 : 0, observer.GetRefPtr() != nullptr ? 1 : 0);
+}
+
+// Runtime evidence for the "no adapter in the fuzz process" premise. The probe writes nothing;
+// constructing AdapterManager may still read/clean preferences (pre-existing side effect).
+void LogAdapterProbeOnce()
+{
+    static bool probed = false;
+    if (probed) {
+        return;
+    }
+    probed = true;
+    auto adapterManager = bluetooth::IAdapterManager::GetInstance();
+    HILOGI("pr6 probe: ble=%{public}d classic=%{public}d bleState=%{public}d brState=%{public}d",
+        adapterManager->GetBleAdapterInterface() != nullptr ? 1 : 0,
+        adapterManager->GetClassicAdapterInterface() != nullptr ? 1 : 0,
+        static_cast<int>(adapterManager->GetState(bluetooth::BTTransport::ADAPTER_BLE)),
+        static_cast<int>(adapterManager->GetState(bluetooth::BTTransport::ADAPTER_BREDR)));
 }
 
 void LogReply(uint32_t op, uint32_t code, MessageParcel &reply)
@@ -363,7 +408,7 @@ void RunHostOp(uint8_t op, FuzzedDataProvider &provider, HostObserverStubs &stub
                 device.SetDeviceName(PickString(provider, MAX_STRING_LEN));
                 device.SetToken(PickBytes(provider, MAX_BYTES_LEN));
                 std::vector<std::string> uuids;
-                uuids.push_back(PickHex(provider, 36));
+                uuids.push_back(PickHex(provider, UUID_STRING_LEN));
                 device.SetUuid(uuids);
                 device.SetSecureAdvertisingInfo(PickBytes(provider, MAX_BYTES_LEN));
                 device.SetProductId(PickString(provider, MAX_STRING_LEN));
@@ -431,8 +476,449 @@ void FuzzHostOps(FuzzedDataProvider &provider)
     HostObserverStubs stubs;
     CheckRemoteObjectRoundTrip(stubs.resourceManagerObserver->AsObject());
     for (uint8_t round = 0; round < HOST_OPS_PER_INPUT && provider.remaining_bytes() > 0; round++) {
-        RunHostOp(static_cast<uint8_t>(provider.ConsumeIntegral<uint8_t>() % HOST_OP_COUNT), provider, stubs);
+        RunHostOp(provider.ConsumeIntegralInRange<uint8_t>(0, HOST_OP_COUNT - 1), provider, stubs);
     }
+}
+
+// One payload shape per BluetoothHostInterfaceCode, taken from the matching stub Inner read order.
+enum class HostShape : uint8_t {
+    NONE,
+    STR,
+    STR_STR,
+    STR_INT,
+    STR_INT_INT,
+    INT,
+    INT_INT,
+    INT_INT64,
+    INT_STR,
+    INT_STR_BOOL,
+    INT_STR_INT_BOOL,
+    BOOL,
+    BOOL_STR,
+    BOOL_U32,
+    U32_BOOL,
+    INT_REMOTE,
+    STR_INT64,
+    STR_U32_U32_U32,
+    START_PAIR,
+    REMOVE_PAIR,
+    CLOUD,
+    BATTERY,
+    MULTI_PERM,
+    RANDOM_DEVICE_ID,
+    REMOTE_OBJ,
+    REMOTE_OBJ_PAIR,
+    SKIP,
+};
+
+struct HostCodeSpec {
+    uint32_t code;
+    HostShape shape;
+};
+
+using Code = BluetoothHostInterfaceCode;
+
+const HostCodeSpec HOST_CODE_SPECS[] = {
+    {Code::BT_REGISTER_OBSERVER, HostShape::REMOTE_OBJ_PAIR},
+    {Code::BT_DEREGISTER_OBSERVER, HostShape::REMOTE_OBJ},
+    {Code::BT_ENABLE, HostShape::NONE},
+    {Code::BT_DISABLE, HostShape::BOOL_STR},
+    {Code::BT_GETSTATE, HostShape::NONE},
+    {Code::BT_GETPROFILE, HostShape::STR},
+    {Code::BT_GET_BLE, HostShape::STR},
+    {Code::BT_FACTORY_RESET, HostShape::NONE},
+    {Code::BT_DISABLE_BLE, HostShape::NONE},
+    {Code::BT_ENABLE_BLE, HostShape::SKIP},
+    {Code::DEPRECATED_CODE_3, HostShape::NONE},
+    {Code::DEPRECATED_CODE_4, HostShape::NONE},
+    {Code::BT_GET_PROFILE_LIST, HostShape::NONE},
+    {Code::BT_GET_MAXNUM_CONNECTED_AUDIODEVICES, HostShape::NONE},
+    {Code::BT_GET_BT_STATE, HostShape::NONE},
+    {Code::BT_GET_BT_PROFILE_CONNSTATE, HostShape::INT},
+    {Code::BT_GET_LOCAL_DEVICE_CLASS, HostShape::NONE},
+    {Code::BT_SET_LOCAL_DEVICE_CLASS, HostShape::INT},
+    {Code::BT_GET_LOCAL_ADDRESS, HostShape::NONE},
+    {Code::BT_GET_LOCAL_NAME, HostShape::NONE},
+    {Code::BT_SET_LOCAL_NAME, HostShape::STR},
+    {Code::BT_GENERATE_LOCAL_OOB_DATA, HostShape::INT_REMOTE},
+    {Code::BT_GET_BT_SCAN_MODE, HostShape::NONE},
+    {Code::BT_SET_BT_SCAN_MODE, HostShape::INT_INT},
+    {Code::BT_GET_BONDABLE_MODE, HostShape::INT},
+    {Code::BT_SET_BONDABLE_MODE, HostShape::INT_INT},
+    {Code::BT_START_BT_DISCOVERY, HostShape::NONE},
+    {Code::BT_CANCEL_BT_DISCOVERY, HostShape::NONE},
+    {Code::BT_IS_BT_DISCOVERING, HostShape::INT},
+    {Code::BT_GET_BT_DISCOVERY_END_MILLIS, HostShape::NONE},
+    {Code::BT_GET_PAIRED_DEVICES, HostShape::NONE},
+    {Code::BT_REMOVE_PAIR, HostShape::REMOVE_PAIR},
+    {Code::BT_REMOVE_ALL_PAIRS, HostShape::NONE},
+    {Code::BT_REGISTER_REMOTE_DEVICE_OBSERVER, HostShape::REMOTE_OBJ_PAIR},
+    {Code::BT_DEREGISTER_REMOTE_DEVICE_OBSERVER, HostShape::REMOTE_OBJ},
+    {Code::BT_GET_BLE_MAX_ADVERTISING_DATALENGTH, HostShape::NONE},
+    {Code::GET_DEVICE_TYPE, HostShape::INT_STR},
+    {Code::GET_PHONEBOOK_PERMISSION, HostShape::STR},
+    {Code::SET_PHONEBOOK_PERMISSION, HostShape::STR_INT},
+    {Code::GET_MESSAGE_PERMISSION, HostShape::STR},
+    {Code::SET_MESSAGE_PERMISSION, HostShape::STR_INT},
+    {Code::GET_POWER_MODE, HostShape::STR},
+    {Code::GET_DEVICE_NAME, HostShape::INT_STR_BOOL},
+    {Code::GET_DEVICE_ALIAS, HostShape::STR},
+    {Code::SET_DEVICE_ALIAS, HostShape::STR_STR},
+    {Code::GET_DEVICE_BATTERY_INFO, HostShape::STR},
+    {Code::SET_DEVICE_BATTERY_INFO, HostShape::BATTERY},
+    {Code::GET_PAIR_STATE, HostShape::INT_STR},
+    {Code::START_PAIR, HostShape::START_PAIR},
+    {Code::CANCEL_PAIRING, HostShape::INT_STR},
+    {Code::IS_BONDED_FROM_LOCAL, HostShape::INT_STR},
+    {Code::IS_ACL_CONNECTED, HostShape::INT_STR},
+    {Code::IS_ACL_ENCRYPTED, HostShape::INT_STR},
+    {Code::GET_DEVICE_CLASS, HostShape::STR},
+    {Code::SET_DEVICE_PIN, HostShape::STR_STR},
+    {Code::SET_DEVICE_PAIRING_CONFIRMATION, HostShape::INT_STR_BOOL},
+    {Code::SET_DEVICE_PASSKEY, HostShape::INT_STR_INT_BOOL},
+    {Code::PAIR_REQUEST_PEPLY, HostShape::INT_STR_BOOL},
+    {Code::READ_REMOTE_RSSI_VALUE, HostShape::STR},
+    {Code::GET_LOCAL_SUPPORTED_UUIDS, HostShape::NONE},
+    {Code::GET_DEVICE_UUIDS, HostShape::STR},
+    {Code::BT_REGISTER_BLE_ADAPTER_OBSERVER, HostShape::REMOTE_OBJ_PAIR},
+    {Code::BT_DEREGISTER_BLE_ADAPTER_OBSERVER, HostShape::REMOTE_OBJ},
+    {Code::BT_REGISTER_BLE_PERIPHERAL_OBSERVER, HostShape::REMOTE_OBJ_PAIR},
+    {Code::BT_DEREGISTER_BLE_PERIPHERAL_OBSERVER, HostShape::REMOTE_OBJ},
+    {Code::GET_LOCAL_PROFILE_UUIDS, HostShape::NONE},
+    {Code::BT_SET_FAST_SCAN, HostShape::BOOL},
+    {Code::GET_RANDOM_ADDRESS, HostShape::STR_INT64},
+    {Code::SYNC_RANDOM_ADDRESS, HostShape::STR_STR},
+    {Code::START_CREDIBLE_PAIR, HostShape::INT_STR},
+    {Code::DEPRECATED_CODE_1, HostShape::NONE},
+    {Code::CONNECT_ALLOWED_PROFILES, HostShape::STR},
+    {Code::DISCONNECT_ALLOWED_PROFILES, HostShape::STR},
+    {Code::SET_CUSTOM_TYPE, HostShape::STR_INT},
+    {Code::GET_DEVICE_INFO_ID, HostShape::STR_INT},
+    {Code::DEPRECATED_CODE_2, HostShape::NONE},
+    {Code::SATELLITE_CONTROL, HostShape::SKIP},
+    {Code::BT_REGISTER_RESOURCE_MANAGER_OBSERVER, HostShape::REMOTE_OBJ_PAIR},
+    {Code::BT_DEREGISTER_RESOURCE_MANAGER_OBSERVER, HostShape::REMOTE_OBJ},
+    {Code::GET_VIRTUAL_AUTO_CONN_SWITCH, HostShape::STR},
+    {Code::SET_VIRTUAL_AUTO_CONN_TYPE, HostShape::STR_INT_INT},
+    {Code::SET_FAST_SCAN_LEVEL, HostShape::INT},
+    {Code::UPDATE_VIRTUAL_DEVICE, HostShape::INT_STR},
+    {Code::BT_ENABLE_BLUETOOTH_TO_RESTRICT_MODE, HostShape::SKIP},
+    {Code::CTRL_DEVICE_ACTION, HostShape::STR_U32_U32_U32},
+    {Code::GET_CONNECTION_TIME, HostShape::STR},
+    {Code::BT_UPDATE_CLOUD_DEVICE, HostShape::CLOUD},
+    {Code::GET_CLOUD_BOND_STATE, HostShape::STR},
+    {Code::GET_DEVICE_TRANSPORT, HostShape::STR},
+    {Code::BT_UPDATE_REFUSE_POLICY, HostShape::INT_INT64},
+    {Code::PROCESS_RANDOM_DEVICE_ID_COMMAND, HostShape::RANDOM_DEVICE_ID},
+    {Code::BT_GET_CAR_KEY_DFX_DATA, HostShape::NONE},
+    {Code::BT_SET_CAR_KEY_CARD_DATA, HostShape::STR_INT},
+    {Code::BT_NOTIFY_DIALOG_RESULT, HostShape::U32_BOOL},
+    {Code::BT_SET_CALLING_PACKAGE_NAME, HostShape::STR_STR},
+    {Code::BT_GET_CONNECTED_BLE_DEVICES, HostShape::INT},
+    {Code::START_REMOTE_SDP_SEARCH, HostShape::STR_STR},
+    {Code::GET_REMOTE_SERVICES, HostShape::STR},
+    {Code::SET_CONNECTION_PRIORITY, HostShape::STR_INT},
+    {Code::IS_PROFILE_EXIST, HostShape::STR},
+    {Code::GET_REAL_ADDRESS, HostShape::STR},
+    {Code::GET_VIRTUAL_ADDRESS_BY_HASH, HostShape::INT_STR},
+    {Code::BT_VERIFY_MULTI_PERMISSIONS, HostShape::MULTI_PERM},
+    {Code::BT_UPDATE_PHONE_TYPE, HostShape::INT},
+    {Code::SET_BT_CHANNEL_SCAN, HostShape::BOOL_U32},
+    {Code::GET_BR_ADDRESS_BY_BLE_ADDRESS, HostShape::STR},
+    {Code::GET_BLE_MAC_BY_BR_MAC, HostShape::STR},
+};
+
+std::string PickAddressVariant(FuzzedDataProvider &provider)
+{
+    switch (provider.ConsumeIntegral<uint8_t>() % ADDRESS_VARIANT_COUNT) {
+        case 0:
+            return PickAddress(provider);
+        case 1:
+            return "";
+        default:
+            return "00:00:00:00:00:00";
+    }
+}
+
+int32_t PickValue(FuzzedDataProvider &provider)
+{
+    // Covers both valid transports/levels and out-of-range values that take the default branches.
+    return provider.ConsumeIntegral<int32_t>();
+}
+
+void BuildTrustPairDevice(FuzzedDataProvider &provider, BluetoothTrustPairDevice &device)
+{
+    device.SetMacAddress(PickAddress(provider));
+    device.SetBluetoothClass(provider.ConsumeIntegral<int32_t>());
+    device.SetDeviceName(PickString(provider, MAX_STRING_LEN));
+    device.SetToken(PickBytes(provider, MAX_BYTES_LEN));
+    std::vector<std::string> uuids;
+    uuids.push_back(PickHex(provider, UUID_STRING_LEN));
+    device.SetUuid(uuids);
+    device.SetSecureAdvertisingInfo(PickBytes(provider, MAX_BYTES_LEN));
+    device.SetProductId(PickString(provider, MAX_STRING_LEN));
+}
+
+void BuildBatteryInfo(FuzzedDataProvider &provider, BluetoothBatteryInfo &info)
+{
+    info.batteryLevel_ = provider.ConsumeIntegral<int32_t>();
+    info.leftEarBatteryLevel_ = provider.ConsumeIntegral<int32_t>();
+    info.leftEarChargeState_ = provider.ConsumeIntegral<int32_t>();
+    info.rightEarBatteryLevel_ = provider.ConsumeIntegral<int32_t>();
+    info.rightEarChargeState_ = provider.ConsumeIntegral<int32_t>();
+    info.boxBatteryLevel_ = provider.ConsumeIntegral<int32_t>();
+    info.boxChargeState_ = provider.ConsumeIntegral<int32_t>();
+}
+
+sptr<IRemoteObject> ObserverObjectForCode(uint32_t code, HostObserverStubs &stubs)
+{
+    if (code == Code::BT_REGISTER_REMOTE_DEVICE_OBSERVER ||
+        code == Code::BT_DEREGISTER_REMOTE_DEVICE_OBSERVER) {
+        return stubs.remoteDeviceObserver->AsObject();
+    }
+    if (code == Code::BT_REGISTER_BLE_PERIPHERAL_OBSERVER ||
+        code == Code::BT_DEREGISTER_BLE_PERIPHERAL_OBSERVER) {
+        return stubs.blePeripheralObserver->AsObject();
+    }
+    if (code == Code::BT_REGISTER_RESOURCE_MANAGER_OBSERVER ||
+        code == Code::BT_DEREGISTER_RESOURCE_MANAGER_OBSERVER) {
+        return stubs.resourceManagerObserver->AsObject();
+    }
+    return stubs.hostObserver->AsObject();
+}
+
+uint32_t DeregisterCodeForRegister(uint32_t code)
+{
+    switch (code) {
+        case Code::BT_REGISTER_OBSERVER:
+            return Code::BT_DEREGISTER_OBSERVER;
+        case Code::BT_REGISTER_REMOTE_DEVICE_OBSERVER:
+            return Code::BT_DEREGISTER_REMOTE_DEVICE_OBSERVER;
+        case Code::BT_REGISTER_BLE_ADAPTER_OBSERVER:
+            return Code::BT_DEREGISTER_BLE_ADAPTER_OBSERVER;
+        case Code::BT_REGISTER_BLE_PERIPHERAL_OBSERVER:
+            return Code::BT_DEREGISTER_BLE_PERIPHERAL_OBSERVER;
+        default:
+            return Code::BT_DEREGISTER_RESOURCE_MANAGER_OBSERVER;
+    }
+}
+
+// Two-string shape: the first string depends on the interface code.
+bool WriteHostStrStrPayload(uint32_t code, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    std::string first;
+    if (code == Code::SET_DEVICE_ALIAS || code == Code::SET_DEVICE_PIN ||
+        code == Code::BT_SET_CALLING_PACKAGE_NAME || code == Code::SYNC_RANDOM_ADDRESS) {
+        first = PickAddressVariant(provider);
+    } else if (code == Code::START_REMOTE_SDP_SEARCH) {
+        first = PickAddress(provider);
+    } else {
+        first = PickString(provider, MAX_STRING_LEN);
+    }
+    std::string second = (code == Code::START_REMOTE_SDP_SEARCH) ? PickUuidString(provider)
+        : PickString(provider, MAX_STRING_LEN);
+    return datas.WriteString(first) && datas.WriteString(second);
+}
+
+// Shapes 0..7: scalar strings / ints.
+bool WriteHostPayloadAlpha(HostShape shape, uint32_t code, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    switch (shape) {
+        case HostShape::NONE:
+            return true;
+        case HostShape::STR:
+            return datas.WriteString(PickAddressVariant(provider));
+        case HostShape::STR_STR:
+            return WriteHostStrStrPayload(code, provider, datas);
+        case HostShape::STR_INT:
+            return datas.WriteString(PickAddressVariant(provider)) && datas.WriteInt32(PickValue(provider));
+        case HostShape::STR_INT_INT:
+            return datas.WriteString(PickAddressVariant(provider)) && datas.WriteInt32(PickValue(provider)) &&
+                datas.WriteInt32(PickValue(provider));
+        case HostShape::INT:
+            return datas.WriteInt32(PickValue(provider));
+        case HostShape::INT_INT:
+            return datas.WriteInt32(PickValue(provider)) && datas.WriteInt32(PickValue(provider));
+        case HostShape::INT_INT64:
+            return datas.WriteInt32(PickValue(provider)) && datas.WriteInt32(PickValue(provider)) &&
+                datas.WriteInt64(provider.ConsumeIntegral<int64_t>());
+        default:
+            return false;
+    }
+}
+
+// Shapes 8..16: int/string/bool mixes and the remote-object shape.
+bool WriteHostPayloadBeta(HostShape shape, uint32_t code, FuzzedDataProvider &provider, HostObserverStubs &stubs,
+    MessageParcel &datas)
+{
+    switch (shape) {
+        case HostShape::INT_STR: {
+            // GET_VIRTUAL_ADDRESS_BY_HASH only accepts SHA256 (0) in the stub/server.
+            int32_t first = (code == Code::GET_VIRTUAL_ADDRESS_BY_HASH) ? HASH_ALGORITHM_SHA256
+                                                                        : PickValue(provider);
+            std::string second = (code == Code::GET_VIRTUAL_ADDRESS_BY_HASH) ? PickHex(provider, HASH_HEX_LEN)
+                : PickAddressVariant(provider);
+            return datas.WriteInt32(first) && datas.WriteString(second);
+        }
+        case HostShape::INT_STR_BOOL:
+            return datas.WriteInt32(PickValue(provider)) && datas.WriteString(PickAddressVariant(provider)) &&
+                datas.WriteBool(provider.ConsumeBool());
+        case HostShape::INT_STR_INT_BOOL:
+            return datas.WriteInt32(PickValue(provider)) && datas.WriteString(PickAddressVariant(provider)) &&
+                datas.WriteInt32(PickValue(provider)) && datas.WriteBool(provider.ConsumeBool());
+        case HostShape::BOOL:
+            return datas.WriteBool(provider.ConsumeBool());
+        case HostShape::BOOL_STR:
+            return datas.WriteBool(provider.ConsumeBool()) && datas.WriteString(PickAddressVariant(provider));
+        case HostShape::BOOL_U32:
+            return datas.WriteBool(provider.ConsumeBool()) &&
+                datas.WriteUint32(provider.ConsumeIntegral<uint32_t>());
+        case HostShape::U32_BOOL:
+            return datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) &&
+                datas.WriteBool(provider.ConsumeBool());
+        case HostShape::INT_REMOTE:
+            return datas.WriteInt32(PickValue(provider)) &&
+                datas.WriteRemoteObject(stubs.oobObserver->AsObject());
+        case HostShape::STR_INT64:
+            return datas.WriteString(PickAddressVariant(provider)) &&
+                datas.WriteUint64(provider.ConsumeIntegral<uint64_t>());
+        default:
+            return false;
+    }
+}
+
+// Shapes 17..20: single parcelable shapes.
+bool WriteHostPayloadGamma(HostShape shape, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    switch (shape) {
+        case HostShape::STR_U32_U32_U32:
+            return datas.WriteString(PickAddress(provider)) &&
+                datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) &&
+                datas.WriteUint32(provider.ConsumeIntegral<uint32_t>()) &&
+                datas.WriteUint32(provider.ConsumeIntegral<uint32_t>());
+        case HostShape::START_PAIR: {
+            BluetoothRawAddress device(PickAddressType(provider), PickAddress(provider));
+            BluetoothOobData oobData;
+            BuildOobData(provider, oobData);
+            return datas.WriteInt32(PickValue(provider)) && datas.WriteParcelable(&device) &&
+                datas.WriteParcelable(&oobData);
+        }
+        case HostShape::REMOVE_PAIR: {
+            BluetoothRawAddress device(PickAddressType(provider), PickAddress(provider));
+            return datas.WriteInt32(PickValue(provider)) && datas.WriteParcelable(&device);
+        }
+        case HostShape::CLOUD: {
+            int32_t size = static_cast<int32_t>(provider.ConsumeIntegral<uint8_t>() % (MAX_CLOUD_DEVICES + 1));
+            if (!datas.WriteInt32(size)) {
+                return false;
+            }
+            for (int32_t i = 0; i < size; i++) {
+                BluetoothTrustPairDevice device;
+                BuildTrustPairDevice(provider, device);
+                if (!datas.WriteParcelable(&device)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+// Shapes 21..23: collection shapes.
+bool WriteHostPayloadDelta(HostShape shape, FuzzedDataProvider &provider, MessageParcel &datas)
+{
+    switch (shape) {
+        case HostShape::BATTERY: {
+            BluetoothBatteryInfo info;
+            BuildBatteryInfo(provider, info);
+            return datas.WriteString(PickAddressVariant(provider)) && datas.WriteParcelable(&info);
+        }
+        case HostShape::MULTI_PERM: {
+            int32_t size = static_cast<int32_t>(provider.ConsumeIntegral<uint8_t>() % MAX_MULTI_PERM);
+            if (!datas.WriteBool(provider.ConsumeBool()) || !datas.WriteInt32(size)) {
+                return false;
+            }
+            for (int32_t i = 0; i < size; i++) {
+                if (!datas.WriteString(PickString(provider, MAX_STRING_LEN))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        case HostShape::RANDOM_DEVICE_ID: {
+            uint32_t size = 1 + static_cast<uint32_t>(provider.ConsumeIntegral<uint8_t>() % MAX_CLOUD_DEVICES);
+            if (!datas.WriteInt32(RANDOM_DEVICE_ID_COMMAND_IS_VALID) || !datas.WriteUint32(size)) {
+                return false;
+            }
+            for (uint32_t i = 0; i < size; i++) {
+                if (!datas.WriteString(PickAddress(provider))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+bool WriteHostPayload(HostShape shape, uint32_t code, FuzzedDataProvider &provider, HostObserverStubs &stubs,
+    MessageParcel &datas)
+{
+    if (shape <= HostShape::INT_INT64) {
+        return WriteHostPayloadAlpha(shape, code, provider, datas);
+    }
+    if (shape <= HostShape::STR_INT64) {
+        return WriteHostPayloadBeta(shape, code, provider, stubs, datas);
+    }
+    if (shape <= HostShape::CLOUD) {
+        return WriteHostPayloadGamma(shape, provider, datas);
+    }
+    return WriteHostPayloadDelta(shape, provider, datas);
+}
+
+void RunHostMatrixCode(const HostCodeSpec &spec, FuzzedDataProvider &provider, HostObserverStubs &stubs)
+{
+    if (spec.shape == HostShape::SKIP) {
+        return;
+    }
+    if (spec.shape == HostShape::REMOTE_OBJ_PAIR) {
+        RegisterAndDeregister(spec.code, DeregisterCodeForRegister(spec.code), ObserverObjectForCode(spec.code, stubs));
+        return;
+    }
+    MessageParcel datas;
+    datas.WriteInterfaceToken(BluetoothHostStub::GetDescriptor());
+    if (spec.shape == HostShape::REMOTE_OBJ) {
+        if (!datas.WriteRemoteObject(ObserverObjectForCode(spec.code, stubs))) {
+            return;
+        }
+    } else if (!WriteHostPayload(spec.shape, spec.code, provider, stubs, datas)) {
+        return;
+    }
+    MessageParcel reply;
+    MessageOption option;
+    BluetoothHostServer::GetInstance()->OnRemoteRequest(spec.code, datas, reply, option);
+}
+
+void FuzzHostMatrix(const uint8_t *data, size_t size)
+{
+    LogAdapterProbeOnce();
+    uint32_t skippedCodes = 0;
+    HostObserverStubs stubs;
+    for (const auto &spec : HOST_CODE_SPECS) {
+        if (spec.shape == HostShape::SKIP) {
+            skippedCodes++;
+            continue;
+        }
+        // One provider per code: integrals are consumed from the tail and strings from the head, so every
+        // code sees the whole input instead of the leftovers of the previous code's payload. The stub
+        // objects are reused; each observer code registers and deregisters the same object in one call.
+        FuzzedDataProvider provider(data, size);
+        RunHostMatrixCode(spec, provider, stubs);
+    }
+    HILOGI("host matrix done, skipped destructive codes: %{public}u", skippedCodes);
 }
 } // namespace
 
@@ -443,6 +929,14 @@ void FuzzHostHelpers(const uint8_t *data, size_t size)
     }
     FuzzedDataProvider provider(data, size);
     FuzzHostOps(provider);
+}
+
+void FuzzHostFullMatrix(const uint8_t *data, size_t size)
+{
+    if (data == nullptr) {
+        return;
+    }
+    FuzzHostMatrix(data, size);
 }
 } // namespace Fuzz
 } // namespace Bluetooth

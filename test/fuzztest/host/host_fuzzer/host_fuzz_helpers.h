@@ -23,6 +23,7 @@
 
 #include "i_bluetooth_ble_peripheral_observer.h"
 #include "i_bluetooth_host_observer.h"
+#include "i_bluetooth_oob_observer.h"
 #include "i_bluetooth_remote_device_observer.h"
 #include "i_bluetooth_resource_manager_observer.h"
 #include "iremote_stub.h"
@@ -38,6 +39,15 @@ namespace Fuzz {
  * legacy driver code already consumed.
  */
 void FuzzHostHelpers(const uint8_t *data, size_t size);
+
+/**
+ * @brief One pass over every BluetoothHostInterfaceCode with a payload shaped like its stub Inner.
+ *
+ * BT_ENABLE_BLE and BT_ENABLE_BLUETOOTH_TO_RESTRICT_MODE are skipped: with no adapter they wait for
+ * AdapterManager initialization and then try to unload the Bluetooth system ability. SATELLITE_CONTROL is
+ * skipped because its BLUETOOTH_SWITCH mode writes /data preferences and its antenna mode calls the HAL.
+ */
+void FuzzHostFullMatrix(const uint8_t *data, size_t size);
 
 // Empty IRemoteStub implementations: the server only stores them and never calls back in the fuzz process.
 class FuzzHostObserverStub : public IRemoteStub<IBluetoothHostObserver> {
@@ -56,6 +66,14 @@ public:
     void OnBluetoothStateChanged(int32_t) override {}
     void OnBluetoothSwitchAction(int32_t, const std::string &) override {}
     void OnRefusePolicyChanged(const int32_t, const int64_t) override {}
+};
+
+class FuzzOobObserverStub : public IRemoteStub<IBluetoothOobObserver> {
+public:
+    FuzzOobObserverStub() = default;
+    ~FuzzOobObserverStub() override = default;
+
+    void OnGenerateLocalOobData(int32_t, const BluetoothOobData &) override {}
 };
 
 class FuzzRemoteDeviceObserverStub : public IRemoteStub<IBluetoothRemoteDeviceObserver> {

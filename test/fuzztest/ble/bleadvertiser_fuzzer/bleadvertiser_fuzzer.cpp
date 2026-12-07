@@ -26,35 +26,6 @@
 
 using namespace std;
 using namespace OHOS::Bluetooth;
-namespace OHOS {
-constexpr uint32_t MESSAGE_SIZE = BluetoothBleAdvertiserInterfaceCode::BLE_ADVERTISER_BUTT;
-
-bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
-{
-    HILOGI("start");
-    FuzzedDataProvider provider(data, size);
-    BluetoothBleAdvertiserSettings settingsObj;
-    BluetoothBleAdvertiserData advertiserDataObj;
-    BluetoothBleAdvertiserServer bleAdvertiserServer;
-    for (uint32_t round = 0; round < 2; round++) {
-        uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE + 1);
-        MessageParcel datas;
-        std::u16string descriptor = BluetoothBleAdvertiserStub::GetDescriptor();
-        datas.WriteInterfaceToken(descriptor);
-        datas.WriteParcelable(&settingsObj);
-        datas.WriteParcelable(&advertiserDataObj);
-        datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
-        datas.WriteUint16(provider.ConsumeIntegral<uint16_t>());
-        datas.RewindRead(0);
-        MessageParcel reply;
-        MessageOption option;
-
-        bleAdvertiserServer.OnRemoteRequest(code, datas, reply, option);
-    }
-    HILOGI("OnRemoteRequest success");
-    return true;
-}
-}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
@@ -66,7 +37,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 
     /* Run your code on data */
     PermissionManager::SetAllGranted();
-    OHOS::DoSomethingInterestingWithMyAPI(data, size);
     OHOS::Bluetooth::Fuzz::FuzzBleAdvertiserHelpers(data, size);
     return 0;
 }
