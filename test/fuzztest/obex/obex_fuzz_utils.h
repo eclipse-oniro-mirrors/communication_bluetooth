@@ -31,11 +31,11 @@
 namespace OHOS {
 namespace bluetooth {
 // Device address of the fake transport; it only shows up in logs.
-static constexpr const char *FUZZ_OBEX_DEVICE_ADDRESS = "11:22:33:44:55:66";
-static constexpr int FUZZ_OBEX_FD_NONE = -1;
+inline constexpr const char *FUZZ_OBEX_DEVICE_ADDRESS = "11:22:33:44:55:66";
+inline constexpr int FUZZ_OBEX_FD_NONE = -1;
 // Upper bound for the data FuzzMemoryBody keeps, so that it cannot grow without limit.
-static constexpr size_t FUZZ_OBEX_BODY_CAPACITY = 64 * 1024;
-static constexpr int FUZZ_OBEX_BODY_CLOSE_OK = 0;
+inline constexpr size_t FUZZ_OBEX_BODY_CAPACITY = 64 * 1024;
+inline constexpr int FUZZ_OBEX_BODY_CLOSE_OK = 0;
 
 // Scripted byte stream behind a real ObexServerTransport. The OBEX code under test reads its
 // requests (server side) or responses (client side) from this stream instead of from a made-up fd.
@@ -122,7 +122,7 @@ public:
     }
 
 private:
-    static void SetNonBlocking(int fd)
+    void SetNonBlocking(int fd)
     {
         int flags = fcntl(fd, F_GETFL);
         if (flags < 0) {

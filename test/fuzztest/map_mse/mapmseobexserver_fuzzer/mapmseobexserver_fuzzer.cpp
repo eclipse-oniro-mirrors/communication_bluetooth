@@ -37,7 +37,13 @@ using namespace std;
 using namespace OHOS::bluetooth;
 const int FUZZ_MAX_NAME_LEN = 10;
 const std::vector<uint8_t> MAP_TARGET = {
-    0xBB, 0x58, 0x2B, 0x40, 0x42, 0x0C, 0x11, 0xDB, 0xB0, 0xDE, 0x08, 0x00, 0x20, 0x0C, 0x9A, 0x66};
+    static_cast<uint8_t>('\xBB'), static_cast<uint8_t>('\x58'), static_cast<uint8_t>('\x2B'),
+    static_cast<uint8_t>('\x40'), static_cast<uint8_t>('\x42'), static_cast<uint8_t>('\x0C'),
+    static_cast<uint8_t>('\x11'), static_cast<uint8_t>('\xDB'), static_cast<uint8_t>('\xB0'),
+    static_cast<uint8_t>('\xDE'), static_cast<uint8_t>('\x08'), static_cast<uint8_t>('\x00'),
+    static_cast<uint8_t>('\x20'), static_cast<uint8_t>('\x0C'), static_cast<uint8_t>('\x9A'),
+    static_cast<uint8_t>('\x66'),
+};
 const std::string TYPE_GET_FOLDER_LISTING = "x-obex/folder-listing";
 const std::string TYPE_GET_MESSAGE_LISTING = "x-bt/MAP-msg-listing";
 const std::string TYPE_GET_CONVO_LISTING = "x-bt/MAP-convo-listing";
@@ -54,6 +60,20 @@ namespace {
     constexpr size_t MAX_SETPATH_STEPS = 6;
     constexpr size_t MAX_REQUEST_ROUNDS = 8;
     constexpr size_t MAX_BODY_SIZE = 64;
+    constexpr uint8_t SELECTOR_FLAG_MASK = 0x01;
+    constexpr uint8_t FEATURE_SHIFT = 8;
+    constexpr uint8_t VALUE_ZERO_BYTE = 0x00;
+    constexpr uint8_t VALUE_MAX_BYTE = 0xFF;
+    // 目标 UUID 中用来制造内容不匹配的字节下标与取值。
+    constexpr size_t TARGET_MISMATCH_BYTE_INDEX = 7;
+    constexpr uint8_t TARGET_MISMATCH_VALUE = 0xFF;
+    constexpr size_t TARGET_TRUNCATE_TAIL = 2;
+    constexpr uint8_t THREADED_MAIL_KEY_FILL = 0x01;
+    const std::vector<uint8_t> THREAD_MAIL_KEY = {'I', 'S', 'L', 'S'};  // "ISLS"
+    constexpr uint8_t WHO_TAG = 0x01;
+constexpr uint8_t WHO_LEN = 0x02;
+const std::vector<uint8_t> WHO_HEADER = {WHO_TAG, WHO_LEN};
+    const std::string INITIAL_NAME_TEXT = "0123";
 
     // 应用参数的取值方式：全 0（如 MaxListCount=0 只要数量、MasInstanceId=0）/ 全 0xFF / 选择子字节
     enum ValueMode {
@@ -103,7 +123,7 @@ namespace {
         }
         bool Flag()
         {
-            return (Next() & 0x01) != 0;
+            return (Next() & SELECTOR_FLAG_MASK) != 0;
         }
     private:
         const uint8_t *data_;
@@ -117,7 +137,7 @@ namespace {
     {
         std::vector<uint8_t> encoded;
         for (char ch : name) {
-            encoded.push_back(0x00);
+            encoded.push_back(0);
             encoded.push_back(static_cast<uint8_t>(ch));
         }
         return encoded;
@@ -133,7 +153,8 @@ namespace {
             tlv.push_back(entry.first);
             tlv.push_back(entry.second);
             for (uint8_t k = 0; k < entry.second; k++) {
-                uint8_t value = valueMode == VALUE_ZERO ? 0x00 : valueMode == VALUE_MAX ? 0xFF : selector.Next();
+                uint8_t value = valueMode == VALUE_ZERO ? VALUE_ZERO_BYTE :
+                valueMode == VALUE_MAX ? VALUE_MAX_BYTE : selector.Next();
                 tlv.push_back(value);
             }
         }
@@ -200,28 +221,11 @@ void TestMapMseObexServer(std::shared_ptr<MapMseObexServer> obexServer,
     obexServer->GetFolderElementFromName(folderName);
 }
 
-bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+// 连接矩阵：各种 NAME/TARGET/WHO/线程邮件密钥组合下的 OnConnect。
+void RunConnectMatrix(FuzzSelector &selector, const std::shared_ptr<MapMseObexServer> &obexServer,
+    ObexHeader &request, ObexHeader &reply)
 {
-    HILOGI("start");
-    if ((data == nullptr) || (size < FUZZ_MAX_NAME_LEN)) {
-        return false;
-    }
-    FuzzSelector selector(data, size);
-    std::shared_ptr<MapMseMnsClient> mnsClient = nullptr;
-    // MapMseMasInstance 的构造只有一行日志，OnClose/GetMasId 不依赖服务实现。
-    // masId 取 0：应用参数里的 MasInstanceId 也为 0 时，才能进 SendMasInstanceInfoRsp 的成功分支。
-    std::shared_ptr<MapMseMasInstance> masInstance = nullptr;
-    if (selector.Flag()) {
-        masInstance = std::make_shared<MapMseMasInstance>(0, nullptr);
-    }
-    std::shared_ptr<MapMseObexServer> obexServer = std::make_shared<MapMseObexServer>(masInstance, mnsClient, nullptr);
-    // 对端特性位：默认 0x1F 不含 bit8/9/11/12，OnConnect 与列表应答里的特性分支因此从不进入。
-    if (selector.Flag()) {
-        obexServer->remoteFeatureMask_ |= static_cast<int32_t>(selector.Next()) << 8;
-    }
-    ObexHeader request;
-    ObexHeader reply;
-    std::vector<uint8_t> name{'0', '1', '2', '3'};
+    std::vector<uint8_t> name(INITIAL_NAME_TEXT.begin(), INITIAL_NAME_TEXT.end());
     request.SetHeader(NAME, name);
     std::vector<uint8_t> output;
     bool sendBodyHeader = true;
@@ -230,31 +234,36 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     obexServer->OnGet(request, reply, output, sendBodyHeader);
     obexServer->OnPut(request, reply, output, requestFinished);
     obexServer->OnConnect(request, reply);
-    std::vector<uint8_t> invalidTarget(MAP_TARGET.begin(), MAP_TARGET.end() - 2);
+    std::vector<uint8_t> invalidTarget(MAP_TARGET.begin(), MAP_TARGET.end() - TARGET_TRUNCATE_TAIL);
     request.SetHeader(TARGET, invalidTarget);
     obexServer->OnConnect(request, reply);
     std::vector<uint8_t> wrongTarget(MAP_TARGET.begin(), MAP_TARGET.end());
-    wrongTarget[7] = 0xFF;
+    wrongTarget[TARGET_MISMATCH_BYTE_INDEX] = TARGET_MISMATCH_VALUE;
     request.SetHeader(TARGET, wrongTarget);  // 原先误设 invalidTarget，"Wrong UUID" 分支从未命中
     obexServer->OnConnect(request, reply);
     request.SetHeader(TARGET, MAP_TARGET);
     obexServer->OnConnect(request, reply);
-    std::vector<uint8_t> threadedMailKeyVec{0x01, 0x01, 0x01};
+    std::vector<uint8_t> threadedMailKeyVec{THREADED_MAIL_KEY_FILL, THREADED_MAIL_KEY_FILL,
+        THREADED_MAIL_KEY_FILL};
     request.SetHeader(THREADED_MAIL_HEADER_ID, threadedMailKeyVec);
     obexServer->OnConnect(request, reply);
-    threadedMailKeyVec.push_back(0x01);
-    threadedMailKeyVec.push_back(0x01);
+    threadedMailKeyVec.push_back(THREADED_MAIL_KEY_FILL);
+    threadedMailKeyVec.push_back(THREADED_MAIL_KEY_FILL);
     request.SetHeader(THREADED_MAIL_HEADER_ID, threadedMailKeyVec);
     obexServer->OnConnect(request, reply);
     if (selector.Flag()) {
         // 恰好 4 字节且等于 THREAD_MAIL_KEY(0x534c5349) 的小端表示，才进线程邮件密钥分支（:114-121）
-        request.SetHeader(THREADED_MAIL_HEADER_ID, std::vector<uint8_t>{0x49, 0x53, 0x4C, 0x53});
+        request.SetHeader(THREADED_MAIL_HEADER_ID, THREAD_MAIL_KEY);
         obexServer->OnConnect(request, reply);
     }
-    std::vector<uint8_t> who{0x01, 0x02};
-    request.SetHeader(WHO, who);
+    request.SetHeader(WHO, WHO_HEADER);
     obexServer->OnConnect(request, reply);
+}
 
+// 路径导航与 GET/PUT 请求矩阵（TYPE × NAME × 应用参数）。
+void RunRequestMatrix(FuzzSelector &selector, const std::shared_ptr<MapMseObexServer> &obexServer,
+    ObexHeader &request, ObexHeader &reply)
+{
     // 路径导航：OnSetPath 整函数此前从未调用。目录里故意没有 outbox（见 FinishAllowed）。
     size_t setPathSteps = selector.Pick(MAX_SETPATH_STEPS + 1);
     for (size_t i = 0; i < setPathSteps; i++) {
@@ -277,12 +286,37 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
         for (size_t i = 0; i < bodySize; i++) {
             body.push_back(selector.Next());
         }
-        output.clear();
-        sendBodyHeader = true;
+        std::vector<uint8_t> output;
+        bool sendBodyHeader = true;
         obexServer->OnGet(request, reply, output, sendBodyHeader);
-        requestFinished = FinishAllowed(obexServer, folderName, selector.Flag());
+        bool requestFinished = FinishAllowed(obexServer, folderName, selector.Flag());
         obexServer->OnPut(request, reply, body, requestFinished);
     }
+}
+
+bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+{
+    HILOGI("start");
+    if ((data == nullptr) || (size < FUZZ_MAX_NAME_LEN)) {
+        return false;
+    }
+    FuzzSelector selector(data, size);
+    std::shared_ptr<MapMseMnsClient> mnsClient = nullptr;
+    // MapMseMasInstance 的构造只有一行日志，OnClose/GetMasId 不依赖服务实现。
+    // masId 取 0：应用参数里的 MasInstanceId 也为 0 时，才能进 SendMasInstanceInfoRsp 的成功分支。
+    std::shared_ptr<MapMseMasInstance> masInstance = nullptr;
+    if (selector.Flag()) {
+        masInstance = std::make_shared<MapMseMasInstance>(0, nullptr);
+    }
+    std::shared_ptr<MapMseObexServer> obexServer = std::make_shared<MapMseObexServer>(masInstance, mnsClient, nullptr);
+    // 对端特性位：默认掩码不含第 8/9/11/12 位，OnConnect 与列表应答里的特性分支因此从不进入。
+    if (selector.Flag()) {
+        obexServer->remoteFeatureMask_ |= static_cast<int32_t>(selector.Next()) << FEATURE_SHIFT;
+    }
+    ObexHeader request;
+    ObexHeader reply;
+    RunConnectMatrix(selector, obexServer, request, reply);
+    RunRequestMatrix(selector, obexServer, request, reply);
 
     TestMapMseObexServer(obexServer, request, reply, data, size);
     obexServer->OnDelete(request, reply);
