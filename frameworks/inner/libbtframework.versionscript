@@ -520,7 +520,9 @@
     _ZN4OHOS9Bluetooth13BluetoothHost16SetBtChannelScanEbj;
     _ZN4OHOS9Bluetooth13BluetoothHost16SetFastScanLevelEi;
     _ZN4OHOS9Bluetooth13BluetoothHost16StartBtDiscoveryEv;
+    _ZN4OHOS9Bluetooth13BluetoothHost16StopSnoopCaptureEv;
     _ZN4OHOS9Bluetooth13BluetoothHost17CancelBtDiscoveryEv;
+    _ZN4OHOS9Bluetooth13BluetoothHost17StartSnoopCaptureERi;
     _ZN4OHOS9Bluetooth13BluetoothHost17RestrictBluetoothENSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE;
     _ZN4OHOS9Bluetooth13BluetoothHost17SetCarKeyCardDataERKNSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEi;
     _ZN4OHOS9Bluetooth13BluetoothHost18DeregisterObserverENSt3__h10shared_ptrINS0_21BluetoothHostObserverEEE;

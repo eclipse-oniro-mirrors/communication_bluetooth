@@ -1072,6 +1072,28 @@ public:
      * @since 26
      */
     int GetBleMacByBrMac(const std::string &brMac, std::string &bleMac);
+
+    /**
+     * @brief Starts an HCI snoop capture session and obtains the stream descriptor.
+     *
+     * The HCI packets are encapsulated in btsnoop format by the stack and written to the
+     * returned descriptor in real time. Only one session is allowed at a time.
+     *
+     * @param[out] fd Socket descriptor of the real-time btsnoop stream.
+     * @return Returns {@link BT_NO_ERROR} if the operation is successfully;
+     *         returns an error code defined in {@link BtErrCode} otherwise.
+     * @since 26
+     */
+    int StartSnoopCapture(int &fd);
+
+    /**
+     * @brief Stops the HCI snoop capture session and releases the descriptor.
+     *
+     * @return Returns {@link BT_NO_ERROR} if the operation is successfully;
+     *         returns an error code defined in {@link BtErrCode} otherwise.
+     * @since 26
+     */
+    int StopSnoopCapture();
 private:
     /**
      * @brief A constructor used to create a <b>BluetoothHost</b> instance.

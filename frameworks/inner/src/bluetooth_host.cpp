@@ -1573,5 +1573,19 @@ int BluetoothHost::GetBleMacByBrMac(const std::string &brMac, std::string &bleMa
     CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_UNAVAILABLE_PROXY, "proxy is nullptr");
     return proxy->GetBleMacByBrMac(brMac, bleMac);
 }
+
+int BluetoothHost::StartSnoopCapture(int &fd)
+{
+    sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "proxy is nullptr");
+    return proxy->StartSnoopCapture(fd);
+}
+
+int BluetoothHost::StopSnoopCapture()
+{
+    sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "proxy is nullptr");
+    return proxy->StopSnoopCapture();
+}
 } // namespace Bluetooth
 } // namespace OHOS

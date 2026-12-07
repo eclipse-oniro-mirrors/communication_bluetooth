@@ -60,6 +60,8 @@ napi_value NapiAccess::DefineAccessJSFunction(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("isBluetoothSupported", IsBluetoothSupported),
         DECLARE_NAPI_FUNCTION("notifyDialogResult", NotifyDialogResult),
         DECLARE_NAPI_FUNCTION("convertUuid", ConvertUuid),
+        DECLARE_NAPI_FUNCTION("startSnoopCapture", StartSnoopCapture),
+        DECLARE_NAPI_FUNCTION("stopSnoopCapture", StopSnoopCapture),
 #endif
     };
     HITRACE_METER_NAME(HITRACE_TAG_OHOS, "access:napi_define_properties");
@@ -398,6 +400,37 @@ napi_value NapiAccess::NotifyDialogResult(napi_env env, napi_callback_info info)
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     asyncWork->Run();
     return asyncWork->GetRet();
+}
+
+napi_value NapiAccess::StartSnoopCapture(napi_env env, napi_callback_info info)
+{
+    HILOGI("enter");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_SNOOP_SESSION_IN_PROGRESS, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "access.StartSnoopCapture", validErrCodes);
+    int fd = -1;
+    BluetoothHost *host = &BluetoothHost::GetDefaultHost();
+    int32_t ret = host->StartSnoopCapture(fd);
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, ret == BT_NO_ERROR, ret);
+    napi_value result = nullptr;
+    napi_create_int32(env, fd, &result);
+    return result;
+}
+
+napi_value NapiAccess::StopSnoopCapture(napi_env env, napi_callback_info info)
+{
+    HILOGI("enter");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_SNOOP_INITIATED_BY_ANOTHER, BT_ERR_INTERNAL_ERROR
+    };
+    NAPI_BT_CONTEXT(env, "access.StopSnoopCapture", validErrCodes);
+    BluetoothHost *host = &BluetoothHost::GetDefaultHost();
+    int32_t ret = host->StopSnoopCapture();
+    NAPI_BT_ASSERT_ERR_NUM_RETURN_VERIFY(env, ret == BT_NO_ERROR, ret);
+    return NapiGetUndefinedRet(env);
 }
 
 }  // namespace Bluetooth
