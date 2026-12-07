@@ -207,7 +207,7 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_CancelPairingPermItem_00100, TestSize
 /**
  * @tc.number: GetVirtualAddressByHashInner_00100
  * @tc.name:
- * @tc.desc:
+ * @tc.desc: An invalid hash value and an unsupported hash type are both rejected
  */
 HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00100, TestSize.Level1)
 {
@@ -222,13 +222,17 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00100, T
 
     int32_t ret = hostServer->GetVirtualAddressByHashInner(data, reply);
     EXPECT_EQ(ret, BT_ERR_PARAM_NOT_COMPLIANT);
+
+    MessageParcel badType;
+    badType.WriteInt32(1);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(badType, reply), BT_ERR_PARAM_NOT_COMPLIANT);
     HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00100 end");
 }
 
 /**
  * @tc.number: GetVirtualAddressByHashInner_00200
  * @tc.name:
- * @tc.desc: empty request parcel is an IPC failure
+ * @tc.desc: An empty parcel and a missing hash value are IPC failures
  */
 HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00200, TestSize.Level1)
 {
@@ -238,6 +242,10 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00200, T
     MessageParcel reply;
     int32_t ret = hostServer->GetVirtualAddressByHashInner(data, reply);
     EXPECT_EQ(ret, BT_ERR_IPC_TRANSACTION_FAILED);
+
+    MessageParcel typeOnly;
+    typeOnly.WriteInt32(0);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(typeOnly, reply), BT_ERR_IPC_TRANSACTION_FAILED);
     HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00200 end");
 }
 
@@ -533,24 +541,6 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_SetCallingPackageNameInner_Truncated_
     complete.WriteString("11:22:33:44:55:66");
     complete.WriteString("com.example.bluetooth");
     EXPECT_EQ(hostServer->SetCallingPackageNameInner(complete, reply), BT_NO_ERROR);
-}
-
-/**
- * @tc.number: GetVirtualAddressByHashInner_Truncated_00100
- * @tc.name: HostStub_ModuleTest_GetVirtualAddressByHashInner_Truncated_00100
- * @tc.desc: A valid hash type without a value and an unsupported type are both rejected
- */
-HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_Truncated_00100, TestSize.Level1)
-{
-    MessageParcel reply;
-
-    MessageParcel typeOnly;
-    typeOnly.WriteInt32(0);
-    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(typeOnly, reply), BT_ERR_IPC_TRANSACTION_FAILED);
-
-    MessageParcel badType;
-    badType.WriteInt32(1);
-    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(badType, reply), BT_ERR_PARAM_NOT_COMPLIANT);
 }
 
 /**
