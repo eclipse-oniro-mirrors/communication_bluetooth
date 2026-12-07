@@ -103,7 +103,6 @@ config("feature_flags") {
     if (bluetooth_bt_chr_switch) {
         defines += ["BLUETOOTH_CHR_FEATURE_ENABLE"]
     }
-
     if (bluetooth_contexthub_ble) {
         defines += ["CONTEXTHUB_BLE"]
         defines += ["CONTEXTHUB_BLE_V3"]
