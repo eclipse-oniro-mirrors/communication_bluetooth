@@ -114,13 +114,13 @@ napi_value NapiBleScanner::StartScan(napi_env env, napi_callback_info info)
     NAPI_BT_ASSERT_RETURN_UNDEF(env, napiBleScanner->GetBleCentralManager() != nullptr, BT_ERR_INVALID_PARAM);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, napiBleScanner->GetCallback() != nullptr, BT_ERR_INVALID_PARAM);
 
-    auto func = [napiBleScanner, settings, scanFilters]() {
-        napiBleScanner->GetBleCentralManager()->SetNewApiFlag();
+    auto func = [bleCentralManager = napiBleScanner->GetBleCentralManager(), settings, scanFilters]() {
+        bleCentralManager->SetNewApiFlag();
         // When apps like aibase are in frozen state, enabling flight mode and then turning on Bluetooth can cause the
         // scannerId to become invalid. The C++ interface's scannerId is reset every time scanning is turned off, so
         // the JS interface should check the scannerId's validity before each scan.
-        napiBleScanner->GetBleCentralManager()->CheckValidScannerId();
-        int ret = napiBleScanner->GetBleCentralManager()->StartScan(settings, scanFilters);
+        bleCentralManager->CheckValidScannerId();
+        int ret = bleCentralManager->StartScan(settings, scanFilters);
         return NapiAsyncWorkRet(ret);
     };
 
@@ -146,12 +146,12 @@ napi_value NapiBleScanner::StopScan(napi_env env, napi_callback_info info)
     NAPI_BT_ASSERT_RETURN_UNDEF(env, napiBleScanner->GetBleCentralManager() != nullptr, BT_ERR_INVALID_PARAM);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, napiBleScanner->GetCallback() != nullptr, BT_ERR_INVALID_PARAM);
 
-    auto func = [napiBleScanner]() {
+    auto func = [bleCentralManager = napiBleScanner->GetBleCentralManager()]() {
         // When apps like aibase are in frozen state, enabling flight mode and then turning on Bluetooth can cause the
         // scannerId to become invalid. The C++ interface's scannerId is reset every time scanning is turned off, so
         // the JS interface should check the scannerId's validity before each scan.
-        napiBleScanner->GetBleCentralManager()->CheckValidScannerId();
-        int ret = napiBleScanner->GetBleCentralManager()->StopScan();
+        bleCentralManager->CheckValidScannerId();
+        int ret = bleCentralManager->StopScan();
         return NapiAsyncWorkRet(ret);
     };
 
