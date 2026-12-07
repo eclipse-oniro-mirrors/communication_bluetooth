@@ -17,5 +17,9 @@ group("fuzztest") {
   testonly = true
   deps = [
     "btchrairtime_fuzzer:BtChrAirtimeFuzzTest",
+    "btchrsubevent_fuzzer:BtChrSubeventFuzzTest",
+    "btchruemanager_fuzzer:BtChrUeManagerFuzzTest",
+    "btchrbusinessevent_fuzzer:BtChrBusinessEventFuzzTest",
+    "btchrlocaldata_fuzzer:BtChrLocalDataFuzzTest",
   ]
 }
