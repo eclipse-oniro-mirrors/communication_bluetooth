@@ -130,7 +130,7 @@ HWTEST_F(DialogResultTest, dialog_result_006, TestSize.Level1)
     EXPECT_TRUE(g_dialogResult != nullptr);
     g_dialogResult->IsDialogResultReceived(false);
     g_dialogResult->SetDialogResult(false);
-    // CANCEL_PAIR notify should not affect switch state
+    // BLUETOOTH_UNPAIR notify should not affect switch state
     g_dialogResult->NotifyBluetoothSwitchDialogResult(
         static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), true);
     EXPECT_FALSE(g_dialogResult->GetIsDialogResultReceived());
