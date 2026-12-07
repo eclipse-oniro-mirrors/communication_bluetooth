@@ -912,7 +912,7 @@ int32_t AdapterManager::RequestCancelPairDialogResult(const RawAddress &device)
 {
     if (!dialogResult_->BeginCancelPairDialog(device.GetAddress())) {
         HILOGW("[ADAPTER_MANAGER]cancel pair dialog is already in progress");
-        return BT_ERR_OPERATION_BUSY;
+        return BT_ERR_CANCEL_PAIR_BUSY;
     }
     if (!DialogCancelPair::RequestCancelPairDialog(device)) {
         HILOGE("[ADAPTER_MANAGER]failed to show cancel pair dialog");

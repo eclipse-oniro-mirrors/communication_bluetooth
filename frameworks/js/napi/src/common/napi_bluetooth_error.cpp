@@ -59,6 +59,8 @@ static std::map<int32_t, std::string> napiErrMsgMap {
     { BtErrCode::BT_ERR_BLE_ADV_DATA_EXCEED_LIMIT, "The length of the advertising data exceeds the upper limit." },
     { BtErrCode::BT_ERR_BLE_INVALID_ADV_ID, "Invalid advertising id." },
     { BtErrCode::BT_ERR_OPERATION_BUSY, "The operation is busy. The last operation is not complete." },
+    { BtErrCode::BT_ERR_CANCEL_PAIR_BUSY,
+        "The cancel-pair dialog is already in progress. Please wait for the current request to complete." },
     { BtErrCode::BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED, "The connection is not established." },
     { BtErrCode::BT_ERR_GATT_CONNECTION_CONGESTED, "The connection is congested." },
     { BtErrCode::BT_ERR_GATT_CONNECTION_NOT_ENCRYPTED, "The connection is not encrypted." },
@@ -119,6 +121,7 @@ static std::map<int32_t, int32_t> innerToBusinessErrCodeMap {
     { BtErrCode::BT_ERR_BAS_NO_MATCH_OBSERVER, BtErrCode::BT_ERR_INTERNAL_ERROR },
     { BtErrCode::BT_ERR_BAS_OBSERVER_EXCEEDS_LIMIT, BtErrCode::BT_ERR_INTERNAL_ERROR },
     { BtErrCode::BT_ERR_BAS_REQUEST_BUSY, BtErrCode::BT_ERR_INTERNAL_ERROR },
+    { BtErrCode::BT_ERR_CANCEL_PAIR_BUSY, BtErrCode::BT_ERR_INTERNAL_ERROR },
     { BtErrCode::BT_ERR_PROXY_NULL, BtErrCode::BT_ERR_INTERNAL_ERROR },
 };
 
