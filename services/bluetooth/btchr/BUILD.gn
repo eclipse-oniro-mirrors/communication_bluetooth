@@ -57,11 +57,6 @@ ohos_shared_library("btchr") {
      "${bluetooth_config_path}:feature_flags",
   ]
 
-  defines = []
-  if (bluetooth_car_policy_feature_switch) {
-    defines += [ "BLUETOOTH_CAR_POLICY_FEATURE" ]
-  }
-
   include_dirs = [
     "include",
     # "$BT_ROOT/service/src/base",
@@ -119,6 +114,10 @@ ohos_shared_library("btchr") {
       "core_service:tel_core_service_api",
       "state_registry:tel_state_registry_api",
     ]
+  }
+
+  if (bluetooth_car_policy_feature_switch) {
+    defines += [ "BLUETOOTH_CAR_POLICY_FEATURE" ]
   }
 
   if (defined(global_parts_info) && defined(global_parts_info.powermgr_battery_manager)) {
