@@ -80,8 +80,9 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
         if (!IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress)) {
             continue;
         }
-        // 只收集正在播放的流，已暂停/已停止/已释放等状态的流无需再下发暂停
-        if (info->rendererState != AudioStandard::RendererState::RENDERER_RUNNING) {
+        // 只收集正在播放/暂停的流
+        if (info->rendererState != AudioStandard::RendererState::RENDERER_RUNNING &&
+            info->rendererState != AudioStandard::RendererState::RENDERER_PAUSED) {
             continue;
         }
         if (uidSet.insert(info->clientUID).second) {
