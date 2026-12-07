@@ -480,6 +480,7 @@ group("unittest") {
       ":btfw_ble_advertiser_server_unit_test",
       ":btfw_ble_gatt_server_server_test",
       ":btfw_ble_central_manager_server_test",
+      ":btfw_ble_central_manager_server_public_test",
       ":btfw_gatt_client_application_unit_test",
       ":btfw_gatt_server_application_unit_test",
       ":btfw_gatt_client_service_unit_test",
