@@ -58,6 +58,9 @@ ohos_unittest("btchr_base_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "hisysevent:libhisysevent",
@@ -89,6 +92,9 @@ ohos_unittest("btchr_dft_exception_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -116,6 +122,9 @@ ohos_unittest("btchr_pkgname_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -151,6 +160,9 @@ ohos_unittest("btchr_airtime_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "bounds_checking_function:libsec_shared",
     "c_utils:utils",
     "googletest:gmock_main",
@@ -181,6 +193,9 @@ ohos_unittest("btchr_dft_statictics_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -208,6 +223,9 @@ ohos_unittest("btchr_subevent_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -236,6 +254,9 @@ ohos_unittest("btchr_ue_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -263,6 +284,9 @@ ohos_unittest("btchr_util_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -290,6 +314,9 @@ ohos_unittest("btchr_business_event_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -318,6 +345,9 @@ ohos_unittest("btchr_hci_process_data_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -344,6 +374,9 @@ ohos_unittest("hwbt_chr_switch_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "hisysevent:libhisysevent",

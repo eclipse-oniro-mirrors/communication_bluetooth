@@ -473,6 +473,7 @@
         }
       ],
       "test": [
+        "//foundation/communication/bluetooth/test:unit_test"
       ]
     }
   }
