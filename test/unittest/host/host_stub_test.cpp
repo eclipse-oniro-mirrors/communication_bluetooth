@@ -228,7 +228,7 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00100, T
 /**
  * @tc.number: GetVirtualAddressByHashInner_00200
  * @tc.name:
- * @tc.desc: empty request parcel fails on the first field read
+ * @tc.desc: empty request parcel is an IPC failure
  */
 HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00200, TestSize.Level1)
 {
@@ -237,7 +237,7 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00200, T
     MessageParcel data;
     MessageParcel reply;
     int32_t ret = hostServer->GetVirtualAddressByHashInner(data, reply);
-    EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(ret, BT_ERR_IPC_TRANSACTION_FAILED);
     HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00200 end");
 }
 
@@ -548,11 +548,11 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_Truncate
 {
     MessageParcel data;
     MessageParcel reply;
-    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(data, reply), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(data, reply), BT_ERR_IPC_TRANSACTION_FAILED);
 
     MessageParcel typeOnly;
     typeOnly.WriteInt32(0);
-    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(typeOnly, reply), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(typeOnly, reply), BT_ERR_IPC_TRANSACTION_FAILED);
 
     MessageParcel shortHash;
     shortHash.WriteInt32(0);
