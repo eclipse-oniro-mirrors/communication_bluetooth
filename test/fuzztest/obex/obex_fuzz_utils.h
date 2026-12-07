@@ -127,7 +127,7 @@ public:
     }
 
 private:
-    static void SetNonBlocking(int fd)
+    void SetNonBlocking(int fd)
     {
         int flags = fcntl(fd, F_GETFL);
         if (flags < 0) {

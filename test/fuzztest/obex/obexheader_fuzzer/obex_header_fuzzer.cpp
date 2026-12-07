@@ -98,6 +98,7 @@ static constexpr uint32_t FUZZ_FIND_MAX_TABLE[] = {
 };
 static constexpr uint8_t FUZZ_FIND_MAX_COUNT = 10;
 static constexpr uint32_t FUZZ_FIND_START_RANGE = 3;
+static constexpr uint32_t SIZE_HALF_DIVISOR = 2;
 
 static constexpr const char *FUZZ_NAME_TEXT_TABLE[] = {"", "a", "\xE8\x93\x9D\xE7\x89\x99.txt"};
 static constexpr uint8_t FUZZ_NAME_TEXT_COUNT = 3;  // the next index selects the long name
@@ -215,7 +216,7 @@ static void TestFindHeaderEnd(const std::vector<uint8_t> &stream, uint8_t startS
 {
     const uint32_t size = static_cast<uint32_t>(stream.size());
     const uint32_t last = (size == 0) ? 0 : (size - 1);
-    const uint32_t starts[] = {0, 1, size / 2, last, size, size + 1};
+    const uint32_t starts[] = {0, 1, size / SIZE_HALF_DIVISOR, last, size, size + 1};
     for (size_t s = 0; s < sizeof(starts) / sizeof(starts[0]); s++) {
         for (size_t m = 0; m < FUZZ_FIND_MAX_COUNT; m++) {
             (void)ObexHeader::FindHeaderEnd(stream, starts[s], FUZZ_FIND_MAX_TABLE[m]);

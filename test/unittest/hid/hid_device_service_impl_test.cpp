@@ -115,7 +115,7 @@ HWTEST_F(HidDeviceServiceImplTest, HId_Device_Service_Impl_Connect_00100, TestSi
 {
     HILOGI("HId_Device_Service_Impl_Connect_00100 start");
     RawAddress device("11:22:33:44:55:66");
-    EXPECT_EQ(hidDeviceServiceImpl->Connect(device), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceServiceImpl->Connect(device), BT_ERR_HID_SERVICE_NOT_LOADED);
     HILOGI("HId_Device_Service_Impl_Connect_00100 end");
 }
 
@@ -128,7 +128,7 @@ HWTEST_F(HidDeviceServiceImplTest, HId_Device_Service_Impl_Disconnect_00100, Tes
 {
     HILOGI("HId_Device_Service_Impl_Disconnect_00100 start");
     RawAddress device("11:22:33:44:55:66");
-    EXPECT_EQ(hidDeviceServiceImpl->Disconnect(device), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceServiceImpl->Disconnect(device), BT_ERR_HID_SERVICE_NOT_LOADED);
     HILOGI("HId_Device_Service_Impl_Disconnect_00100 end");
 }
 
@@ -176,7 +176,7 @@ HWTEST_F(HidDeviceServiceImplTest, HId_Device_Service_Impl_RegisterHidDevice_001
 HWTEST_F(HidDeviceServiceImplTest, HId_Device_Service_Impl_UnregisterHidDevice_00100, TestSize.Level1)
 {
     HILOGI("HId_Device_Service_Impl_UnregisterHidDevice_00100 start");
-    EXPECT_EQ(hidDeviceServiceImpl->UnregisterHidDevice(), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceServiceImpl->UnregisterHidDevice(), BT_ERR_HID_SERVICE_NOT_LOADED);
     HILOGI("HId_Device_Service_Impl_UnregisterHidDevice_00100 end");
 }
 
@@ -190,7 +190,7 @@ HWTEST_F(HidDeviceServiceImplTest, HId_Device_Service_Impl_SendReport_00100, Tes
     HILOGI("HId_Device_Service_Impl_SendReport_00100 start");
     int id = 0;
     std::vector<uint8_t> data = {};
-    EXPECT_EQ(hidDeviceServiceImpl->SendReport(id, data), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceServiceImpl->SendReport(id, data), BT_ERR_HID_SERVICE_NOT_LOADED);
     HILOGI("HId_Device_Service_Impl_SendReport_00100 end");
 }
 
@@ -205,7 +205,7 @@ HWTEST_F(HidDeviceServiceImplTest, HId_Device_Service_Impl_ReplyReport_00100, Te
     ReportType type = REPORT_TYPE_INPUT;
     int id = 0;
     std::vector<uint8_t> data = {};
-    EXPECT_EQ(hidDeviceServiceImpl->ReplyReport(type, id, data), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceServiceImpl->ReplyReport(type, id, data), BT_ERR_HID_SERVICE_NOT_LOADED);
     HILOGI("HId_Device_Service_Impl_ReplyReport_00100 end");
 }
 
@@ -218,7 +218,7 @@ HWTEST_F(HidDeviceServiceImplTest, HId_Device_Service_Impl_ReportError_00100, Te
 {
     HILOGI("HId_Device_Service_Impl_ReportError_00100 start");
     ErrorReason type = RSP_SUCCESS;
-    EXPECT_EQ(hidDeviceServiceImpl->ReportError(type), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(hidDeviceServiceImpl->ReportError(type), BT_ERR_HID_SERVICE_NOT_LOADED);
     HILOGI("HId_Device_Service_Impl_ReportError_00100 end");
 }
 }  // namespace bluetooth

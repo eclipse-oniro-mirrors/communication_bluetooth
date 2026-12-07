@@ -45,6 +45,14 @@ NapiHaEventUtils::NapiHaEventUtils(napi_env env, const std::string &apiName): en
 
 NapiHaEventUtils::~NapiHaEventUtils()
 {
+    Flush();
+}
+
+void NapiHaEventUtils::Flush()
+{
+    if (reported_.exchange(true)) {
+        return;
+    }
     WriteEndEvent();
 }
 

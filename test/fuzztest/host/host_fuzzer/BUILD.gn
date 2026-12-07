@@ -44,6 +44,7 @@ ohos_fuzztest("HostFuzzTest") {
 
   sources = [
     "host_fuzzer.cpp",
+    "host_fuzz_helpers.cpp",
     "../../bt_utils/fuzztest_utils.cpp",
   ]
 

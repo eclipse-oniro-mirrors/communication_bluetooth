@@ -73,12 +73,12 @@ int32_t BluetoothPanStub::ConnectInner(MessageParcel &data, MessageParcel &reply
     std::shared_ptr<BluetoothRawAddress> device(data.ReadParcelable<BluetoothRawAddress>());
     if (device == nullptr) {
         HILOGE("device is nullptr");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     int32_t errCode = Connect(*device);
     if (!reply.WriteInt32(errCode)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     return BT_NO_ERROR;
 }
@@ -87,13 +87,13 @@ int32_t BluetoothPanStub::DisconnectInner(MessageParcel &data, MessageParcel &re
 {
     std::shared_ptr<BluetoothRawAddress> device(data.ReadParcelable<BluetoothRawAddress>());
     if (!device) {
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     int32_t errCode = Disconnect(*device);
     // write error code
     if (!reply.WriteInt32(errCode)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     return BT_NO_ERROR;
 }
@@ -102,23 +102,23 @@ int32_t BluetoothPanStub::GetDeviceStateInner(MessageParcel &data, MessageParcel
 {
     std::shared_ptr<BluetoothRawAddress> device(data.ReadParcelable<BluetoothRawAddress>());
     if (!device) {
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     int32_t state;
     int32_t errCode = GetDeviceState(*device, state);
     // write error code
     if (!reply.WriteInt32(errCode)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     if (errCode != BT_NO_ERROR) {
-        HILOGE("internal error.");
-        return BT_ERR_INTERNAL_ERROR;
+        HILOGE("get device state failed, errCode: %{public}d", errCode);
+        return BT_NO_ERROR;
     }
     // write state
     if (!reply.WriteInt32(state)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     return BT_NO_ERROR;
 }
@@ -139,21 +139,21 @@ int32_t BluetoothPanStub::GetDevicesByStatesInner(MessageParcel &data, MessagePa
     // write error code
     if (!reply.WriteInt32(errCode)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     if (errCode != BT_NO_ERROR) {
-        HILOGE("internal error.");
-        return BT_ERR_INTERNAL_ERROR;
+        HILOGE("get devices by states failed, errCode: %{public}d", errCode);
+        return BT_NO_ERROR;
     }
     // write size
     if (!reply.WriteInt32(rawAdds.size())) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     // write devices
     for (auto rawAdd : rawAdds) {
         if (!reply.WriteParcelable(&rawAdd)) {
-            return BT_ERR_INTERNAL_ERROR;
+            return BT_ERR_PAN_IPC_TRANS_FAILED;
         }
     }
     return BT_NO_ERROR;
@@ -164,7 +164,7 @@ int32_t BluetoothPanStub::RegisterObserverInner(MessageParcel &data, MessageParc
     HILOGI("BluetoothPanStub::RegisterObserverInner");
     sptr<IRemoteObject> remote = data.ReadRemoteObject();
     const sptr<IBluetoothPanObserver> observer = OHOS::iface_cast<IBluetoothPanObserver>(remote);
-    CHECK_AND_RETURN_LOG_RET(observer != nullptr, BT_ERR_INTERNAL_ERROR, "observer is nullptr");
+    CHECK_AND_RETURN_LOG_RET(observer != nullptr, BT_ERR_PAN_IPC_TRANS_FAILED, "observer is nullptr");
     RegisterObserver(observer);
     return NO_ERROR;
 }
@@ -174,7 +174,7 @@ int32_t BluetoothPanStub::DeregisterObserverInner(MessageParcel &data, MessagePa
     HILOGI("BluetoothPanStub::DeregisterObserverInner");
     sptr<IRemoteObject> remote = data.ReadRemoteObject();
     const sptr<IBluetoothPanObserver> observer = OHOS::iface_cast<IBluetoothPanObserver>(remote);
-    CHECK_AND_RETURN_LOG_RET(observer != nullptr, BT_ERR_INTERNAL_ERROR, "observer is nullptr");
+    CHECK_AND_RETURN_LOG_RET(observer != nullptr, BT_ERR_PAN_IPC_TRANS_FAILED, "observer is nullptr");
     DeregisterObserver(observer);
     return NO_ERROR;
 }
@@ -186,7 +186,7 @@ int32_t BluetoothPanStub::SetTetheringInner(MessageParcel &data, MessageParcel &
     // write error code
     if (!reply.WriteInt32(errCode)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     return BT_NO_ERROR;
 }
@@ -198,16 +198,16 @@ int32_t BluetoothPanStub::IsTetheringOnInner(MessageParcel &data, MessageParcel 
     // write error code
     if (!reply.WriteInt32(errCode)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     if (errCode != BT_NO_ERROR) {
-        HILOGE("internal error.");
-        return BT_ERR_INTERNAL_ERROR;
+        HILOGE("is tethering on failed, errCode: %{public}d", errCode);
+        return BT_NO_ERROR;
     }
     // write result
     if (!reply.WriteBool(result)) {
         HILOGE("reply write failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
 
     return BT_NO_ERROR;
@@ -218,14 +218,14 @@ int32_t BluetoothPanStub::SetConnectStrategyInner(MessageParcel &data, MessagePa
     std::shared_ptr<BluetoothRawAddress> device(data.ReadParcelable<BluetoothRawAddress>());
     if (device == nullptr) {
         HILOGE("Read device address failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     int strategy = data.ReadInt32();
     int result = SetConnectStrategy(*device, strategy);
     bool ret = reply.WriteInt32(result);
     if (!ret) {
         HILOGE("reply writing failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
 
     return BT_NO_ERROR;
@@ -236,17 +236,17 @@ int32_t BluetoothPanStub::GetConnectStrategyInner(MessageParcel &data, MessagePa
     std::shared_ptr<BluetoothRawAddress> device(data.ReadParcelable<BluetoothRawAddress>());
     if (!device) {
         HILOGE("Read device address failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     int strategy = 0;
     int result = GetConnectStrategy(*device, strategy);
     if (!reply.WriteInt32(result)) {
         HILOGE("reply writing res failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
     if (!reply.WriteInt32(strategy)) {
         HILOGE("reply writing strategy failed.");
-        return BT_ERR_INTERNAL_ERROR;
+        return BT_ERR_PAN_IPC_TRANS_FAILED;
     }
 
     return BT_NO_ERROR;

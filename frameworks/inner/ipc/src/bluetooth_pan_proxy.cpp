@@ -27,14 +27,14 @@ int32_t BluetoothPanProxy::Connect(const BluetoothRawAddress &device)
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_PAN_IPC_TRANS_FAILED, "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_CONNECT),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
     return reply.ReadInt32();
 }
 
@@ -42,14 +42,14 @@ int32_t BluetoothPanProxy::Disconnect(const BluetoothRawAddress &device)
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_PAN_IPC_TRANS_FAILED, "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_DISCONNECT),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
     return reply.ReadInt32();
 }
 
@@ -57,14 +57,14 @@ int32_t BluetoothPanProxy::GetDeviceState(const BluetoothRawAddress &device, int
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_PAN_IPC_TRANS_FAILED, "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_GET_DEVICE_STATE),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     // read error code
     int32_t errCode = reply.ReadInt32();
@@ -82,14 +82,15 @@ int32_t BluetoothPanProxy::GetDevicesByStates(const std::vector<int32_t> &states
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(WriteParcelableInt32Vector(states, data), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(WriteParcelableInt32Vector(states, data), BT_ERR_PAN_IPC_TRANS_FAILED,
+        "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_GET_DEVICES_BY_STATES),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     // read error code
     int32_t errCode = reply.ReadInt32();
@@ -109,7 +110,7 @@ int32_t BluetoothPanProxy::GetDevicesByStates(const std::vector<int32_t> &states
     for (int i = 0; i < rawAddrSize; i++) {
         std::unique_ptr<BluetoothRawAddress> address(reply.ReadParcelable<BluetoothRawAddress>());
         if (!address) {
-            return BT_ERR_INTERNAL_ERROR;
+            return BT_ERR_PAN_IPC_TRANS_FAILED;
         }
         result.push_back(*address);
     }
@@ -120,15 +121,15 @@ int32_t BluetoothPanProxy::RegisterObserver(const sptr<IBluetoothPanObserver> ob
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
     CHECK_AND_RETURN_LOG_RET(data.WriteRemoteObject(observer->AsObject()),
-        BT_ERR_INTERNAL_ERROR, "Write object error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "Write object error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_ASYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_REGISTER_OBSERVER),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     return BT_NO_ERROR;
 }
@@ -137,15 +138,15 @@ int32_t BluetoothPanProxy::DeregisterObserver(const sptr<IBluetoothPanObserver> 
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
     CHECK_AND_RETURN_LOG_RET(data.WriteRemoteObject(observer->AsObject()),
-        BT_ERR_INTERNAL_ERROR, "Write object error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "Write object error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_ASYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_DEREGISTER_OBSERVER),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     return BT_NO_ERROR;
 }
@@ -154,14 +155,14 @@ int32_t BluetoothPanProxy::SetTethering(const bool value)
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteBool(value), BT_ERR_INTERNAL_ERROR, "write value error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteBool(value), BT_ERR_PAN_IPC_TRANS_FAILED, "write value error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_SET_TETHERING),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -170,13 +171,13 @@ int32_t BluetoothPanProxy::IsTetheringOn(bool &result)
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_IS_TETHERING_ON),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     int32_t ret = reply.ReadInt32();
     if (ret != BT_NO_ERROR) {
@@ -192,15 +193,15 @@ int32_t BluetoothPanProxy::SetConnectStrategy(const BluetoothRawAddress &device,
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteInt32(strategy), BT_ERR_INTERNAL_ERROR, "write strategy error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_PAN_IPC_TRANS_FAILED, "write device error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteInt32(strategy), BT_ERR_PAN_IPC_TRANS_FAILED, "write strategy error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_SET_CONNECT_STRATEGY),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -209,14 +210,14 @@ int32_t BluetoothPanProxy::GetConnectStrategy(const BluetoothRawAddress &device,
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothPanProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_PAN_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_PAN_IPC_TRANS_FAILED, "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothPanInterfaceCode::COMMAND_GET_CONNECT_STRATEGY),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_PAN_IPC_TRANS_FAILED);
 
     int32_t res = reply.ReadInt32();
     if (res == NO_ERROR) {

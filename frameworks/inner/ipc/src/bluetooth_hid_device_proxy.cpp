@@ -27,14 +27,14 @@ int32_t BluetoothHidDeviceProxy::Connect(const BluetoothRawAddress &device)
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_HID_IPC_TRANS_FAILED, "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_CONNECT),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -43,13 +43,13 @@ int32_t BluetoothHidDeviceProxy::Disconnect()
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_DISCONNECT),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -58,14 +58,14 @@ int32_t BluetoothHidDeviceProxy::GetConnectionState(const BluetoothRawAddress &d
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_HID_IPC_TRANS_FAILED, "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_GET_CONNECTION_STATE),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     int32_t errCode = reply.ReadInt32();
     if (errCode != BT_NO_ERROR) {
@@ -81,14 +81,14 @@ int32_t BluetoothHidDeviceProxy::GetConnectedDevices(std::vector<BluetoothRawAdd
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(
         BluetoothHidDeviceInterfaceCode::COMMAND_GET_CONNECTED_DEVICES),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     int32_t errCode = reply.ReadInt32();
     if (errCode != BT_NO_ERROR) {
@@ -104,7 +104,7 @@ int32_t BluetoothHidDeviceProxy::GetConnectedDevices(std::vector<BluetoothRawAdd
     for (int i = 0; i < rawAddrSize; i++) {
         std::unique_ptr<BluetoothRawAddress> address(reply.ReadParcelable<BluetoothRawAddress>());
         if (!address) {
-            return BT_ERR_INTERNAL_ERROR;
+            return BT_ERR_HID_IPC_TRANS_FAILED;
         }
         result.push_back(*address);
     }
@@ -116,16 +116,16 @@ int32_t BluetoothHidDeviceProxy::RegisterHidDevice(const BluetoothHidDeviceSdp &
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&sdpSetting), BT_ERR_INTERNAL_ERROR, "write sdpSetting error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&inQos), BT_ERR_INTERNAL_ERROR, "write inQos error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&outQos), BT_ERR_INTERNAL_ERROR, "write outQos error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&sdpSetting), BT_ERR_HID_IPC_TRANS_FAILED, "write sdpSetting error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&inQos), BT_ERR_HID_IPC_TRANS_FAILED, "write inQos error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&outQos), BT_ERR_HID_IPC_TRANS_FAILED, "write outQos error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_REGISTER_APP),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -134,13 +134,13 @@ int32_t BluetoothHidDeviceProxy::UnregisterHidDevice()
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_UNREGISTER_APP),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -150,9 +150,9 @@ int32_t BluetoothHidDeviceProxy::RegisterObserver(
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
     CHECK_AND_RETURN_LOG_RET(
-        data.WriteRemoteObject(observer->AsObject()), BT_ERR_INTERNAL_ERROR, "write object error");
+        data.WriteRemoteObject(observer->AsObject()), BT_ERR_HID_IPC_TRANS_FAILED, "write object error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_ASYNC);
@@ -168,9 +168,9 @@ int32_t BluetoothHidDeviceProxy::DeregisterObserver(
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
     CHECK_AND_RETURN_LOG_RET(
-        data.WriteRemoteObject(observer->AsObject()), BT_ERR_INTERNAL_ERROR, "write object error");
+        data.WriteRemoteObject(observer->AsObject()), BT_ERR_HID_IPC_TRANS_FAILED, "write object error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_ASYNC);
@@ -185,14 +185,14 @@ int32_t BluetoothHidDeviceProxy::SendReport(int id, const std::vector<uint8_t> &
 {
     MessageParcel messageData;
     CHECK_AND_RETURN_LOG_RET(messageData.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(messageData.WriteInt32(id), BT_ERR_INTERNAL_ERROR, "write id error");
-    CHECK_AND_RETURN_LOG_RET(messageData.WriteUInt8Vector(data), BT_ERR_INTERNAL_ERROR, "write data error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(messageData.WriteInt32(id), BT_ERR_HID_IPC_TRANS_FAILED, "write id error");
+    CHECK_AND_RETURN_LOG_RET(messageData.WriteUInt8Vector(data), BT_ERR_HID_IPC_TRANS_FAILED, "write data error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_SEND_REPORT),
-        messageData, reply, option, BT_ERR_INTERNAL_ERROR);
+        messageData, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -201,16 +201,16 @@ int32_t BluetoothHidDeviceProxy::ReplyReport(ReportType type, int id, const std:
 {
     MessageParcel messageData;
     CHECK_AND_RETURN_LOG_RET(messageData.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
     CHECK_AND_RETURN_LOG_RET(messageData.WriteInt32(static_cast<int32_t>(type)),
-        BT_ERR_INTERNAL_ERROR, "write type error");
-    CHECK_AND_RETURN_LOG_RET(messageData.WriteInt32(id), BT_ERR_INTERNAL_ERROR, "write id error");
-    CHECK_AND_RETURN_LOG_RET(messageData.WriteUInt8Vector(data), BT_ERR_INTERNAL_ERROR, "write data error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "write type error");
+    CHECK_AND_RETURN_LOG_RET(messageData.WriteInt32(id), BT_ERR_HID_IPC_TRANS_FAILED, "write id error");
+    CHECK_AND_RETURN_LOG_RET(messageData.WriteUInt8Vector(data), BT_ERR_HID_IPC_TRANS_FAILED, "write data error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_REPLY_REPORT),
-        messageData, reply, option, BT_ERR_INTERNAL_ERROR);
+        messageData, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -219,14 +219,14 @@ int32_t BluetoothHidDeviceProxy::ReportError(ErrorReason type)
 {
     MessageParcel messageData;
     CHECK_AND_RETURN_LOG_RET(messageData.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
     CHECK_AND_RETURN_LOG_RET(messageData.WriteInt32(static_cast<int32_t>(type)),
-        BT_ERR_INTERNAL_ERROR, "write type error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "write type error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_REPORT_ERROR),
-        messageData, reply, option, BT_ERR_INTERNAL_ERROR);
+        messageData, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -235,15 +235,15 @@ int32_t BluetoothHidDeviceProxy::SetConnectStrategy(const BluetoothRawAddress &d
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteInt32(strategy), BT_ERR_INTERNAL_ERROR, "write strategy error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_HID_IPC_TRANS_FAILED, "write device error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteInt32(strategy), BT_ERR_HID_IPC_TRANS_FAILED, "write strategy error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_SET_CONNECT_STRATEGY),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     return reply.ReadInt32();
 }
@@ -252,14 +252,14 @@ int32_t BluetoothHidDeviceProxy::GetConnectStrategy(const BluetoothRawAddress &d
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHidDeviceProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteInterfaceToken error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_INTERNAL_ERROR, "write device error");
+        BT_ERR_HID_IPC_TRANS_FAILED, "WriteInterfaceToken error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(&device), BT_ERR_HID_IPC_TRANS_FAILED, "write device error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);
 
     SEND_IPC_REQUEST_RETURN_RESULT(static_cast<uint32_t>(BluetoothHidDeviceInterfaceCode::COMMAND_GET_CONNECT_STRATEGY),
-        data, reply, option, BT_ERR_INTERNAL_ERROR);
+        data, reply, option, BT_ERR_HID_IPC_TRANS_FAILED);
 
     int32_t res = reply.ReadInt32();
     if (res == NO_ERROR) {

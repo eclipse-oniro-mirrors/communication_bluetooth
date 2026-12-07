@@ -27,7 +27,7 @@ namespace OHOS {
 namespace bluetooth {
 
 namespace STACK {
-const RawAddress RawAddress::kEmpty{{0x00, 0x00, 0x00, 0x00, 0x00, 0x00}};
+const RawAddress RawAddress::kEmpty{{0, 0, 0, 0, 0, 0}};
 }
 
 using SensorhubObserver = BluetoothHwInterface::SensorhubObserver;
@@ -79,6 +79,15 @@ void HwSensorhubCollaborationCb(const std::vector<uint8_t> &notifyValue)
     if (g_sensorhubObservers) {
         g_sensorhubObservers->ForEach([data = notifyValue](SensorhubObserver &observer) {
             observer.SensorhubCollaborationCallback(data);
+        });
+    }
+}
+
+void HwSensorhubResetCb(uint32_t state)
+{
+    if (g_sensorhubObservers) {
+        g_sensorhubObservers->ForEach([state](SensorhubObserver &observer) {
+            observer.SensorhubResetCallback(state);
         });
     }
 }
