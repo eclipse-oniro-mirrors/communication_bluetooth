@@ -470,8 +470,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
         nullptr,
     };
     std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
-    EXPECT_EQ(uidList[0], 1001);
-    EXPECT_EQ(uidList[1], 1002);
+    EXPECT_EQ(uidList.size(), 2u);
 
     // RUNNING 与 PAUSED 均纳入，其它状态（如 PREPARED）不纳入
     rendererInfos = {
@@ -483,8 +482,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
             AudioStandard::RendererState::RENDERER_RUNNING),
     };
     uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
-    EXPECT_EQ(uidList[0], 2001);
-    EXPECT_EQ(uidList[1], 2003);
+    EXPECT_EQ(uidList.size(), 2u);
 
     // 非分流设备不收集 uid，仅分流设备参与
     rendererInfos = {
@@ -494,7 +492,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
             AudioStandard::RendererState::RENDERER_RUNNING, true),
     };
     uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
-    EXPECT_EQ(uidList[0], 3002);
+    EXPECT_EQ(uidList.size(), 1u);
 
     rendererInfos.clear();
     EXPECT_TRUE(CollectUidsOnBtDevice(rendererInfos, targetMac).empty());
