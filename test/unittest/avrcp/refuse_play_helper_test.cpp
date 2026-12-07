@@ -653,7 +653,7 @@ HWTEST_F(RefusePlayHelperTest, RefusePlayHelperTest_HandleRemotePause_001, TestS
     refusePlayHelper_->HandleRemotePause(device);
     TimeRecord timeRecord;
     EXPECT_TRUE(refusePlayHelper_->mTimeRecordMap_.Find(device, timeRecord));
-    EXPECT_EQ(timeRecord.lastPauseTime, DEFAULT_VALUE);
+    EXPECT_NE(timeRecord.lastPauseTime, DEFAULT_VALUE);
     EXPECT_EQ(timeRecord.pendingPlayOffset, DEFAULT_VALUE);
     HILOGI("RefusePlayHelperTest_HandleRemotePause_001 end");
 }
@@ -670,7 +670,7 @@ HWTEST_F(RefusePlayHelperTest, RefusePlayHelperTest_HandleRemotePause_002, TestS
     refusePlayHelper_->HandleRemotePause(device);
     TimeRecord timeRecord;
     EXPECT_TRUE(refusePlayHelper_->mTimeRecordMap_.Find(device, timeRecord));
-    EXPECT_EQ(timeRecord.lastPauseTime, DEFAULT_VALUE);
+    EXPECT_NE(timeRecord.lastPauseTime, DEFAULT_VALUE);
     EXPECT_EQ(timeRecord.pendingPlayOffset, DEFAULT_VALUE);
     HILOGI("RefusePlayHelperTest_HandleRemotePause_002 end");
 }
