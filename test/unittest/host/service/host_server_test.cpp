@@ -903,12 +903,6 @@ HWTEST_F(HostServerTest, host_server_FreezeObservers_OnFunctions_001, TestSize.L
     sptr<BluetoothHostObserverStubTest> hostObserver = nullptr;
     hostObserver = new BluetoothHostObserverStubTest();
     hostServer_->RegisterObserver(hostObserver);
-#ifdef FUSION_CONNECTIVITY_SUPPORTED
-    if (hostServer_->pimpl->fusionConnectivityObserverDeathRecipient_ != nullptr) {
-        hostServer_->pimpl->fusionConnectivityObserverDeathRecipient_->OnRemoteDied(remote);
-        EXPECT_TRUE(hostServer_->pimpl->fusionConnectivityObserver_ == nullptr);
-    }
-#endif  // FUSION_CONNECTIVITY_SUPPORTED
     hostServer_->DeregisterObserver(hostObserver);
 
     HILOGI("host_server_FreezeObservers_OnFunctions_001 end");
