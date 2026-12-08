@@ -1522,6 +1522,11 @@ void AdapterManager::OnProfileServicesDisableComplete(const BTTransport transpor
 
 void AdapterManager::OnPairDevicesRemoved(const std::vector<RawAddress> &devices) const
 {
+    if (dialogResult_ != nullptr) {
+        for (const auto &device : devices) {
+            dialogResult_->AbortCancelPairDialog(device.GetAddress(), BT_ERR_UNPAIRED_DEVICE);
+        }
+    }
     DoInAdapterManagerThread([this, devices] {this->RemoveDeviceProfileConfig(devices);});
 }
 

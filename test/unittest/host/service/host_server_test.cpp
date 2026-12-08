@@ -1265,5 +1265,20 @@ HWTEST_F(HostServerTest, host_server_GetBleMacByBrMac_001, TestSize.Level1)
     EXPECT_NE(ret, BT_NO_ERROR);
     HILOGI("host_server_GetBleMacByBrMac_001 end");
 }
+/**
+ * @tc.name: host_server_CheckRemovePairPermission_001
+ * @tc.desc: Verify RemovePair legacy API system gate for API < 10.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HostServerTest, host_server_CheckRemovePairPermission_001, TestSize.Level1)
+{
+    HILOGI("host_server_CheckRemovePairPermission_001 enter");
+    EXPECT_EQ(CheckRemovePairPermission(false, API_VERSION_9), BT_ERR_SYSTEM_PERMISSION_FAILED);
+    EXPECT_EQ(CheckRemovePairPermission(false, API_VERSION_INVALID), BT_ERR_SYSTEM_PERMISSION_FAILED);
+    EXPECT_EQ(CheckRemovePairPermission(false, API_VERSION_10), BT_NO_ERROR);
+    EXPECT_EQ(CheckRemovePairPermission(true, API_VERSION_9), BT_NO_ERROR);
+    EXPECT_EQ(CheckRemovePairPermission(true, API_VERSION_10), BT_NO_ERROR);
+    HILOGI("host_server_CheckRemovePairPermission_001 end");
+}
 }  // namespace bluetooth
 }  // namespace OHOS

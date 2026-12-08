@@ -1847,9 +1847,8 @@ static bool IsDevicePaired(const RawAddress &device)
     return std::find(pairedAddrs.begin(), pairedAddrs.end(), device) != pairedAddrs.end();
 }
 
-static int32_t CheckRemovePairPermission(bool isSystemHap)
+static int32_t CheckRemovePairPermission(bool isSystemHap, int32_t apiVersion)
 {
-    int32_t apiVersion = PermissionManager::GetApiVersion();
     if (!isSystemHap && apiVersion < API_VERSION_10) {
         HILOGE("RemovePair rejected, API version(%{public}d), callingName(%{public}s)",
             apiVersion, PermissionManager::GetCallingName().c_str());
@@ -1891,12 +1890,17 @@ static int32_t RemovePairForThirdParty(int32_t transport, const RawAddress &real
     if (ret != BT_NO_ERROR) {
         return ret;
     }
+    struct SessionGuard {
+        ~SessionGuard()
+        {
+            IAdapterManager::GetInstance()->EndCancelPairDialog();
+        }
+    } sessionGuard;
+    (void)sessionGuard;
     bool removed = classicService->RemovePair(transport, realAddr);
     if (!removed && !IsDevicePaired(realAddr)) {
-        IAdapterManager::GetInstance()->EndCancelPairDialog();
         return BT_ERR_UNPAIRED_DEVICE;
     }
-    IAdapterManager::GetInstance()->EndCancelPairDialog();
     if (!removed) {
         return BT_ERR_INTERNAL_ERROR;
     }
@@ -1928,7 +1932,7 @@ int32_t BluetoothHostServer::RemovePair(int32_t transport, const sptr<BluetoothR
         return BT_ERR_INTERNAL_ERROR;
     }
     bool isSystemHap = PermissionManager::IsSystemHap();
-    int32_t permissionRet = CheckRemovePairPermission(isSystemHap);
+    int32_t permissionRet = CheckRemovePairPermission(isSystemHap, PermissionManager::GetApiVersion());
     if (permissionRet != BT_NO_ERROR) {
         return permissionRet;
     }

@@ -236,5 +236,43 @@ HWTEST_F(DialogResultTest, dialog_result_011, TestSize.Level1)
     g_dialogResult->EndCancelPairDialog();
     HILOGI("dialog_result_011 end");
 }
+/**
+ * @tc.name: dialog_result_012
+ * @tc.desc: verify the confirmed session is retained until End
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_012, TestSize.Level1)
+{
+    HILOGI("dialog_result_012 enter");
+    const std::string address = "00:11:22:33:44:55";
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->NotifyCancelPairDialogResult(
+        static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), true);
+    EXPECT_EQ(g_dialogResult->HandleCancelPairDialogResult(), BT_ERR_DIALOG_FOR_USER_CONFIRM);
+    EXPECT_FALSE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->EndCancelPairDialog();
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->EndCancelPairDialog();
+    HILOGI("dialog_result_012 end");
+}
+
+/**
+ * @tc.name: dialog_result_013
+ * @tc.desc: verify abort/no-session edge cases do not block a new session
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_013, TestSize.Level1)
+{
+    HILOGI("dialog_result_013 enter");
+    const std::string address = "00:11:22:33:44:55";
+    g_dialogResult->AbortCancelPairDialog(address, BT_ERR_UNPAIRED_DEVICE);
+    g_dialogResult->NotifyCancelPairDialogResult(
+        static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR), true);
+    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog(address));
+    g_dialogResult->AbortCancelPairDialog(address, BT_ERR_UNPAIRED_DEVICE);
+    EXPECT_EQ(g_dialogResult->HandleCancelPairDialogResult(), BT_ERR_UNPAIRED_DEVICE);
+    g_dialogResult->EndCancelPairDialog();
+    HILOGI("dialog_result_013 end");
+}
 }  // namespace bluetooth
 }  // namespace OHOS
