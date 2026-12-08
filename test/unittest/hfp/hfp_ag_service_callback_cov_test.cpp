@@ -18,6 +18,7 @@
 
 #include <string>
 
+#include "bluetooth_errorcode.h"
 #include "bluetooth_log.h"
 #include "hfp_ag_service.h"
 #include "mock/hfp_ag_interface_mock.h"
@@ -385,6 +386,39 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_ScoStateChanged
     EXPECT_FALSE(service_->isAllowConnectSco_);
     HILOGI("Hfp_Ag_Service_NonCallback_ScoStateChanged_0001 end");
 }
+
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_ActiveDevice_0002
+ * @tc.name: SetActiveDevice
+ * @tc.desc: 注入接口 mock 后，已连接设备可设为活跃设备并被清空
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_ActiveDevice_0002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_ActiveDevice_0002 start");
+    ConnectToSlc();
+    InjectInterfaceMock();
+    EXPECT_CALL(interfaceMock_, SetActiveDevice(_)).Times(AtLeast(1));
+    EXPECT_TRUE(service_->SetActiveDevice(RawAddress(CALLBACK_TEST_ADDR)));
+    EXPECT_EQ(service_->GetActiveDevice(), CALLBACK_TEST_ADDR);
+    EXPECT_TRUE(service_->SetActiveDevice(RawAddress(HfpAgService::NULL_ADDRESS)));
+    EXPECT_EQ(service_->GetActiveDevice(), "");
+    HILOGI("Hfp_Ag_Service_NonCallback_ActiveDevice_0002 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_Connect_0001
+ * @tc.name: Connect
+ * @tc.desc: 已连接设备再次发起连接被拒绝
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_Connect_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_Connect_0001 start");
+    ConnectToSlc();
+    EXPECT_EQ(service_->Connect(RawAddress(CALLBACK_TEST_ADDR)), BT_ERR_INTERNAL_ERROR);
+    HILOGI("Hfp_Ag_Service_NonCallback_Connect_0001 end");
+}
+
 
 }  // namespace bluetooth
 }  // namespace OHOS
