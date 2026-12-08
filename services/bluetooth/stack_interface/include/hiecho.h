@@ -21,18 +21,17 @@
 /* Vendor private echo (hiecho) protocol constants. */
 
 /* AT command prefix used to set HW device feature via the HFP AG. */
-constexpr const char *SET_HW_DEVICE_FEATURE = "AT+SETDEVICEFEATURE";
 
 /* SHA-256 account hash length in bytes. */
 constexpr int HW_ACCOUNT_HASH_LEN = 32;
 
 /* hiecho message type for the account hash report. */
-constexpr uint8_t HW_ACCOUNT_HASH = 0x27;
+constexpr uint8_t HW_ACCOUNT_HASH = 0x2C;
 
 /* Length of the device control request payload. */
-constexpr int DEVICE_CTRL_REQ_LEN = 8;
+constexpr int DEVICE_CTRL_REQ_LEN = 6;
 
 /* Length of the device description request payload. */
-constexpr int DEVICE_DESCRIPTION_REQ_LEN = 8;
+constexpr int DEVICE_DESCRIPTION_REQ_LEN = 1;
 
 #endif  // BLUETOOTH_HIECHO_H

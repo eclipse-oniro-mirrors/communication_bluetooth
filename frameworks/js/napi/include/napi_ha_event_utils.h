@@ -16,6 +16,7 @@
 #ifndef NAPI_HA_EVENT_UTILS_H
 #define NAPI_HA_EVENT_UTILS_H
 
+#include <atomic>
 #include <iostream>
 #include <string>
 #include "safe_map.h"
@@ -30,6 +31,7 @@ public:
     ~NapiHaEventUtils();
     void WriteErrCode(const int32_t errCode);
     static void WriteErrCode(napi_env env, const int32_t errCode);
+    void Flush();
 
 private:
     NapiHaEventUtils() = delete;
@@ -46,6 +48,7 @@ private:
     napi_env env_;
     std::string apiName_;
     int64_t beginTime_;
+    std::atomic<bool> reported_ {false};
 };
 
 } // namespace Bluetooth

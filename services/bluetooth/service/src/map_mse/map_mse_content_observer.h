@@ -45,6 +45,7 @@ public:
         int32_t msgState;
         bool sent;
         bool readFlag;
+        bool isDelete = false;
     };
 
     class MapDataShareObserver : public DataShare::DataShareObserver {
@@ -116,7 +117,7 @@ public:
         SubscribeSmsEvent();
         InitMessageList();
     }
-    ~MapMseContentObserver() { UnSubscribeSmsEvent(); };
+    ~MapMseContentObserver();
 
     int32_t SetNotificationRegistration(int32_t masId, std::shared_ptr<MapMseAppParams> &params);
     int32_t SetMessageStatus(const std::string &handle, std::shared_ptr<MapMseAppParams> &params);

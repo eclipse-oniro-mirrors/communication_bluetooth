@@ -58,6 +58,11 @@ void DoInAvrcpCtThread(const ThreadUtilFunc &func, uint64_t delayTime)
     PostTaskToThread(THREAD_ID_AVRCP_CT, func, delayTime);
 }
 
+void DoInAvrcpTgMediaThread(const ThreadUtilFunc &func, uint64_t delayTime)
+{
+    PostTaskToThread(THREAD_ID_AVRCP_TG_MEDIA, func, delayTime);
+}
+
 void DoInClassicThread(const ThreadUtilFunc &func, uint64_t delayTime)
 {
     PostTaskToThread(THREAD_ID_CLASSIC, func, delayTime);
@@ -165,6 +170,7 @@ static std::string GetThreadName(int threadId)
         { THREAD_ID_GATT,               "bt_gatt" },
         { THREAD_ID_AVRCP_TG,           "bt_avrcp_tg" },
         { THREAD_ID_AVRCP_CT,           "bt_avrcp_ct" },
+        { THREAD_ID_AVRCP_TG_MEDIA,     "bt_avrcp_tg_media" },
         { THREAD_ID_CLASSIC,            "bt_classic" },
         { THREAD_ID_A2DP,               "bt_a2dp" },
         { THREAD_ID_A2DP_SNK,           "bt_a2dp_snk" },

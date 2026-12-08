@@ -17,6 +17,7 @@
 
 #include "bluetooth_log.h"
 #include "bluetooth_errorcode.h"
+#include "bluetooth_utils.h"
 #include "taihe_bluetooth_ble_utils.h"
 #include "taihe_bluetooth_gatt_client.h"
 
@@ -27,7 +28,8 @@ TaiheGattClientCallback::TaiheGattClientCallback()
         STR_BT_GATT_CLIENT_CALLBACK_BLE_CONNECTION_STATE_CHANGE,
         STR_BT_GATT_CLIENT_CALLBACK_BLE_MTU_CHANGE,
         STR_BT_GATT_CLIENT_CALLBACK_SERVICE_CHANGE,
-        STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE},
+        STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE,
+        STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE},
         "bluetoothBleGattClient_taihe")
 {}
 
@@ -86,14 +88,14 @@ void TaiheGattClientCallback::OnDescriptorReadResult(const GattDescriptor &descr
 
 void TaiheGattClientCallback::OnConnectionStateChanged(int connectionState, int ret)
 {
-    HILOGI("connectionState:%{public}d, ret:%{public}d", connectionState, ret);
+    HILOGI("connectionState:%{public}s, ret:%{public}d", GetProfileConnStateName(connectionState).c_str(), ret);
 }
 
 void TaiheGattClientCallback::OnConnectionStateChangedWithMessage(
     int connectionState, int ret, GattDisconnectParam disconnectParam)
 {
-    HILOGI("connectionState:%{public}d, ret:%{public}d, reason:%{public}d",
-        connectionState, ret, disconnectParam.disconnectReason_);
+    HILOGI("connectionState:%{public}s, ret:%{public}d, reason:%{public}d",
+        GetProfileConnStateName(connectionState).c_str(), ret, disconnectParam.disconnectReason_);
     ::ohos::bluetooth::ble::BLEConnectionChangeState state{
         taihe::string(deviceAddr_),
         ::ohos::bluetooth::constant::ProfileConnectionState::from_value(
@@ -176,6 +178,18 @@ void TaiheGattClientCallback::OnMtuUpdate(int mtu, int ret)
     AsyncWorkCallFunction(asyncWorkMap_, TaiheAsyncType::GATT_CLIENT_MTU_CHANGED, taiheMtu, ret);
     auto &module = eventSubscribe_.GetModule<void(int32_t)>(STR_BT_GATT_CLIENT_CALLBACK_BLE_MTU_CHANGE);
     module.PublishEvent(mtu);
+}
+
+void TaiheGattClientCallback::OnCongestionChanged(bool congested)
+{
+    HILOGI("congested: %{public}d", static_cast<int>(congested));
+    ::ohos::bluetooth::ble::CongestionChangeState changeState{
+        taihe::string(deviceAddr_),
+        congested
+    };
+    auto &module = eventSubscribe_.GetModule<void(::ohos::bluetooth::ble::CongestionChangeState const&)
+        >(STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE);
+    module.PublishEvent(changeState);
 }
 
 void TaiheGattClientCallback::OnBlePhyUpdate(int32_t txPhy, int32_t rxPhy, int32_t status)

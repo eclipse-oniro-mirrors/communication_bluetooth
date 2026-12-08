@@ -66,7 +66,7 @@ struct Pan::impl {
     {
         HILOGI("enter");
         sptr<IBluetoothPan> proxy = GetRemoteProxy<IBluetoothPan>(PROFILE_PAN_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PAN_PROXY_NULL, "failed: no proxy");
 
         std::vector<BluetoothRawAddress> rawDevices;
         std::vector<int32_t> tmpStates;
@@ -92,7 +92,7 @@ struct Pan::impl {
     {
         HILOGI("enter, device: %{public}s", GET_ENCRYPT_ADDR(device));
         sptr<IBluetoothPan> proxy = GetRemoteProxy<IBluetoothPan>(PROFILE_PAN_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PAN_PROXY_NULL, "failed: no proxy");
         return proxy->GetDeviceState(BluetoothRawAddress(device.GetDeviceAddr()), state);
     }
 
@@ -108,7 +108,7 @@ struct Pan::impl {
     {
         HILOGI("device: %{public}s", GET_ENCRYPT_ADDR(device));
         sptr<IBluetoothPan> proxy = GetRemoteProxy<IBluetoothPan>(PROFILE_PAN_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PAN_PROXY_NULL, "failed: no proxy");
         return proxy->Connect(BluetoothRawAddress(device.GetDeviceAddr()));
     }
 
@@ -138,16 +138,16 @@ struct Pan::impl {
     {
         HILOGD("enter");
         sptr<IBluetoothPan> proxy = GetRemoteProxy<IBluetoothPan>(PROFILE_PAN_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PAN_PROXY_NULL, "failed: no proxy");
         return proxy->IsTetheringOn(value);
     }
 
     int32_t IsPanSupported(bool &value)
     {
         sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PROXY_NULL, "failed: no proxy");
         int32_t ret = proxy->IsProfileExist(PROFILE_PAN_SERVER, value);
-        CHECK_AND_RETURN_LOG_RET(ret == BT_NO_ERROR, BT_ERR_INTERNAL_ERROR, "IPC fail");
+        CHECK_AND_RETURN_LOG_RET(ret == BT_NO_ERROR, BT_ERR_IPC_TRANSACTION_FAILED, "IPC fail");
         return BT_NO_ERROR;
     }
 
@@ -155,7 +155,7 @@ struct Pan::impl {
     {
         HILOGD("enter");
         sptr<IBluetoothPan> proxy = GetRemoteProxy<IBluetoothPan>(PROFILE_PAN_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PAN_PROXY_NULL, "failed: no proxy");
         return proxy->SetConnectStrategy(BluetoothRawAddress(device.GetDeviceAddr()), strategy);
     }
 
@@ -163,7 +163,7 @@ struct Pan::impl {
     {
         HILOGD("enter");
         sptr<IBluetoothPan> proxy = GetRemoteProxy<IBluetoothPan>(PROFILE_PAN_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PAN_PROXY_NULL, "failed: no proxy");
         return proxy->GetConnectStrategy(BluetoothRawAddress(device.GetDeviceAddr()), strategy);
     }
     int32_t profileRegisterId = 0;

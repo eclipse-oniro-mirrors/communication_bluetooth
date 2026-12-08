@@ -469,6 +469,13 @@ static void ConfigureMtuCallback(int connId, int status, int mtu)
     });
 }
 
+static void ClientCongestionCallback(int connId, bool congested)
+{
+    g_gattClientObservers.ForEach([connId, congested](std::weak_ptr<GattClientObserver> observer) {
+        WPTR_CBACK_GATT_THREAD_CLIENT_OBSERVER(observer, CongestionCallback, connId, congested);
+    });
+}
+
 static void ReadRemoteRssiValueCallback(int clientIf, const STACK::RawAddress &bda, int rssi, int status)
 {
     g_gattClientObservers.ForEach([clientIf, bda, rssi, status](std::weak_ptr<GattClientObserver> observer) {
@@ -574,7 +581,7 @@ static const btgatt_client_callbacks_t g_gattClientCallbacks = {
     ExecuteWriteCallback,
     ReadRemoteRssiValueCallback,  // read_remote_rssi_cb
     ConfigureMtuCallback,
-    nullptr,  // congestion_cb
+    ClientCongestionCallback,  // congestion_cb
     GetGattDbCallback,
     ServicesRemovedCallback,
     ServicesAddedCallback,

@@ -30,9 +30,11 @@
 #include "bluetooth_log.h"
 #include "bluetooth_utils_server.h"
 #include "bluetooth_errorcode.h"
+#include "bt_state_check.h"
 #include "bt_chr_ue_manager.h"
 #include "bt_chr_hci_process_data.h"
 #include "bt_chr_dft_exception.h"
+#include "bt_chr_airtime.h"
 #include "hisysevent.h"
 #include "interface_adapter_ble.h"
 #include "interface_adapter_manager.h"
@@ -829,6 +831,9 @@ bool BluetoothBleCentralManagerServer::FreezeByRss(std::set<int> pidSet, bool is
 {
     HILOGI("bluetooth freeze, pid[%{public}s] isFreeze: %{public}d freezeType : %{public}d",
         ToLogString(pidSet).c_str(), isFreeze, freezeType);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, false,
+        "ble half state not allowed, ret: %{public}d", stateCheckRet);
     CHECK_AND_RETURN_LOG_RET(freezeType <= FreezeType::LOW_POWER_TYPE, false, "Invalid freezeType");
     bool ret = true;
     for (int pid : pidSet) {
@@ -853,6 +858,9 @@ bool BluetoothBleCentralManagerServer::FreezeByRss(std::set<int> pidSet, bool is
 bool BluetoothBleCentralManagerServer::ResetAllProxy()
 {
     HILOGI("Start bluetooth ResetAllProxy");
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, false,
+        "ble half state not allowed, ret: %{public}d", stateCheckRet);
     std::lock_guard<std::mutex> lock(proxyMutex_);
     proxyPids_.clear();
     return true;
@@ -1037,13 +1045,16 @@ int BluetoothBleCentralManagerServer::StartScan(int32_t scannerId, const Bluetoo
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d), reportMode(%{public}d)",
         callingName.c_str(), pid, uid, scannerId, settings.GetReportMode());
 
     CHECK_AND_RETURN_LOG_RET(CheckBleScanPermission(), BT_ERR_PERMISSION_FAILED, "CheckBleScanPermission failed");
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     CHECK_AND_RETURN_LOG_RET(scannerId != BLE_SCAN_INVALID_ID, BT_ERR_INTERNAL_ERROR, "Invalid scannerId");
+    BtChr2g4BleScanPkgNameSet(callingName);
     BleScanSettingsImpl settingsImpl;
     SetScanSettingsInfo(settingsImpl, settings);
     if (settings.GetScanMode() == SCAN_MODE_LOW_LATENCY) {
@@ -1091,7 +1102,7 @@ int BluetoothBleCentralManagerServer::StopScan(int32_t scannerId)
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         callingName.c_str(), pid, uid, scannerId);
@@ -1310,7 +1321,7 @@ void BluetoothBleCentralManagerServer::RegisterBleCentralManagerCallback(int32_t
     const sptr<IBluetoothBleCentralManagerCallback> &callback)
 {
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     HILOGD("pid: %{public}d, uid: %{public}d", pid, uid);
 
     if (callback == nullptr) {
@@ -1376,6 +1387,8 @@ void BluetoothBleCentralManagerServer::DeregisterBleCentralManagerCallback(int32
 int BluetoothBleCentralManagerServer::SetLpDeviceAdvParam(int duration, int maxExtAdvEvents, int window, int interval,
     int advHandle)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("bleService is nullptr.");
@@ -1387,6 +1400,8 @@ int BluetoothBleCentralManagerServer::SetLpDeviceAdvParam(int duration, int maxE
 
 int BluetoothBleCentralManagerServer::SetScanReportChannelToLpDevice(int32_t scannerId, bool enable)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("bleService is nullptr.");
@@ -1404,6 +1419,8 @@ int BluetoothBleCentralManagerServer::SetScanReportChannelToLpDevice(int32_t sca
 
 int BluetoothBleCentralManagerServer::EnableSyncDataToLpDevice()
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("bleService is nullptr.");
@@ -1426,6 +1443,8 @@ int BluetoothBleCentralManagerServer::DisableSyncDataToLpDevice()
 
 int BluetoothBleCentralManagerServer::SendParamsToLpDevice(const std::vector<uint8_t> &dataValue, int32_t type)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("bleService is nullptr.");
@@ -1437,6 +1456,9 @@ int BluetoothBleCentralManagerServer::SendParamsToLpDevice(const std::vector<uin
 
 bool BluetoothBleCentralManagerServer::IsLpDeviceAvailable()
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, false,
+        "ble half state not allowed, ret: %{public}d", stateCheckRet);
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("bleService is nullptr.");
@@ -1447,6 +1469,8 @@ bool BluetoothBleCentralManagerServer::IsLpDeviceAvailable()
 
 int BluetoothBleCentralManagerServer::SetLpDeviceParam(const BluetoothLpDeviceParamSet &paramSet)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("bleService is nullptr.");
@@ -1454,7 +1478,7 @@ int BluetoothBleCentralManagerServer::SetLpDeviceParam(const BluetoothLpDevicePa
     }
 
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     FilterIdxInfo filterIdx(pid, uid, paramSet.uuid);
 
     BleLpDeviceParamSetImpl paramImpl;
@@ -1500,7 +1524,7 @@ int BluetoothBleCentralManagerServer::RemoveLpDeviceParam(const bluetooth::Uuid 
     }
 
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     FilterIdxInfo filterIdx(pid, uid, uuid);
 
     bleService->RemoveLpDeviceParam(filterIdx);
@@ -1512,13 +1536,15 @@ int BluetoothBleCentralManagerServer::ChangeScanParams(int32_t scannerId, const 
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         PermissionManager::GetCallingName().c_str(), pid, uid, scannerId);
     if (!CheckBleScanPermission()) {
         HILOGE("CheckBleScanPermission failed");
         return BT_ERR_PERMISSION_FAILED;
     }
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
 
     auto oldScanSetting = pimpl->applications->GetScanSetting(scannerId);
     if ((oldScanSetting.GetCallbackType() != settings.GetCallbackType() ||
@@ -1546,7 +1572,7 @@ int BluetoothBleCentralManagerServer::FlushBatchScanResults(int32_t scannerId)
 {
     HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = IPCSkeleton::GetCallingPid();
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         callingName.c_str(), pid, uid, scannerId);
@@ -1554,6 +1580,8 @@ int BluetoothBleCentralManagerServer::FlushBatchScanResults(int32_t scannerId)
         HILOGE("CheckBleScanPermission failed");
         return BT_ERR_PERMISSION_FAILED;
     }
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     CHECK_AND_RETURN_LOG_RET(scannerId != BLE_SCAN_INVALID_ID, BT_ERR_INTERNAL_ERROR, "Invalid scannerId");
     bool isValid = pimpl->applications->IsValidScannerId(pid, uid, scannerId);
     CHECK_AND_RETURN_LOG_RET(isValid, BT_ERR_INTERNAL_ERROR, "Unknown scannerId");
@@ -1576,7 +1604,7 @@ int BluetoothBleCentralManagerServer::IsValidScannerId(int32_t scannerId, bool &
         return BT_ERR_PERMISSION_FAILED;
     }
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     HILOGD("callingName(%{public}s), pid(%{public}d), uid(%{public}d), scannerId(%{public}d)",
         PermissionManager::GetCallingName().c_str(), pid, uid, scannerId);
     isValid = pimpl->applications->IsValidScannerId(pid, uid, scannerId);

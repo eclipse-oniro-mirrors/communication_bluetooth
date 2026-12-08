@@ -25,6 +25,7 @@
 
 #include "bluetooth_device_manager.h"
 #include "bluetooth_errorcode.h"
+#include "bt_state_check.h"
 #include "bluetooth_log.h"
 #include "bluetooth_utils_server.h"
 #include "gatt_data.h"
@@ -217,7 +218,7 @@ public:
             return;
         }
         int32_t pid = IPCSkeleton::GetCallingPid();
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         if (state == static_cast<int>(BTConnectState::CONNECTED) ||
             state == static_cast<int>(BTConnectState::DISCONNECTED)) {
             HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_SERVER_CONN_STATE",
@@ -252,6 +253,16 @@ public:
         }
         callback_->OnMtuChanged(bluetoothDevice, mtu);
     }
+    void OnCongestionChanged(const bluetooth::GattDevice &device, bool congested) override
+    {
+        HILOGI("addr: %{public}s, congested: %{public}d",
+            GET_ENCRYPT_GATT_ADDR(device), static_cast<int>(congested));
+        BluetoothGattDevice bluetoothDevice;
+        if (!ConvertGattDevice(device, false, bluetoothDevice)) {
+            return;
+        }
+        callback_->OnCongestionChanged(bluetoothDevice, congested);
+    }
     void OnAddService(int ret, const bluetooth::Service &services) override
     {
         HILOGI("ret: %{public}d", ret);
@@ -281,7 +292,7 @@ public:
         }
         callback_->OnBlePhyUpdate(bluetoothDevice, txPhy, rxPhy, status);
     }
- 
+
     void OnBlePhyRead(int32_t txPhy, int32_t rxPhy, int32_t status) override
     {
         HILOGI("txPhy: %{public}d, rxPhy: %{public}d, status: %{public}d", txPhy, rxPhy, status);
@@ -431,6 +442,8 @@ BluetoothGattServerServer::impl::~impl()
 int BluetoothGattServerServer::AddService(int32_t appId, BluetoothGattService *services)
 {
     HILOGI("appId: %{public}d", appId);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     if (!pimpl->serverService_) {
         HILOGE("serverService_ is null");
@@ -457,6 +470,8 @@ int BluetoothGattServerServer::ClearServices(int appId)
 int BluetoothGattServerServer::Connect(int appId, const BluetoothGattDevice &device, bool isDirect)
 {
     HILOGI("appId: %{public}d, addr: %{public}s, isDirect: %{public}d", appId, GET_ENCRYPT_GATT_ADDR(device), isDirect);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
 
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     CHECK_AND_RETURN_LOG_RET(pimpl->serverService_, BT_ERR_INTERNAL_ERROR, "serverService_ is null");
@@ -482,10 +497,12 @@ int BluetoothGattServerServer::CancelConnection(int appId, const BluetoothGattDe
     return pimpl->serverService_->CancelConnection(appId, gattDevice);
 }
 
-int BluetoothGattServerServer::NotifyClient(
-    const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, bool needConfirm)
+int BluetoothGattServerServer::NotifyClient(const BluetoothGattDevice &device,
+    BluetoothGattCharacteristic *characteristic, bool needConfirm, bool isCongestionReportEnabled)
 {
     HILOGI("addr: %{public}s, needConfirm: %{public}d", GET_ENCRYPT_GATT_ADDR(device), needConfirm);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     if (!pimpl->serverService_) {
         HILOGE("serverService_ is null");
@@ -500,7 +517,11 @@ int BluetoothGattServerServer::NotifyClient(
     if (!pimpl->ConvertBluetoothGattDevice(device, gattDevice)) {
         return BT_ERR_INTERNAL_ERROR;
     }
-    int ret = pimpl->serverService_->NotifyClient(gattDevice, character, needConfirm);
+    int ret = pimpl->serverService_->NotifyClient(gattDevice, character, needConfirm, isCongestionReportEnabled);
+    if (ret == GattStatus::GATT_CONGESTION) {
+        HILOGE("connection is congested, notify dropped");
+        return BT_ERR_GATT_CONNECTION_CONGESTED;
+    }
     return (ret == GattStatus::GATT_SUCCESS ? BT_NO_ERROR : BT_ERR_INTERNAL_ERROR);
 }
 
@@ -521,6 +542,8 @@ int BluetoothGattServerServer::RespondCharacteristicRead(
     const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, int32_t ret)
 {
     HILOGI("addr: %{public}s, ret: %{public}d", GET_ENCRYPT_GATT_ADDR(device), ret);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     if (!pimpl->serverService_) {
         HILOGE("serverService_ is null");
@@ -543,6 +566,8 @@ int BluetoothGattServerServer::RespondCharacteristicWrite(
     const BluetoothGattDevice &device, const BluetoothGattCharacteristic &characteristic, int32_t ret)
 {
     HILOGI("addr: %{public}s, ret: %{public}d", GET_ENCRYPT_GATT_ADDR(device), ret);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     if (!pimpl->serverService_) {
         HILOGE("serverService_ is null");
@@ -562,6 +587,8 @@ int BluetoothGattServerServer::RespondDescriptorRead(
     const BluetoothGattDevice &device, BluetoothGattDescriptor *descriptor, int32_t ret)
 {
     HILOGI("addr: %{public}s, ret: %{public}d", GET_ENCRYPT_GATT_ADDR(device), ret);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     if (!pimpl->serverService_) {
         HILOGE("serverService_ is null");
@@ -584,6 +611,8 @@ int BluetoothGattServerServer::RespondDescriptorWrite(
     const BluetoothGattDevice &device, const BluetoothGattDescriptor &descriptor, int32_t ret)
 {
     HILOGI("addr: %{public}s, ret: %{public}d", GET_ENCRYPT_GATT_ADDR(device), ret);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     if (!pimpl->serverService_) {
         HILOGE("serverService_ is null");
@@ -615,7 +644,7 @@ int BluetoothGattServerServer::RegisterApplication(const sptr<IBluetoothGattServ
     if (ret >= 0) {
         HILOGI("appId, %{public}d", ret);
         int pid = OHOS::IPCSkeleton::GetCallingPid();
-        int uid = OHOS::IPCSkeleton::GetCallingUid();
+        int uid = OHOS::IPCSkeleton::GetCallingAppUid();
         (*it)->SetAppId(ret);
         (*it)->SetUid(uid);
         (*it)->SetPid(pid);
@@ -662,14 +691,14 @@ int BluetoothGattServerServer::DeregisterApplication(int32_t appId)
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_APP_REGISTER",
         OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,  "ACTION", "deregister",
         "SIDE", "server", "ADDRESS", "empty", "PID", OHOS::IPCSkeleton::GetCallingPid(),
-        "UID", OHOS::IPCSkeleton::GetCallingUid(), "APPID", appId);
+        "UID", OHOS::IPCSkeleton::GetCallingAppUid(), "APPID", appId);
 #ifdef RES_SCHED_SUPPORT
         std::unordered_map<std::string, std::string> payload;
         payload["ACTION"] = "deregister";
         payload["SIDE"] = "server";
         payload["ADDRESS"] = "empty";
         payload["PID"] = std::to_string(OHOS::IPCSkeleton::GetCallingPid());
-        payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingUid());
+        payload["UID"] = std::to_string(OHOS::IPCSkeleton::GetCallingAppUid());
         payload["APPID"] = std::to_string(appId);
         ResourceSchedule::ResSchedClient::GetInstance().ReportData(
             OHOS::ResourceSchedule::ResType::RES_TYPE_BT_SERVICE_EVENT,
@@ -688,6 +717,8 @@ BluetoothGattServerServer::~BluetoothGattServerServer()
 
 int BluetoothGattServerServer::GetConnectedState(const std::string &deviceId, int &state)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     RawAddress address(deviceId);
     RawAddress realUsedAddress = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(address);
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
@@ -703,6 +734,8 @@ int BluetoothGattServerServer::GetConnectedState(const std::string &deviceId, in
 int BluetoothGattServerServer::SetPhy(int32_t appId,
     const std::string &deviceId, int32_t txPhy, int32_t rxPhy, int32_t phyOptions)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     RawAddress address(deviceId);
     RawAddress realUsedAddress = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(address);
@@ -712,9 +745,11 @@ int BluetoothGattServerServer::SetPhy(int32_t appId,
     }
     return pimpl->serverService_->SetPhy(appId, realUsedAddress, txPhy, rxPhy, phyOptions);
 }
- 
+
 int BluetoothGattServerServer::ReadPhy(int32_t appId, const std::string &deviceId)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::lock_guard<std::mutex> lck(pimpl->registerMutex_);
     RawAddress address(deviceId);
     RawAddress realUsedAddress = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(address);

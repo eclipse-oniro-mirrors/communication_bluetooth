@@ -30,6 +30,9 @@
 #include "remote_device_properties.h"
 #include "bluetooth_audio_framework_adapter.h"
 #include "btcommon/timer_manager.h"
+#ifdef MULTI_A2DP_ENABLED
+#include "multi_a2dp_manager.h"
+#endif
 
 using namespace testing;
 using namespace testing::ext;
@@ -40,8 +43,11 @@ using namespace std;
 using namespace Bluetooth;
 
 constexpr int TIME = 4;
+// Max music volume differs per product (phone 15, car 38); expectations below assume 15.
+constexpr int32_t TEST_MAX_VOLUME = 15;
 static BluetoothHost *host_;
 static AvrcpVolumeInterfaceImpl g_volumeInterface;
+static int32_t g_realMaxVolume = 0;
 
 void *A2dpSrcServiceCreate(void)
 {
@@ -83,10 +89,13 @@ public:
         manager->SetProfileService(BTTransport::ADAPTER_BREDR, name);
         // Disable a2dp thread
         ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_A2DP, ThreadUtil::DISABLED);
+        g_realMaxVolume = g_volumeInterface.musicMaxVolumeLevel_;
+        g_volumeInterface.musicMaxVolumeLevel_ = TEST_MAX_VOLUME;
         HILOGI("SetUp end");
     }
     void TearDown()
     {
+        g_volumeInterface.musicMaxVolumeLevel_ = g_realMaxVolume;
         auto manager = ProfileServiceManager::GetInstance();
         A2dpSrcService *src = static_cast<A2dpSrcService *>(manager->GetProfileService("A2dpSrcService"));
         delete src;
@@ -271,7 +280,7 @@ HWTEST_F(AvrcpTgVolumeTest, AvrcpTgVolumeTest_UnitTest_NotifyAbsVolumeByAddr_001
     STACK::RawAddress::FromString("00:11:22:33:44:55", addr);
     g_volumeInterface.NotifyAbsVolumeByAddr(addr, 50);
     g_volumeInterface.DeviceConnected(addr,
-        std::bind(MockVolumeChangedCb, std::placeholders::_1, std::placeholders::_2));
+        std::bind(MockAbsVolumeCb, std::placeholders::_1, std::placeholders::_2));
     int32_t countBefore = g_absVolumeCbCount;
     g_volumeInterface.NotifyAbsVolumeByAddr(addr, 50);
     EXPECT_GT(g_absVolumeCbCount, countBefore);
@@ -313,11 +322,99 @@ HWTEST_F(AvrcpTgVolumeTest, AvrcpTgVolumeTest_UnitTest_SwitchAbsVolumeDevice_003
     EXPECT_EQ(false, PreferencesManager::Get(addr.ToString(), true,
         PreferencesManagerType::ABS_VOLUME_SWITCH));
     if (remoteDevice != nullptr) {
-        EXPECT_EQ(DeviceAbsVolumeAbility::DEVICE_ABSVOL_UNSUPPORT,
+        EXPECT_EQ(DeviceAbsVolumeAbility::DEVICE_ABSVOL_OPEN,
             remoteDevice->GetDeviceAbsVolumeAbility());
     }
     HILOGI("AvrcpTgVolumeTest_UnitTest_SwitchAbsVolumeDevice_003 end");
 }
+
+#ifdef MULTI_A2DP_ENABLED
+/**
+ * @tc.name: AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_001
+ * @tc.desc: Multi A2DP: zone bound before avrcp abs volume connects is deferred to DeviceConnected
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgVolumeTest, AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_001 enter");
+    STACK::RawAddress addr;
+    STACK::RawAddress::FromString("00:11:22:33:44:66", addr);
+    g_volumeInterface.DeviceDisconnected(addr);
+    PreferencesManager::Save(addr.ToString(), true, PreferencesManagerType::ABS_VOLUME_SWITCH);
+    EXPECT_FALSE(g_volumeInterface.SyncAbsVolumeOnZoneBound(addr));
+    HILOGI("AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_002
+ * @tc.desc: Multi A2DP: zone bound after avrcp connect resyncs like SwitchAbsVolumeDevice; the peer
+ *           is notified only when abs volume is usable
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgVolumeTest, AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_002, TestSize.Level1)
+{
+    HILOGI("AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_002 enter");
+    STACK::RawAddress addr;
+    STACK::RawAddress::FromString("00:11:22:33:44:66", addr);
+    auto rawAddr = ServiceUtil::AddrFromStack(addr);
+    auto remoteDevice = RemoteDeviceProperties::GetInstance()->FindRemoteDevice(rawAddr);
+    if (remoteDevice != nullptr) {
+        remoteDevice->SetDeviceAbsVolumeAbility(DeviceAbsVolumeAbility::DEVICE_ABSVOL_OPEN);
+    }
+    g_volumeInterface.DeviceConnected(addr,
+        std::bind(MockAbsVolumeCb, std::placeholders::_1, std::placeholders::_2));
+    PreferencesManager::Save(addr.ToString(), 9, PreferencesManagerType::ABS_VOLUME);
+
+    PreferencesManager::Save(addr.ToString(), false, PreferencesManagerType::ABS_VOLUME_SWITCH);
+    int32_t countBefore = g_absVolumeCbCount;
+    EXPECT_TRUE(g_volumeInterface.SyncAbsVolumeOnZoneBound(addr));
+    EXPECT_EQ(g_absVolumeCbCount, countBefore);
+
+    PreferencesManager::Save(addr.ToString(), true, PreferencesManagerType::ABS_VOLUME_SWITCH);
+    bool abilityUsable = RemoteDeviceProperties::GetInstance()->GetDeviceAbsVolumeAbility(rawAddr) !=
+        DeviceAbsVolumeAbility::DEVICE_ABSVOL_UNSUPPORT;
+    EXPECT_TRUE(g_volumeInterface.SyncAbsVolumeOnZoneBound(addr));
+    EXPECT_EQ(g_absVolumeCbCount > countBefore, abilityUsable);
+    if (abilityUsable) {
+        EXPECT_EQ(g_absVolumeCbValue, g_volumeInterface.SystemToAvrcpVolume(9) & 0x7F);
+    }
+    EXPECT_EQ(PreferencesManager::Get(addr.ToString(), 0, PreferencesManagerType::ABS_VOLUME), 9);
+
+    g_volumeInterface.DeviceDisconnected(addr);
+    EXPECT_FALSE(g_volumeInterface.SyncAbsVolumeOnZoneBound(addr));
+    HILOGI("AvrcpTgVolumeTest_UnitTest_SyncAbsVolumeOnZoneBound_002 end");
+}
+
+/**
+ * @tc.name: AvrcpTgVolumeTest_UnitTest_MultiA2dpDeviceConnected_001
+ * @tc.desc: Multi A2DP: avrcp connect without zone binding still notifies the peer and keeps stored volume
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgVolumeTest, AvrcpTgVolumeTest_UnitTest_MultiA2dpDeviceConnected_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgVolumeTest_UnitTest_MultiA2dpDeviceConnected_001 enter");
+    STACK::RawAddress addr;
+    STACK::RawAddress::FromString("00:11:22:33:44:77", addr);
+    auto rawAddr = ServiceUtil::AddrFromStack(addr);
+    EXPECT_LT(MultiA2dpManager::GetDisplayIdByAddr(rawAddr.GetAddress()), 0);
+    auto remoteDevice = RemoteDeviceProperties::GetInstance()->FindRemoteDevice(rawAddr);
+    if (remoteDevice != nullptr) {
+        remoteDevice->SetDeviceAbsVolumeAbility(DeviceAbsVolumeAbility::DEVICE_ABSVOL_OPEN);
+    }
+    PreferencesManager::Save(addr.ToString(), 9, PreferencesManagerType::ABS_VOLUME);
+    bool abilityUsable = RemoteDeviceProperties::GetInstance()->GetDeviceAbsVolumeAbility(rawAddr) !=
+        DeviceAbsVolumeAbility::DEVICE_ABSVOL_UNSUPPORT;
+    int32_t countBefore = g_absVolumeCbCount;
+
+    g_volumeInterface.DeviceConnected(addr,
+        std::bind(MockAbsVolumeCb, std::placeholders::_1, std::placeholders::_2));
+    EXPECT_EQ(g_absVolumeCbCount > countBefore, abilityUsable);
+    EXPECT_EQ(PreferencesManager::Get(addr.ToString(), 0, PreferencesManagerType::ABS_VOLUME), 9);
+
+    g_volumeInterface.DeviceDisconnected(addr);
+    HILOGI("AvrcpTgVolumeTest_UnitTest_MultiA2dpDeviceConnected_001 end");
+}
+#endif
 
 }  // namespace bluetooth
 }  // namespace OHOS

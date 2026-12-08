@@ -72,7 +72,7 @@ void AvrcpServiceManager::Connect(const RawAddress &rawAddr)
     ControlInterceptMessage msg {
         .addr = rawAddr.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG(ControlInterceptIsAllowedAvrcpConn(msg), "Restricted by control intercept");
     if (avrcpServiceInterface_) {
@@ -123,6 +123,11 @@ void AvrcpServiceManager::SetActiveDevice(const RawAddress &rawAddr)
 }
 
 #ifdef MULTI_A2DP_ENABLED
+bool AvrcpServiceManager::SyncAbsVolumeOnZoneBound(const RawAddress &rawAddr)
+{
+    return g_volumeInterface.SyncAbsVolumeOnZoneBound(ServiceUtil::AddrToStack(rawAddr));
+}
+
 void AvrcpServiceManager::AddActiveDevice(const RawAddress &rawAddr)
 {
     if (mediaLoader_ != nullptr) {

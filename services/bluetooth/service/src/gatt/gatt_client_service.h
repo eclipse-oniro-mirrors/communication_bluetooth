@@ -45,7 +45,8 @@ public:
     int ReadCharacteristic(int appId, const Characteristic &characteristic) override;
     int ReadCharacteristicByUuid(int appId, const Uuid &uuid, int32_t startHandle = 0x0001,
         int32_t endHandle = 0xFFFF) override;
-    int WriteCharacteristic(int appId, Characteristic &characteristic, bool withoutRespond = false) override;
+    int WriteCharacteristic(int appId, Characteristic &characteristic, bool withoutRespond = false,
+        bool isCongestionReportEnabled = false) override;
     int SignedWriteCharacteristic(int appId, Characteristic &characteristic) override;
     int ReadDescriptor(int appId, const Descriptor &descriptor) override;
     int WriteDescriptor(int appId, Descriptor &descriptor) override;

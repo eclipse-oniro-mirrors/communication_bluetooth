@@ -267,7 +267,7 @@ HWTEST_F(HidDeviceTest, HID_Device_ModuleTest_Connect_00200, TestSize.Level1)
     AddressInfo device;
     device.SetAddress("11:22:aa:44:55:66");
     device.SetAddressType(AddressType::VIRTUAL_ADDRESS);
-    EXPECT_EQ(profile_->Connect(device), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(profile_->Connect(device), BT_ERR_HID_GET_REAL_ADDRESS_FAILED);
     HILOGI("HID_Device_ModuleTest_Connect_00200 end");
 }
 

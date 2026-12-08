@@ -278,7 +278,7 @@ int BluetoothSocketServer::Listen(ListenSocketParam &param, int &fd)
     }
     if (fd != -1) {
         int pid = IPCSkeleton::GetCallingPid();
-        int uid = IPCSkeleton::GetCallingUid();
+        int uid = IPCSkeleton::GetCallingAppUid();
         if (!param.observer) {
             HILOGE("observer is nullptr.");
             return BT_ERR_INTERNAL_ERROR;

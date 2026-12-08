@@ -59,6 +59,9 @@ BluetoothGattServerCallbackStub::BluetoothGattServerCallbackStub()
     memberFuncMap_[static_cast<uint32_t>(
         BluetoothGattServerCallbackInterfaceCode::GATT_SERVER_CALLBACK_BLE_PHY_READ)] =
         BluetoothGattServerCallbackStub::OnBlePhyReadInner;
+    memberFuncMap_[static_cast<uint32_t>(
+        BluetoothGattServerCallbackInterfaceCode::GATT_SERVER_CALLBACK_CONGESTION_CHANGED)] =
+        BluetoothGattServerCallbackStub::OnCongestionChangedInner;
     HILOGD("ends.");
 }
 
@@ -266,6 +269,20 @@ ErrCode BluetoothGattServerCallbackStub::OnBlePhyReadInner(
     int32_t status = data.ReadInt32();
 
     stub->OnBlePhyRead(txPhy, rxPhy, status);
+
+    return NO_ERROR;
+}
+__attribute__((no_sanitize("cfi")))
+ErrCode BluetoothGattServerCallbackStub::OnCongestionChangedInner(
+    BluetoothGattServerCallbackStub *stub, MessageParcel &data, MessageParcel &reply)
+{
+    std::shared_ptr<BluetoothGattDevice> device(data.ReadParcelable<BluetoothGattDevice>());
+    if (!device) {
+        return TRANSACTION_ERR;
+    }
+    bool congested = data.ReadBool();
+
+    stub->OnCongestionChanged(*device, congested);
 
     return NO_ERROR;
 }

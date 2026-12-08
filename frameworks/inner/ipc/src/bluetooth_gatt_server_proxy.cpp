@@ -119,8 +119,8 @@ int BluetoothGattServerProxy::DeregisterApplication(int appId)
 
     return reply.ReadInt32();
 }
-int BluetoothGattServerProxy::NotifyClient(
-    const BluetoothGattDevice &device, BluetoothGattCharacteristic *characteristic, bool needConfirm)
+int BluetoothGattServerProxy::NotifyClient(const BluetoothGattDevice &device,
+    BluetoothGattCharacteristic *characteristic, bool needConfirm, bool isCongestionReportEnabled)
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothGattServerProxy::GetDescriptor()),
@@ -129,6 +129,8 @@ int BluetoothGattServerProxy::NotifyClient(
     CHECK_AND_RETURN_LOG_RET(data.WriteParcelable(characteristic),
         BT_ERR_IPC_TRANS_FAILED, "write characteristic error");
     CHECK_AND_RETURN_LOG_RET(data.WriteBool(needConfirm), BT_ERR_IPC_TRANS_FAILED, "write needConfirm error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteBool(isCongestionReportEnabled),
+        BT_ERR_IPC_TRANS_FAILED, "write isCongestionReportEnabled error");
 
     MessageParcel reply;
     MessageOption option(MessageOption::TF_SYNC);

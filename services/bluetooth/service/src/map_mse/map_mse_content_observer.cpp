@@ -62,6 +62,7 @@ namespace bluetooth {
 const std::string SMS_MMS_DATASHARE_URI = "datashare:///com.ohos.smsmmsability";
 const std::string SMS_MMS_INFO_URI_STR = "datashare:///com.ohos.smsmmsability/sms_mms/sms_mms_info";
 const std::string SMS_MMS_SESSION_URI_STR = "datashare:///com.ohos.smsmmsability/sms_mms/session";
+const std::string SMS_MMS_INFO_DELETE_URI_STR = "datashare:///com.ohos.smsmmsability/sms_mms/mark_info_deleted";
 const std::string SMS_MMS_READSTATUS_URI_STR = "datashare:///com.ohos.smsmmsability/sms_mms/single_mark_unread";
 const std::string EVENT_TYPE_NEW = "NewMessage";
 const std::string EVENT_TYPE_DELETE = "MessageDeleted";
@@ -203,6 +204,7 @@ void MapMseContentObserver::HandleSmsMessageListChanged()
     int32_t opRet = resultSet->GoToFirstRow();
     if (opRet != DataShare::E_OK) {
         HILOGE("GoToFirstRow error may no message. error code %{public}d", opRet);
+        resultSet->Close();
         return;
     }
     while (opRet == DataShare::E_OK) {
@@ -210,8 +212,9 @@ void MapMseContentObserver::HandleSmsMessageListChanged()
         int64_t msgState = GetLongFromResultSet(resultSet, "msg_state");
         bool sent = (GetLongFromResultSet(resultSet, "is_sender") == 0) ? true : false;
         bool read = (GetLongFromResultSet(resultSet, "is_read") == 1) ? true : false;
-        Message msg{handle, msgState, sent, read};
-        if (!smsMessageCollection_.count(handle)) {
+        bool isDelete = (GetLongFromResultSet(resultSet, "delete_time") > 0) ? true : false;
+        Message msg{handle, msgState, sent, read, isDelete};
+        if (!smsMessageCollection_.count(handle) && !isDelete) {
             // new message
             HandleListChangeForNewMessage(currMessageList, msg);
         } else {
@@ -224,6 +227,7 @@ void MapMseContentObserver::HandleSmsMessageListChanged()
     HandleListChangeForDeleteMessage(currMessageList);
 
     smsMessageCollection_ = std::move(currMessageList);
+    resultSet->Close();
 }
 
 void MapMseContentObserver::HandleSmsSendResult(const ISendShortMessageCallback::SmsSendResult result)
@@ -274,10 +278,14 @@ bool MapMseContentObserver::SetMessageStatusDeleted(int64_t handle)
         HILOGE("smsDataShareHelper_ is null");
         return false;
     }
+    HILOGI("SetMessageStatusDeleted msg_id %{public}ld.", handle);
     DataShare::DataSharePredicates predicates;
-    predicates.EqualTo("msg_id", handle);
-    Uri uri(SMS_MMS_INFO_URI_STR);
-    int32_t ret = smsDataShareHelper_->Delete(uri, predicates);
+    predicates.In("msg_id", std::vector<std::string>{std::to_string(handle)});
+    DataShare::DataShareValuesBucket valuesBucket;
+    DataShare::DataShareValueObject valueObj(GetTimeStamp());
+    valuesBucket.Put("delete_time", valueObj);
+    Uri uri(SMS_MMS_INFO_DELETE_URI_STR);
+    int32_t ret = smsDataShareHelper_->Update(uri, predicates, valuesBucket);
     if (ret == -1) {
         HILOGE("Delete fail");
         return false;
@@ -326,19 +334,19 @@ void MapMseContentObserver::UnSubscribeSmsEvent()
 {
     HITRACE_METER(BT_TRACE_TAG);
     HILOGI("UnSubscribeSmsEvent");
-    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    if (saManager == nullptr) {
-        HILOGE("BluetoothDataShareHelperUtils GetSystemAbilityManager failed.");
-        return;
-    }
-    sptr<IRemoteObject> remoteObj = saManager->GetSystemAbility(COMM_NET_CONN_MANAGER_SYS_ABILITY_ID);
-    if (remoteObj == nullptr) {
-        HILOGE("BluetoothDataShareHelperUtils GetSystemAbility Service Failed.");
-        return;
-    }
-    if (smsDataShareHelper_) {
+    if (smsDataShareHelper_ != nullptr && mapDataShareObserver_ != nullptr) {
         smsDataShareHelper_->UnregisterObserverExt(Uri(SMS_MMS_INFO_URI_STR), mapDataShareObserver_);
         mapDataShareObserver_ = nullptr;
+    }
+}
+
+MapMseContentObserver::~MapMseContentObserver()
+{
+    UnSubscribeSmsEvent();
+    if (smsDataShareHelper_ != nullptr) {
+        bool result = smsDataShareHelper_->Release();
+        smsDataShareHelper_ = nullptr;
+        HILOGI("release sms data share helper result is %{public}d", result);
     }
 }
 
@@ -358,6 +366,7 @@ void MapMseContentObserver::InitMessageList()
     int32_t opRet = resultSet->GoToFirstRow();
     if (opRet != DataShare::E_OK) {
         HILOGE("GoToFirstRow error. error code is %{public}d", opRet);
+        resultSet->Close();
         return;
     }
     while (opRet == DataShare::E_OK) {
@@ -365,10 +374,14 @@ void MapMseContentObserver::InitMessageList()
         int64_t msgState = GetLongFromResultSet(resultSet, "msg_state");
         bool sent = GetLongFromResultSet(resultSet, "is_sender") == 0 ? true : false;
         bool read = (GetLongFromResultSet(resultSet, "is_read") == 1) ? true : false;
-        Message msg{handle, msgState, sent, read};
-        smsMessageCollection_[handle] = msg;
+        bool isDelete = (GetLongFromResultSet(resultSet, "delete_time") > 0) ? true : false;
+        Message msg{handle, msgState, sent, read, isDelete};
+        if (!isDelete) {
+            smsMessageCollection_[handle] = msg;
+        }
         opRet = resultSet->GoToNextRow();
     }
+    resultSet->Close();
 }
 
 std::shared_ptr<DataShare::DataShareResultSet> MapMseContentObserver::QueryMessages()
@@ -388,7 +401,8 @@ std::shared_ptr<DataShare::DataShareResultSet> MapMseContentObserver::QueryMessa
         "msg_content",
         "is_read",
         "session_id",
-        "msg_state"};
+        "msg_state",
+        "delete_time"};
     Uri uri(SMS_MMS_INFO_URI_STR);
     auto resultSet = smsDataShareHelper_->Query(uri, predicates, columns);
     if (!resultSet) {
@@ -434,6 +448,9 @@ void MapMseContentObserver::HandleListChangeForNewMessage(std::map<int64_t, Mess
 void MapMseContentObserver::HandleListChangeForExistMessage(std::map<int64_t, Message> &newMsgList, const Message &msg)
 {
     HITRACE_METER(BT_TRACE_TAG);
+    if (msg.isDelete) {
+        return;
+    }
     newMsgList[msg.handle] = msg;
     auto existMsg = smsMessageCollection_[msg.handle];
 
@@ -457,7 +474,6 @@ void MapMseContentObserver::HandleListChangeForDeleteMessage(std::map<int64_t, M
         if (!newMsgList.count(msg.first)) {
             HILOGI("msgId=%{public}ld has been delete", msg.first);
             SendEvent(MapEvent(msg.first, EVENT_TYPE_DELETE, GetMessageEventFolder(msg.second)));
-            break;
         }
     }
 }
@@ -472,20 +488,24 @@ int64_t MapMseContentObserver::GetSendMessageHandle()
     int32_t opRet = resultSet->GoToFirstRow();
     if (opRet != DataShare::E_OK) {
         HILOGE("GoToFirstRow error. error code is %{public}d", opRet);
+        resultSet->Close();
         return -1;
     }
     std::map<int64_t, Message> currMessageList;
     while (opRet == DataShare::E_OK) {
         int64_t handle = GetLongFromResultSet(resultSet, "msg_id");
         bool sent = GetLongFromResultSet(resultSet, "is_sender") == 0 ? true : false;
-        if (!smsMessageCollection_.count(handle)) {
+        bool isDelete = (GetLongFromResultSet(resultSet, "delete_time") > 0) ? true : false;
+        if (!isDelete && !smsMessageCollection_.count(handle)) {
             if (sent) {
                 smsMessageSentHandle_ = handle;
+                resultSet->Close();
                 return handle;
             }
         }
         opRet = resultSet->GoToNextRow();
     }
+    resultSet->Close();
     return -1;
 }
 

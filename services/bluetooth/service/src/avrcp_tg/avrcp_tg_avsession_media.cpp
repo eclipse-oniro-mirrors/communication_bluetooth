@@ -18,8 +18,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <unordered_map>
 #include "avrcp_tg_avsession_media.h"
+#include "ffrt_inner.h"
 #include <set>
 #include <map>
 #ifdef MULTI_A2DP_ENABLED
@@ -45,6 +47,9 @@
 static const size_t MAX_TITLE_LENGTH = 255; // 标题最长255个字符
 constexpr int32_t AVSESSION_SERVICE_ID = 3010;
 constexpr int32_t COVER_ART_STORAGE_MAX_ITEMS = 32;
+// Watchdog for the media hop: a healthy hop finishes well under 1 s; reaching
+// this bound means the queue is stuck and needs a fix, not special handling.
+constexpr std::chrono::seconds AVRCP_TG_MEDIA_HOP_TIMEOUT {2};
 namespace OHOS {
 namespace bluetooth {
 const std::string INVALID_BT_MAC = "00:00:00:00:00:00";
@@ -92,6 +97,21 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
     return uidList;
 }
 
+// Runs task on the media thread; false means it did not run within the bound.
+static bool RunOnAvrcpMediaThread(const std::function<void()> &task)
+{
+    auto promise = std::make_shared<ffrt::promise<void>>();
+    auto future = promise->get_future();
+    DoInAvrcpTgMediaThread([promise, task]() {
+        task();
+        promise->set_value();
+    });
+    if (future.wait_for(AVRCP_TG_MEDIA_HOP_TIMEOUT) != ffrt::future_status::ready) {
+        return false;
+    }
+    return true;
+}
+
 struct AvrcpMediaInterfaceImpl::impl {
 public:
     friend class AvrcpMediaInterfaceImpl;
@@ -111,9 +131,6 @@ public:
     void GetSongInfo(SongInfoCallback cb);
     void GetPlayStatus(PlayStatusCallback cb);
     void GetNowPlayingList(NowPlayingCallback cb);
-    void GetMediaPlayerList(MediaListCallback cb);
-    void GetFolderItems(uint16_t playerId, std::string mediaId, FolderItemsCallback folderCb);
-    void SetBrowsedPlayer(uint16_t playerId, SetBrowsedPlayerCallback browseCb);
     void RegisterUpdateCallback(MediaCallbacks *callback);
     void UnregisterUpdateCallback(MediaCallbacks *callback);
     void PlayItem(uint16_t playerId, bool nowPlaying, std::string mediaId);
@@ -126,7 +143,6 @@ public:
     void SendCtrlCommandToAvSession(uint8_t key);
     void PlaySilenceSound(void);
     void NotifyA2dpPlayStateChange(void);
-    void HandlerConnectEvt(std::shared_ptr<ObexSocketDevice> &socketDevice);
     /**
      * @brief This class implement the <b>SessionListender</b> interface for observing the state change.
      */
@@ -144,7 +160,7 @@ public:
                 auto func = [ptr](const AVSession::AVSessionDescriptor &descriptor) {
                     ptr->OnSessionRelease(descriptor);
                 };
-                DoInAvrcpTgThread([func, descriptor]() { func(descriptor); });
+                DoInAvrcpTgMediaThread([func, descriptor]() { func(descriptor); });
             }
         }
         void OnTopSessionChange(const AVSession::AVSessionDescriptor &descriptor) override
@@ -154,7 +170,7 @@ public:
                 auto func = [ptr](const AVSession::AVSessionDescriptor &descriptor) {
                     ptr->OnTopSessionChange(descriptor);
                 };
-                DoInAvrcpTgThread([func, descriptor]() { func(descriptor); });
+                DoInAvrcpTgMediaThread([func, descriptor]() { func(descriptor); });
             }
         }
 
@@ -184,9 +200,9 @@ public:
             auto ptr = pimpl_.lock();
             if (ptr) {
 #ifdef MULTI_A2DP_ENABLED
-                auto func = [ptr, this](const AVSession::AVMetaData &data) {
-                    if (!macAddress_.empty()) {
-                        ptr->OnMetaDataChangeByAddr(data, macAddress_);
+                auto func = [ptr, mac = macAddress_](const AVSession::AVMetaData &data) {
+                    if (!mac.empty()) {
+                        ptr->OnMetaDataChangeByAddr(data, mac);
                         return;
                     }
                     ptr->OnMetaDataChange(data);
@@ -196,7 +212,7 @@ public:
                     ptr->OnMetaDataChange(data);
                 };
 #endif
-                DoInAvrcpTgThread([func, data]() { func(data); });
+                DoInAvrcpTgMediaThread([func, data]() { func(data); });
             }
         }
         void OnActiveStateChange(bool isActive) override {}
@@ -211,14 +227,14 @@ public:
 
         void OnPlaybackStateChange(const AVSession::AVPlaybackState &state) override
         {
-            HILOGI("state:%{public}d, position:%{public}u %{public}u loopMode: %{public}d", state.GetState(),
+            HILOGI("state:%{public}d, position:%{public}lld %{public}lld loopMode: %{public}d", state.GetState(),
                    state.GetPosition().elapsedTime_, state.GetPosition().updateTime_, state.GetLoopMode());
             auto ptr = pimpl_.lock();
             if (ptr) {
 #ifdef MULTI_A2DP_ENABLED
-                auto func = [ptr, this](const AVSession::AVPlaybackState &state) {
-                    if (!macAddress_.empty()) {
-                        ptr->OnPlaybackStateChangeByAddr(state, macAddress_);
+                auto func = [ptr, mac = macAddress_](const AVSession::AVPlaybackState &state) {
+                    if (!mac.empty()) {
+                        ptr->OnPlaybackStateChangeByAddr(state, mac);
                         return;
                     }
                     ptr->OnPlaybackStateChange(state);
@@ -228,7 +244,7 @@ public:
                     ptr->OnPlaybackStateChange(state);
                 };
 #endif
-                DoInAvrcpTgThread([func, state]() { func(state); });
+                DoInAvrcpTgMediaThread([func, state]() { func(state); });
             }
         }
 
@@ -276,11 +292,6 @@ private:
     void GetSongInfoByAddr(SongInfoCallback cb, const STACK::RawAddress &address);
     void GetPlayStatusByAddr(PlayStatusCallback cb, const STACK::RawAddress &address);
     void GetNowPlayingListByAddr(NowPlayingCallback cb, const STACK::RawAddress &address);
-    void GetMediaPlayerListByAddr(MediaListCallback cb, const STACK::RawAddress &address);
-    void GetFolderItemsByAddr(uint16_t playerId, std::string mediaId, FolderItemsCallback folderCb,
-        const STACK::RawAddress &address);
-    void SetBrowsedPlayerByAddr(uint16_t playerId, SetBrowsedPlayerCallback browseCb,
-        const STACK::RawAddress &address);
     void PlayItemByAddr(uint16_t playerId, bool nowPlaying, std::string mediaId,
         const STACK::RawAddress &address);
     bool GetCurrSongInfoByAddr(SongInfo &song, const STACK::RawAddress &address);
@@ -293,12 +304,10 @@ private:
 
 private:
     void SubscribeAvsessionSystemAbility();
-    std::mutex avSessionControllerLock_;
+    // Media-thread confined; serialized by the media queue, not a mutex.
     std::shared_ptr<AVSession::AVSessionController> avSessionController_{ nullptr };
 
-#ifdef MULTI_A2DP_ENABLED
     std::weak_ptr<AvrcpMediaInterfaceImpl::impl> self_;
-#endif
     std::shared_ptr<AVControllerObserverImpl> avControllerObserver_{ nullptr };
 #ifdef MULTI_A2DP_ENABLED
     // Per-device observers: one per avSessionControllerMap_ entry, each carrying the
@@ -309,14 +318,12 @@ private:
 #ifdef AUDIO_FRAMEWORK
     std::shared_ptr<PlayHelper> playHelper_{ nullptr };
 #endif
-    std::mutex serviceCallbackLock_;
     MediaCallbacks *serviceCallback_ = nullptr;
     AppSettingsCallback appSettingsCallback_;
 
     IProfileA2dp *a2dpService_ = nullptr;
     IProfileAudioManager *audioManager_ = nullptr;
     std::string activeAddress_ = "00:00:00:00:00:00";
-    std::mutex activeAddrLock_;
 #ifdef MULTI_A2DP_ENABLED
     std::set<std::string> activeAddresses_;
     std::map<std::string, std::shared_ptr<AVSession::AVSessionController>> avSessionControllerMap_;
@@ -331,55 +338,28 @@ private:
     bool CheckLoopModeChangedByAddr(const AVSession::AVPlaybackState &state,
         AVSession::AVPlaybackState &lastPlaybackState);
     void AddActiveDevice(const STACK::RawAddress &address) {
-        std::lock_guard<std::mutex> lock(activeAddrLock_);
         activeAddresses_.insert(address.ToString());
     }
     void RemoveActiveDevice(const STACK::RawAddress &address) {
-        {
-            std::lock_guard<std::mutex> lock(activeAddrLock_);
-            activeAddresses_.erase(address.ToString());
-        }
         auto addr = address.ToString();
-        auto wp = self_;
-        std::shared_ptr<AVSession::AVSessionController> scheduledController;
-        {
-            std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-            auto it = avSessionControllerMap_.find(addr);
-            if (it != avSessionControllerMap_.end()) {
-                scheduledController = it->second;
+        activeAddresses_.erase(addr);
+        std::shared_ptr<AVSession::AVSessionController> controller;
+        auto it = avSessionControllerMap_.find(addr);
+        if (it != avSessionControllerMap_.end()) {
+            controller = it->second;
+            if (avSessionController_ == controller) {
+                avSessionController_ = nullptr;
             }
+            avSessionControllerMap_.erase(it);
         }
-        DoInAvrcpTgThread([wp, addr, scheduledController]() {
-            auto ptr = wp.lock();
-            if (ptr == nullptr) {
-                return;
-            }
-            std::shared_ptr<AVSession::AVSessionController> controller;
-            {
-                std::lock_guard<std::mutex> lock(ptr->avSessionControllerLock_);
-                auto it = ptr->avSessionControllerMap_.find(addr);
-                if (it != ptr->avSessionControllerMap_.end() && it->second != scheduledController) {
-                    HILOGI("controller changed for %{public}s, skip remove", GET_ENCRYPT_STR_ADDR(addr));
-                    return;
-                }
-                if (it != ptr->avSessionControllerMap_.end()) {
-                    controller = it->second;
-                    if (ptr->avSessionController_ == controller) {
-                        ptr->avSessionController_ = nullptr;
-                    }
-                    ptr->avSessionControllerMap_.erase(it);
-                }
-                ptr->avControllerObserverMap_.erase(addr);
-                ptr->currMateDataByAddr_.erase(addr);
-                ptr->currPlaybackstateByAddr_.erase(addr);
-                ptr->lastPauseSessionIdByAddr_.erase(addr);
-            }
-            if (controller) {
-                controller->Destroy();
-            }
-            std::lock_guard<std::mutex> cbLock(ptr->serviceCallbackLock_);
-            ptr->appSettingsCallbackMap_.erase(addr);
-        });
+        avControllerObserverMap_.erase(addr);
+        currMateDataByAddr_.erase(addr);
+        currPlaybackstateByAddr_.erase(addr);
+        lastPauseSessionIdByAddr_.erase(addr);
+        if (controller) {
+            controller->Destroy();
+        }
+        appSettingsCallbackMap_.erase(addr);
     }
     void SendKeyEventByAddr(uint8_t key, const STACK::RawAddress &address) {
         HITRACE_METER(BT_TRACE_TAG);
@@ -449,9 +429,7 @@ private:
 
 void AvrcpMediaInterfaceImpl::impl::Init(std::weak_ptr<AvrcpMediaInterfaceImpl::impl> impl)
 {
-#ifdef MULTI_A2DP_ENABLED
     self_ = impl;
-#endif
     avSessionObserver_ = std::make_shared<AVSessionObserverImpl>(impl);
     avControllerObserver_ = std::make_shared<AVControllerObserverImpl>(impl);
 #ifdef AUDIO_FRAMEWORK
@@ -464,31 +442,33 @@ void AvrcpMediaInterfaceImpl::impl::Init(std::weak_ptr<AvrcpMediaInterfaceImpl::
 
 void AvrcpMediaInterfaceImpl::impl::CleanUp()
 {
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (avSessionController_) {
-            avSessionController_->Destroy();
-            avSessionController_ = nullptr;
-        }
-#ifdef MULTI_A2DP_ENABLED
-        for (auto &entry : avSessionControllerMap_) {
-            if (entry.second) {
-                entry.second->Destroy();
-            }
-        }
-        avSessionControllerMap_.clear();
-        avControllerObserverMap_.clear();
-        currMateDataByAddr_.clear();
-        currPlaybackstateByAddr_.clear();
-        lastPauseSessionIdByAddr_.clear();
-#endif
+    if (avSessionController_) {
+        avSessionController_->Destroy();
+        avSessionController_ = nullptr;
     }
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        serviceCallback_ = nullptr;
 #ifdef MULTI_A2DP_ENABLED
-        appSettingsCallbackMap_.clear();
+    for (auto &entry : avSessionControllerMap_) {
+        if (entry.second) {
+            entry.second->Destroy();
+        }
+    }
+    avSessionControllerMap_.clear();
+    avControllerObserverMap_.clear();
+    currMateDataByAddr_.clear();
+    currPlaybackstateByAddr_.clear();
+    lastPauseSessionIdByAddr_.clear();
 #endif
+    serviceCallback_ = nullptr;
+#ifdef MULTI_A2DP_ENABLED
+    appSettingsCallbackMap_.clear();
+#endif
+    if (avsessionStatusChangeListener_ != nullptr) {
+        sptr<ISystemAbilityManager> samgrProxy =
+            SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+        if (samgrProxy != nullptr) {
+            samgrProxy->UnSubscribeSystemAbility(AVSESSION_SERVICE_ID, avsessionStatusChangeListener_);
+        }
+        avsessionStatusChangeListener_ = nullptr;
     }
 }
 
@@ -497,7 +477,6 @@ void AvrcpMediaInterfaceImpl::impl::OnSessionRelease(const AVSession::AVSessionD
     HITRACE_METER(BT_TRACE_TAG);
     auto sessionId = descriptor.sessionId_;
     HILOGI("sessionId:%{public}s", sessionId.c_str());
-    std::lock_guard<std::mutex> lock(avSessionControllerLock_);
 #ifdef MULTI_A2DP_ENABLED
     std::string releasedAddr = "";
     for (auto &entry : avSessionControllerMap_) {
@@ -516,13 +495,10 @@ void AvrcpMediaInterfaceImpl::impl::OnSessionRelease(const AVSession::AVSessionD
         currMateDataByAddr_.erase(releasedAddr);
         currPlaybackstateByAddr_.erase(releasedAddr);
         lastPauseSessionIdByAddr_.erase(releasedAddr);
-        {
-            std::lock_guard<std::mutex> cbLock(serviceCallbackLock_);
-            appSettingsCallbackMap_.erase(releasedAddr);
-            if (serviceCallback_ != nullptr) {
-                serviceCallback_->SendMediaUpdateByAddress(true, false, false,
-                    ServiceUtil::AddrToStack(RawAddress(releasedAddr)));
-            }
+        appSettingsCallbackMap_.erase(releasedAddr);
+        if (serviceCallback_ != nullptr) {
+            serviceCallback_->SendMediaUpdateByAddress(true, false, false,
+                ServiceUtil::AddrToStack(RawAddress(releasedAddr)));
         }
         HILOGI("per-device session released for %{public}s", GET_ENCRYPT_STR_ADDR(releasedAddr));
     }
@@ -535,11 +511,8 @@ void AvrcpMediaInterfaceImpl::impl::OnSessionRelease(const AVSession::AVSessionD
         avSessionController_ = nullptr;
         currPlaybackstate_.SetState(OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_STOP);
         currMateData_.Reset();
-        {
-            std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-            if (serviceCallback_ != nullptr) {
-                serviceCallback_->SendMediaUpdate(true, false, false);
-            }
+        if (serviceCallback_ != nullptr) {
+            serviceCallback_->SendMediaUpdate(true, false, false);
         }
     }
 }
@@ -549,7 +522,6 @@ void AvrcpMediaInterfaceImpl::impl::OnTopSessionChange(const AVSession::AVSessio
     HITRACE_METER(BT_TRACE_TAG);
     auto sessionId = descriptor.sessionId_;
     HILOGI("sessionId:%{public}s", sessionId.c_str());
-    std::lock_guard<std::mutex> lock(avSessionControllerLock_);
 #ifdef MULTI_A2DP_ENABLED
     {
         int32_t displayId = Bluetooth::MultiA2dpManager::GetDisplayIdByUserId(descriptor.userId_);
@@ -598,25 +570,19 @@ void AvrcpMediaInterfaceImpl::impl::OnMetaDataChange(const AVSession::AVMetaData
     }
 
     AVSession::AVPlaybackState state;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (!avSessionController_) {
-            return;
-        }
-        int32_t ret = avSessionController_->GetAVPlaybackState(state);
-        if (ret != AVSession::AVSESSION_SUCCESS) {
-            HILOGE("GetAVPlaybackState error %{public}d.", ret);
-            return;
-        }
+    if (!avSessionController_) {
+        return;
+    }
+    int32_t ret = avSessionController_->GetAVPlaybackState(state);
+    if (ret != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("GetAVPlaybackState error %{public}d.", ret);
+        return;
     }
 
     bool playStateChanged = CheckPlaybackStateChanged(state);
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        if (serviceCallback_ != nullptr && trackChanged) {
-            HILOGI("track changed, send mediaUpdate to remote device");
-            serviceCallback_->SendMediaUpdate(trackChanged, playStateChanged, false);
-        }
+    if (serviceCallback_ != nullptr && trackChanged) {
+        HILOGI("track changed, send mediaUpdate to remote device");
+        serviceCallback_->SendMediaUpdate(trackChanged, playStateChanged, false);
     }
 }
 
@@ -625,31 +591,25 @@ void AvrcpMediaInterfaceImpl::impl::OnPlaybackStateChange(const AVSession::AVPla
     HITRACE_METER(BT_TRACE_TAG);
     AVSession::AVPlaybackState state;
     AVSession::AVMetaData data;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (!avSessionController_) {
-            return;
-        }
-        int32_t ret = avSessionController_->GetAVPlaybackState(state);
-        if (ret != AVSession::AVSESSION_SUCCESS) {
-            HILOGE("GetAVPlaybackState error %{public}d.", ret);
-            return;
-        }
-        ret = avSessionController_->GetAVMetaData(data);
-        if (ret != AVSession::AVSESSION_SUCCESS) {
-            HILOGE("GetAVMetaData error %{public}d.", ret);
-            return;
-        }
+    if (!avSessionController_) {
+        return;
+    }
+    int32_t ret = avSessionController_->GetAVPlaybackState(state);
+    if (ret != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("GetAVPlaybackState error %{public}d.", ret);
+        return;
+    }
+    ret = avSessionController_->GetAVMetaData(data);
+    if (ret != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("GetAVMetaData error %{public}d.", ret);
+        return;
     }
 
     bool trackChanged = CheckTrackStateChanged(data);
     bool playStateChanged = CheckPlaybackStateChanged(state);
     bool loopModeChanged = CheckLoopModeChanged(state);
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        if (serviceCallback_ != nullptr) {
-            serviceCallback_->SendMediaUpdate(trackChanged, playStateChanged, false);
-        }
+    if (serviceCallback_ != nullptr) {
+        serviceCallback_->SendMediaUpdate(trackChanged, playStateChanged, false);
     }
     if (loopModeChanged && appSettingsCallback_) {
         uint8_t shuffleMode;
@@ -657,15 +617,14 @@ void AvrcpMediaInterfaceImpl::impl::OnPlaybackStateChange(const AVSession::AVPla
         ConvertAvSessionLoopModeToStack(state, shuffleMode, repeatMode);
         appSettingsCallback_(shuffleMode, repeatMode);
     }
+    CHECK_AND_RETURN_LOG(audioManager_ != nullptr, "audioManager_ is null");
     int32_t currentState = state.GetState();
-    if (audioManager_) {
-        if (currentState == OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PLAY) {
-            audioManager_->DealWithNewPlayingStatus();
-        } else if (currentState == OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE &&
-            lastAudioManagerState_ != OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE) {
-            // 播放状态变更为pause时，处理pause
-            audioManager_->DealWithPauseStatus();
-        }
+    if (currentState == OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PLAY) {
+        audioManager_->DealWithNewPlayingStatus();
+    } else if (currentState == OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE &&
+        lastAudioManagerState_ != OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE) {
+        // 播放状态变更为pause时，处理pause
+        audioManager_->DealWithPauseStatus();
     }
     lastAudioManagerState_ = currentState;
 }
@@ -677,16 +636,13 @@ void AvrcpMediaInterfaceImpl::impl::OnMetaDataChangeByAddr(const AVSession::AVMe
     HITRACE_METER(BT_TRACE_TAG);
     std::shared_ptr<AVSession::AVSessionController> controller;
     bool trackChanged = false;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(macAddress);
-        if (it == avSessionControllerMap_.end() || !it->second) {
-            HILOGW("no controller for %{public}s, skip metadata notify", GET_ENCRYPT_STR_ADDR(macAddress));
-            return;
-        }
-        controller = it->second;
-        trackChanged = CheckTrackStateChangedByAddr(data, currMateDataByAddr_[macAddress]);
+    auto it = avSessionControllerMap_.find(macAddress);
+    if (it == avSessionControllerMap_.end() || !it->second) {
+        HILOGW("no controller for %{public}s, skip metadata notify", GET_ENCRYPT_STR_ADDR(macAddress));
+        return;
     }
+    controller = it->second;
+    trackChanged = CheckTrackStateChangedByAddr(data, currMateDataByAddr_[macAddress]);
     if (!trackChanged) {
         HILOGD("MetaData not changed for %{public}s", GET_ENCRYPT_STR_ADDR(macAddress));
         return;
@@ -703,12 +659,7 @@ void AvrcpMediaInterfaceImpl::impl::OnMetaDataChangeByAddr(const AVSession::AVMe
         HILOGE("GetAVPlaybackState error for %{public}s.", GET_ENCRYPT_STR_ADDR(macAddress));
         return;
     }
-    bool playStateChanged = false;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        playStateChanged = CheckPlaybackStateChangedByAddr(state, currPlaybackstateByAddr_[macAddress]);
-    }
-    std::lock_guard<std::mutex> lock(serviceCallbackLock_);
+    bool playStateChanged = CheckPlaybackStateChangedByAddr(state, currPlaybackstateByAddr_[macAddress]);
     if (serviceCallback_ != nullptr) {
         serviceCallback_->SendMediaUpdateByAddress(true, playStateChanged, false,
             ServiceUtil::AddrToStack(RawAddress(macAddress)));
@@ -720,12 +671,9 @@ void AvrcpMediaInterfaceImpl::impl::NotifyLoopModeChangedByAddr(const std::strin
                                                                 const AVSession::AVPlaybackState &state)
 {
     AppSettingsCallback appCb;
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        auto cbIt = appSettingsCallbackMap_.find(macAddress);
-        if (cbIt != appSettingsCallbackMap_.end()) {
-            appCb = cbIt->second;
-        }
+    auto cbIt = appSettingsCallbackMap_.find(macAddress);
+    if (cbIt != appSettingsCallbackMap_.end()) {
+        appCb = cbIt->second;
     }
     if (appCb) {
         uint8_t shuffleMode = SHUFFLE_OFF;
@@ -745,37 +693,31 @@ void AvrcpMediaInterfaceImpl::impl::OnPlaybackStateChangeByAddr(const AVSession:
     bool trackChanged = false;
     bool playStateChanged = false;
     bool loopModeChanged = false;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(macAddress);
-        if (it == avSessionControllerMap_.end() || !it->second) {
-            HILOGW("no controller for %{public}s, skip playback notify", GET_ENCRYPT_STR_ADDR(macAddress));
-            return;
-        }
-        if (it->second->GetAVPlaybackState(state) != AVSession::AVSESSION_SUCCESS) {
-            HILOGE("GetAVPlaybackState error for %{public}s.", GET_ENCRYPT_STR_ADDR(macAddress));
-            return;
-        }
-        if (it->second->GetAVMetaData(data) != AVSession::AVSESSION_SUCCESS) {
-            HILOGE("GetAVMetaData error for %{public}s.", GET_ENCRYPT_STR_ADDR(macAddress));
-            return;
-        }
-        trackChanged = CheckTrackStateChangedByAddr(data, currMateDataByAddr_[macAddress]);
-        playStateChanged = CheckPlaybackStateChangedByAddr(state, currPlaybackstateByAddr_[macAddress]);
-        loopModeChanged = CheckLoopModeChangedByAddr(state, currPlaybackstateByAddr_[macAddress]);
+    auto it = avSessionControllerMap_.find(macAddress);
+    if (it == avSessionControllerMap_.end() || !it->second) {
+        HILOGW("no controller for %{public}s, skip playback notify", GET_ENCRYPT_STR_ADDR(macAddress));
+        return;
     }
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        if (serviceCallback_ != nullptr) {
-            serviceCallback_->SendMediaUpdateByAddress(trackChanged, playStateChanged, false,
-                ServiceUtil::AddrToStack(RawAddress(macAddress)));
-            HILOGI("per-device playback notify for %{public}s", GET_ENCRYPT_STR_ADDR(macAddress));
-        }
+    if (it->second->GetAVPlaybackState(state) != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("GetAVPlaybackState error for %{public}s.", GET_ENCRYPT_STR_ADDR(macAddress));
+        return;
+    }
+    if (it->second->GetAVMetaData(data) != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("GetAVMetaData error for %{public}s.", GET_ENCRYPT_STR_ADDR(macAddress));
+        return;
+    }
+    trackChanged = CheckTrackStateChangedByAddr(data, currMateDataByAddr_[macAddress]);
+    playStateChanged = CheckPlaybackStateChangedByAddr(state, currPlaybackstateByAddr_[macAddress]);
+    loopModeChanged = CheckLoopModeChangedByAddr(state, currPlaybackstateByAddr_[macAddress]);
+    if (serviceCallback_ != nullptr) {
+        serviceCallback_->SendMediaUpdateByAddress(trackChanged, playStateChanged, false,
+            ServiceUtil::AddrToStack(RawAddress(macAddress)));
+        HILOGI("per-device playback notify for %{public}s", GET_ENCRYPT_STR_ADDR(macAddress));
     }
     if (loopModeChanged) {
         NotifyLoopModeChangedByAddr(macAddress, state);
     }
-    if (audioManager_ && state.GetState() == OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PLAY) {
+    if (audioManager_ != nullptr && state.GetState() == OHOS::AVSession::AVPlaybackState::PLAYBACK_STATE_PLAY) {
         audioManager_->DealWithNewPlayingStatus();
     }
 }
@@ -806,18 +748,15 @@ void AvrcpMediaInterfaceImpl::impl::GetPlayStatus(PlayStatusCallback cb)
     AVSession::AVMetaData data;
     int64_t position = 0;
     bool valid = true;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (!avSessionController_) {
-            valid = false;
+    if (!avSessionController_) {
+        valid = false;
+    } else {
+        avSessionController_->GetAVPlaybackState(state);
+        avSessionController_->GetAVMetaData(data);
+        if (state.GetState() == AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE) {
+            position = state.GetPosition().elapsedTime_;
         } else {
-            avSessionController_->GetAVPlaybackState(state);
-            avSessionController_->GetAVMetaData(data);
-            if (state.GetState() == AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE) {
-                position = state.GetPosition().elapsedTime_;
-            } else {
-                position = avSessionController_->GetRealPlaybackPosition();
-            }
+            position = avSessionController_->GetRealPlaybackPosition();
         }
     }
     if (!valid) {
@@ -857,43 +796,18 @@ void AvrcpMediaInterfaceImpl::impl::GetNowPlayingList(NowPlayingCallback cb)
 
     (cb)(mediaId, std::move(songs));
 }
-void AvrcpMediaInterfaceImpl::impl::GetMediaPlayerList(MediaListCallback cb)
-{
-    std::vector<MediaPlayerInfo> players;
-    MediaPlayerInfo player;
-    player.id = 0;
-    player.name = "Bluetooth Player";
-    player.browsing_supported = false;
-    players.emplace_back(player);
-    HILOGI("players size: %{public}d.", players.size());
-    (cb)(0, std::move(players));
-}
-void AvrcpMediaInterfaceImpl::impl::GetFolderItems(uint16_t playerId, std::string mediaId, FolderItemsCallback folderCb)
-{
-    HILOGI("playerId: %{public}d. mediaId: %{public}s.", playerId, mediaId.c_str());
-    std::vector<ListItem> listItems;
-    (folderCb)(std::move(listItems));
-}
-void AvrcpMediaInterfaceImpl::impl::SetBrowsedPlayer(uint16_t playerId, SetBrowsedPlayerCallback browseCb)
-{
-    HILOGI("playerId: %{public}u.", playerId);
-    (browseCb)(true, "", 0);
-}
 void AvrcpMediaInterfaceImpl::impl::RegisterUpdateCallback(MediaCallbacks *callback)
 {
-    std::lock_guard<std::mutex> lock(serviceCallbackLock_);
     serviceCallback_ = callback;
 }
 void AvrcpMediaInterfaceImpl::impl::UnregisterUpdateCallback(MediaCallbacks *callback)
 {
-    std::lock_guard<std::mutex> lock(serviceCallbackLock_);
     serviceCallback_ = nullptr;
 }
 void AvrcpMediaInterfaceImpl::impl::PlayItem(uint16_t playerId, bool nowPlaying, std::string mediaId)
 {
     HILOGI("playerId: %{public}d. nowPlaying: %{public}d. mediaId: %{public}s.", playerId, nowPlaying,
            mediaId.c_str());
-    std::lock_guard<std::mutex> lock(avSessionControllerLock_);
     if (!avSessionController_) {
         return;
     }
@@ -914,7 +828,6 @@ void AvrcpMediaInterfaceImpl::impl::PlayItem(uint16_t playerId, bool nowPlaying,
 }
 void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &address)
 {
-    std::lock_guard<std::mutex> lock(activeAddrLock_);
     RawAddress rawAddr = ServiceUtil::AddrFromStack(address);
     if (activeAddress_ == rawAddr.GetAddress()) {
         HILOGI("the device is already active");
@@ -967,7 +880,7 @@ void AvrcpMediaInterfaceImpl::impl::AppSettingsSupport(AppSettingsCallback appCb
 }
 void AvrcpMediaInterfaceImpl::impl::SetAppSettingsMode(uint8_t shuffleMode, uint8_t repeatMode)
 {
-    HILOGI("shuffleMode: %{public}d. repeatMode: %{public}u.", shuffleMode, repeatMode);
+    HILOGI("shuffleMode: %{public}d. repeatMode: %{public}d.", shuffleMode, repeatMode);
     int32_t musicMode = AVSession::AVPlaybackState::LOOP_MODE_SEQUENCE;
     if ((shuffleMode == SHUFFLE_ALL_TRACKS) && (repeatMode == REPEAT_OFF || repeatMode == REPEAT_ALL_TRACKS)) {
         musicMode = AVSession::AVPlaybackState::LOOP_MODE_SHUFFLE;
@@ -1000,8 +913,6 @@ void AvrcpMediaInterfaceImpl::impl::SetAudioManager(IProfileAudioManager *audioM
 }
 void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, KeyState state)
 {
-    HILOGI("key = %{public}x. state = %{public}d.", key, state);
-    // key down do nothing
     if (state == KeyState::PUSHED) {
         return;
     }
@@ -1011,7 +922,6 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
         return;
     }
     // if avsession released
-    std::lock_guard<std::mutex> lock(avSessionControllerLock_);
     if (!avSessionController_) {
         return;
     }
@@ -1056,17 +966,14 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
 bool AvrcpMediaInterfaceImpl::impl::IsTopSessionInCast()
 {
     std::string sessionId;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (!avSessionController_) {
-            return false;
-        }
-        sessionId = avSessionController_->GetSessionId();
+    if (!avSessionController_) {
+        return false;
     }
+    sessionId = avSessionController_->GetSessionId();
     AVSession::AVSessionDescriptor topSessionDescriptor;
     auto res = AVSession::AVSessionManager::GetInstance().GetSessionDescriptorsBySessionId(
         sessionId, topSessionDescriptor);
-    bool isDescriptorIllegal = 
+    bool isDescriptorIllegal =
         (res != AVSession::AVSESSION_SUCCESS || topSessionDescriptor.outputDeviceInfo_.deviceInfos_.empty());
     if (isDescriptorIllegal) {
         HILOGE("Descriptor is invalid or empty");
@@ -1085,7 +992,6 @@ void AvrcpMediaInterfaceImpl::impl::RegisterAvSessionListener()
 }
 
 #ifdef MULTI_A2DP_ENABLED
-// Caller must hold avSessionControllerLock_.
 bool AvrcpMediaInterfaceImpl::impl::CreateAvSessionControllerByAddr(const std::string &sessionId,
     const std::string &macAddress)
 {
@@ -1119,14 +1025,11 @@ bool AvrcpMediaInterfaceImpl::impl::CreateAvSessionControllerByAddr(const std::s
 bool AvrcpMediaInterfaceImpl::impl::IsTopSessionInCastByAddr(const std::string &macAddress)
 {
     std::string sessionId;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(macAddress);
-        if (it == avSessionControllerMap_.end() || !it->second) {
-            return false;
-        }
-        sessionId = it->second->GetSessionId();
+    auto it = avSessionControllerMap_.find(macAddress);
+    if (it == avSessionControllerMap_.end() || !it->second) {
+        return false;
     }
+    sessionId = it->second->GetSessionId();
     AVSession::AVSessionDescriptor topSessionDescriptor;
     auto res = AVSession::AVSessionManager::GetInstance().GetSessionDescriptorsBySessionId(
         sessionId, topSessionDescriptor);
@@ -1143,7 +1046,6 @@ bool AvrcpMediaInterfaceImpl::impl::IsTopSessionInCastByAddr(const std::string &
 bool AvrcpMediaInterfaceImpl::impl::GetAvsessionControllerByAddr(const std::string &macAddress, uint8_t key,
     std::shared_ptr<AVSession::AVSessionController> &controller)
 {
-    std::lock_guard<std::mutex> lock(avSessionControllerLock_);
     auto it = avSessionControllerMap_.find(macAddress);
     if (it == avSessionControllerMap_.end() || !it->second) {
         return false;
@@ -1165,8 +1067,6 @@ bool AvrcpMediaInterfaceImpl::impl::GetAvsessionControllerByAddr(const std::stri
 void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetectionByAddr(uint8_t key, KeyState state,
     const STACK::RawAddress &address)
 {
-    HILOGI("key = %{public}x. state = %{public}d.", key, state);
-    // key down do nothing
     if (state == KeyState::PUSHED) {
         return;
     }
@@ -1209,12 +1109,9 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetectionByAddr(uint8_t ke
 void AvrcpMediaInterfaceImpl::impl::PlaySilenceSoundByAddr(const std::string &macAddress)
 {
     AVSession::AVPlaybackState state {};
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(macAddress);
-        if (it != avSessionControllerMap_.end() && it->second) {
-            it->second->GetAVPlaybackState(state);
-        }
+    auto it = avSessionControllerMap_.find(macAddress);
+    if (it != avSessionControllerMap_.end() && it->second) {
+        it->second->GetAVPlaybackState(state);
     }
 
     if (state.GetState() == AVSession::AVPlaybackState::PLAYBACK_STATE_PLAY) {
@@ -1235,7 +1132,6 @@ void AvrcpMediaInterfaceImpl::impl::TryBindSessionToMultiDevice(int32_t userId, 
         std::string macAddress = (displayId >= 0) ?
             Bluetooth::MultiA2dpManager::GetAddrByDisplayId(displayId) : "";
         if (!macAddress.empty()) {
-            std::lock_guard<std::mutex> lock(avSessionControllerLock_);
             if (CreateAvSessionControllerByAddr(sessionId, macAddress)) {
                 HILOGW("CreateAvSessionControllerByAddr ok for %{public}s", GET_ENCRYPT_STR_ADDR(macAddress));
             }
@@ -1286,14 +1182,11 @@ void AvrcpMediaInterfaceImpl::impl::CreateAvSessionController(const std::string 
     avSessionController_->RegisterCallback(avControllerObserver_);
     SetAvsessionFilter();
 
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        if (serviceCallback_ != nullptr) {
-            HILOGI("CreateAvSessionController:SendFolderUpdate %{public}s", sessionId.c_str());
-            serviceCallback_->SendFolderUpdate(true, true, false);
-        }
+    if (serviceCallback_ != nullptr) {
+        HILOGI("CreateAvSessionController:SendFolderUpdate %{public}s", sessionId.c_str());
+        serviceCallback_->SendFolderUpdate(true, true, false);
     }
- 
+
     AVSession::AVPlaybackState state;
     AVSession::AVMetaData data;
     bool playStateChanged = false;
@@ -1306,12 +1199,9 @@ void AvrcpMediaInterfaceImpl::impl::CreateAvSessionController(const std::string 
     if (ret == AVSession::AVSESSION_SUCCESS) {
         trackChanged = CheckTrackStateChanged(data);
     }
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        if (serviceCallback_ != nullptr) {
-            HILOGI("CreateAvSessionController:SendMediaUpdate %{public}s", sessionId.c_str());
-            serviceCallback_->SendMediaUpdate(trackChanged, playStateChanged, false);
-        }
+    if (serviceCallback_ != nullptr) {
+        HILOGI("CreateAvSessionController:SendMediaUpdate %{public}s", sessionId.c_str());
+        serviceCallback_->SendMediaUpdate(trackChanged, playStateChanged, false);
     }
 }
 
@@ -1388,19 +1278,16 @@ void AvrcpMediaInterfaceImpl::impl::GetPlayStatusByAddr(PlayStatusCallback cb,
     AVSession::AVMetaData data;
     int64_t position = 0;
     bool valid = true;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(address.ToString());
-        if (it == avSessionControllerMap_.end() || !it->second) {
-            valid = false;
+    auto it = avSessionControllerMap_.find(address.ToString());
+    if (it == avSessionControllerMap_.end() || !it->second) {
+        valid = false;
+    } else {
+        it->second->GetAVPlaybackState(state);
+        it->second->GetAVMetaData(data);
+        if (state.GetState() == AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE) {
+            position = state.GetPosition().elapsedTime_;
         } else {
-            it->second->GetAVPlaybackState(state);
-            it->second->GetAVMetaData(data);
-            if (state.GetState() == AVSession::AVPlaybackState::PLAYBACK_STATE_PAUSE) {
-                position = state.GetPosition().elapsedTime_;
-            } else {
-                position = it->second->GetRealPlaybackPosition();
-            }
+            position = it->second->GetRealPlaybackPosition();
         }
     }
     if (!valid) {
@@ -1445,51 +1332,18 @@ void AvrcpMediaInterfaceImpl::impl::GetNowPlayingListByAddr(NowPlayingCallback c
     cb(mediaId, std::move(songs));
 }
 
-void AvrcpMediaInterfaceImpl::impl::GetMediaPlayerListByAddr(MediaListCallback cb,
-                                                             const STACK::RawAddress &address)
-{
-    std::vector<MediaPlayerInfo> players;
-    MediaPlayerInfo player;
-    player.id = 0;
-    player.name = "Bluetooth Player";
-    player.browsing_supported = false;
-    players.emplace_back(player);
-    HILOGI("players size: %{public}d.", players.size());
-    cb(0, std::move(players));
-}
-
-void AvrcpMediaInterfaceImpl::impl::GetFolderItemsByAddr(uint16_t playerId, std::string mediaId,
-                                                         FolderItemsCallback folderCb,
-                                                         const STACK::RawAddress &address)
-{
-    HILOGI("playerId: %{public}d. mediaId: %{public}s. device: %{public}s.", playerId, mediaId.c_str(),
-           GET_ENCRYPT_STR_ADDR(address.ToString()));
-    std::vector<ListItem> listItems;
-    folderCb(std::move(listItems));
-}
-
-void AvrcpMediaInterfaceImpl::impl::SetBrowsedPlayerByAddr(uint16_t playerId, SetBrowsedPlayerCallback browseCb,
-                                                           const STACK::RawAddress &address)
-{
-    HILOGI("playerId: %{public}u. device: %{public}s.", playerId, GET_ENCRYPT_STR_ADDR(address.ToString()));
-    browseCb(true, "", 0);
-}
-
 void AvrcpMediaInterfaceImpl::impl::PlayItemByAddr(uint16_t playerId, bool nowPlaying, std::string mediaId,
                                                    const STACK::RawAddress &address)
 {
     HILOGI("playerId: %{public}d. nowPlaying: %{public}d. mediaId: %{public}s.", playerId, nowPlaying,
            mediaId.c_str());
     std::shared_ptr<AVSession::AVSessionController> controller;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(address.ToString());
-        if (it == avSessionControllerMap_.end() || !it->second) {
-            HILOGW("no controller for %{public}s, skip play item", GET_ENCRYPT_STR_ADDR(address.ToString()));
-            return;
-        }
-        controller = it->second;
+    auto it = avSessionControllerMap_.find(address.ToString());
+    if (it == avSessionControllerMap_.end() || !it->second) {
+        HILOGW("no controller for %{public}s, skip play item", GET_ENCRYPT_STR_ADDR(address.ToString()));
+        return;
     }
+    controller = it->second;
     std::vector<AVSession::AVQueueItem> items;
     int32_t ret = controller->GetAVQueueItems(items);
     if (ret != AVSession::AVSESSION_SUCCESS) {
@@ -1510,15 +1364,12 @@ bool AvrcpMediaInterfaceImpl::impl::GetCurrSongInfoByAddr(SongInfo &song, const 
 {
     HITRACE_METER(BT_TRACE_TAG);
     std::shared_ptr<AVSession::AVSessionController> controller;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(address.ToString());
-        if (it == avSessionControllerMap_.end() || !it->second) {
-            HILOGW("no controller for %{public}s, skip get song info", GET_ENCRYPT_STR_ADDR(address.ToString()));
-            return false;
-        }
-        controller = it->second;
+    auto it = avSessionControllerMap_.find(address.ToString());
+    if (it == avSessionControllerMap_.end() || !it->second) {
+        HILOGW("no controller for %{public}s, skip get song info", GET_ENCRYPT_STR_ADDR(address.ToString()));
+        return false;
     }
+    controller = it->second;
     OHOS::AVSession::AVMetaData data;
     int32_t ret = controller->GetAVMetaData(data);
     if (ret != OHOS::AVSession::AVSESSION_SUCCESS) {
@@ -1531,7 +1382,6 @@ bool AvrcpMediaInterfaceImpl::impl::GetCurrSongInfoByAddr(SongInfo &song, const 
 void AvrcpMediaInterfaceImpl::impl::AppSettingsSupportByAddr(AppSettingsCallback appCb,
                                                              const STACK::RawAddress &address)
 {
-    std::lock_guard<std::mutex> lock(serviceCallbackLock_);
     appSettingsCallbackMap_[address.ToString()] = appCb;
 }
 
@@ -1539,27 +1389,21 @@ void AvrcpMediaInterfaceImpl::impl::QueryAppSettingsModeByAddr(const STACK::RawA
 {
     HITRACE_METER(BT_TRACE_TAG);
     AppSettingsCallback appCb;
-    {
-        std::lock_guard<std::mutex> lock(serviceCallbackLock_);
-        auto cbIt = appSettingsCallbackMap_.find(address.ToString());
-        if (cbIt == appSettingsCallbackMap_.end() || !cbIt->second) {
-            HILOGE("no app settings callback for %{public}s", GET_ENCRYPT_STR_ADDR(address.ToString()));
-            return;
-        }
-        appCb = cbIt->second;
+    auto cbIt = appSettingsCallbackMap_.find(address.ToString());
+    if (cbIt == appSettingsCallbackMap_.end() || !cbIt->second) {
+        HILOGE("no app settings callback for %{public}s", GET_ENCRYPT_STR_ADDR(address.ToString()));
+        return;
     }
+    appCb = cbIt->second;
     uint8_t shuffleMode = SHUFFLE_OFF;
     uint8_t repeatMode = REPEAT_OFF;
     AVSession::AVPlaybackState state;
     bool valid = true;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(address.ToString());
-        if (it == avSessionControllerMap_.end() || !it->second) {
-            valid = false;
-        } else if (it->second->GetAVPlaybackState(state) != AVSession::AVSESSION_SUCCESS) {
-            valid = false;
-        }
+    auto it = avSessionControllerMap_.find(address.ToString());
+    if (it == avSessionControllerMap_.end() || !it->second) {
+        valid = false;
+    } else if (it->second->GetAVPlaybackState(state) != AVSession::AVSESSION_SUCCESS) {
+        valid = false;
     }
     if (!valid) {
         appCb(shuffleMode, repeatMode);
@@ -1572,7 +1416,7 @@ void AvrcpMediaInterfaceImpl::impl::QueryAppSettingsModeByAddr(const STACK::RawA
 void AvrcpMediaInterfaceImpl::impl::SetAppSettingsModeByAddr(uint8_t shuffleMode, uint8_t repeatMode,
                                                              const STACK::RawAddress &address)
 {
-    HILOGI("shuffleMode: %{public}d. repeatMode: %{public}u.", shuffleMode, repeatMode);
+    HILOGI("shuffleMode: %{public}d. repeatMode: %{public}d.", shuffleMode, repeatMode);
     RawAddress rawAddr = ServiceUtil::AddrFromStack(address);
     int32_t musicMode = AVSession::AVPlaybackState::LOOP_MODE_SEQUENCE;
     if ((shuffleMode == SHUFFLE_ALL_TRACKS) && (repeatMode == REPEAT_OFF || repeatMode == REPEAT_ALL_TRACKS)) {
@@ -1591,12 +1435,9 @@ void AvrcpMediaInterfaceImpl::impl::SetAppSettingsModeByAddr(uint8_t shuffleMode
         UE_COMMON_SCENE_CASE5);
     HILOGI("musicMode %{public}d.", musicMode);
     std::shared_ptr<AVSession::AVSessionController> controller;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        auto it = avSessionControllerMap_.find(address.ToString());
-        if (it != avSessionControllerMap_.end() && it->second) {
-            controller = it->second;
-        }
+    auto it = avSessionControllerMap_.find(address.ToString());
+    if (it != avSessionControllerMap_.end() && it->second) {
+        controller = it->second;
     }
     AVSession::AVControlCommand command;
     command.SetCommand(AVSession::AVControlCommand::SESSION_CMD_SET_TARGET_LOOP_MODE);
@@ -1616,11 +1457,8 @@ void AvrcpMediaInterfaceImpl::impl::SetAppSettingsModeByAddr(uint8_t shuffleMode
 void AvrcpMediaInterfaceImpl::impl::PlaySilenceSound()
 {
     AVSession::AVPlaybackState state {};
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (avSessionController_) {
-            avSessionController_->GetAVPlaybackState(state);
-        }
+    if (avSessionController_) {
+        avSessionController_->GetAVPlaybackState(state);
     }
 
     if (state.GetState() == AVSession::AVPlaybackState::PLAYBACK_STATE_PLAY) {
@@ -1636,7 +1474,6 @@ void AvrcpMediaInterfaceImpl::impl::PlaySilenceSound()
 #ifdef MULTI_A2DP_ENABLED
 void AvrcpMediaInterfaceImpl::impl::NotifyA2dpPlayStateChangeByAddr(const STACK::RawAddress &address)
 {
-    std::lock_guard<std::mutex> lock(serviceCallbackLock_);
     if (serviceCallback_ != nullptr) {
         serviceCallback_->SendMediaUpdateByAddress(false, true, false, address);
     }
@@ -1645,16 +1482,9 @@ void AvrcpMediaInterfaceImpl::impl::NotifyA2dpPlayStateChangeByAddr(const STACK:
 
 void AvrcpMediaInterfaceImpl::impl::NotifyA2dpPlayStateChange()
 {
-    std::lock_guard<std::mutex> lock(serviceCallbackLock_);
     if (serviceCallback_ != nullptr) {
         serviceCallback_->SendMediaUpdate(false, true, false); // 根据流是否起播，通知媒体信息是否更新
     }
-}
-
-void AvrcpMediaInterfaceImpl::impl::HandlerConnectEvt(std::shared_ptr<ObexSocketDevice> &socketDevice)
-{
-    auto bipService = BipService::GetInstance();
-    bipService->HandlerConnectEvt(socketDevice);
 }
 
 void AvrcpMediaInterfaceImpl::impl::NotifyMediaStackChanged(uint8_t key)
@@ -1673,7 +1503,6 @@ void AvrcpMediaInterfaceImpl::impl::NotifyMediaStackChanged(uint8_t key)
 bool AvrcpMediaInterfaceImpl::impl::GetCurrSongInfo(SongInfo &song)
 {
     HITRACE_METER(BT_TRACE_TAG);
-    std::lock_guard<std::mutex> lock(avSessionControllerLock_);
     if (!avSessionController_) {
         return false;
     }
@@ -1762,17 +1591,14 @@ void AvrcpMediaInterfaceImpl::impl::QueryAppSettingsMode()
     uint8_t repeatMode = REPEAT_OFF;
     AVSession::AVPlaybackState state;
     bool vaild = true;
-    {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        if (!avSessionController_) {
-            HILOGE("avsession controller wasn't prepared");
+    if (!avSessionController_) {
+        HILOGE("avsession controller wasn't prepared");
+        vaild = false;
+    } else {
+        int32_t ret = avSessionController_->GetAVPlaybackState(state);
+        HILOGI("GetAVPlaybackState avstatus: %{public}d, ret:%{public}d", state.GetState(), ret);
+        if (ret != AVSession::AVSESSION_SUCCESS) {
             vaild = false;
-        } else {
-            int32_t ret = avSessionController_->GetAVPlaybackState(state);
-            HILOGI("GetAVPlaybackState avstatus: %{public}d, ret:%{public}d", state.GetState(), ret);
-            if (ret != AVSession::AVSESSION_SUCCESS) {
-                vaild = false;
-            }
         }
     }
     if (!vaild) {
@@ -1979,24 +1805,33 @@ void AvrcpMediaInterfaceImpl::impl::SubscribeAvsessionSystemAbility()
         return;
     }
     const std::set<int> saIdSet = {AVSESSION_SERVICE_ID};
-    auto addFunc = [this](int32_t systemAbilityId) {
-        RegisterAvSessionListener();
-        AttemptCreateAvSessionController();
+    // samgr calls back on a binder thread; hop to the media thread first.
+    auto addFunc = [wp = self_](int32_t systemAbilityId) {
+        DoInAvrcpTgMediaThread([wp]() {
+            auto ptr = wp.lock();
+            if (ptr == nullptr) {
+                return;
+            }
+            ptr->RegisterAvSessionListener();
+            ptr->AttemptCreateAvSessionController();
+        });
     };
-    auto removeFunc = [this](int32_t systemAbilityId) {
-        std::lock_guard<std::mutex> lock(avSessionControllerLock_);
-        avSessionController_ = nullptr;
+    auto removeFunc = [wp = self_](int32_t systemAbilityId) {
+        DoInAvrcpTgMediaThread([wp]() {
+            auto ptr = wp.lock();
+            if (ptr == nullptr) {
+                return;
+            }
+            ptr->avSessionController_ = nullptr;
 #ifdef MULTI_A2DP_ENABLED
-        avSessionControllerMap_.clear();
-        avControllerObserverMap_.clear();
-        currMateDataByAddr_.clear();
-        currPlaybackstateByAddr_.clear();
-        lastPauseSessionIdByAddr_.clear();
-        {
-            std::lock_guard<std::mutex> cbLock(serviceCallbackLock_);
-            appSettingsCallbackMap_.clear();
-        }
+            ptr->avSessionControllerMap_.clear();
+            ptr->avControllerObserverMap_.clear();
+            ptr->currMateDataByAddr_.clear();
+            ptr->currPlaybackstateByAddr_.clear();
+            ptr->lastPauseSessionIdByAddr_.clear();
+            ptr->appSettingsCallbackMap_.clear();
 #endif
+        });
     };
     avsessionStatusChangeListener_ = new SystemAbilitySubscriber(saIdSet, addFunc, removeFunc);
     int32_t ret = samgrProxy->SubscribeSystemAbility(AVSESSION_SERVICE_ID, avsessionStatusChangeListener_);
@@ -2011,184 +1846,331 @@ AvrcpMediaInterfaceImpl::AvrcpMediaInterfaceImpl() : pimpl_(std::make_shared<Avr
 
 void AvrcpMediaInterfaceImpl::Init()
 {
-    pimpl_->Init(pimpl_);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_]() {
+        impl->Init(impl);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::CleanUp()
 {
-    pimpl_->CleanUp();
+    if (!RunOnAvrcpMediaThread([impl = pimpl_]() {
+        AVSession::AVSessionManager::GetInstance().Close();
+        impl->CleanUp();
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::SendKeyEvent(uint8_t key, KeyState state)
 {
-    pimpl_->SendKeyEvent(key, state);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, key, state]() {
+        impl->SendKeyEvent(key, state);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
+// Entries below hop to the media thread. The timeout is the only guard: on
+// timeout the caller returns without the effect while the task still runs.
 void AvrcpMediaInterfaceImpl::GetSongInfo(SongInfoCallback cb)
 {
-    pimpl_->GetSongInfo(cb);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, cb]() {
+        impl->GetSongInfo(cb);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::GetPlayStatus(PlayStatusCallback cb)
 {
-    pimpl_->GetPlayStatus(cb);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, cb]() {
+        impl->GetPlayStatus(cb);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::GetNowPlayingList(NowPlayingCallback cb)
 {
-    pimpl_->GetNowPlayingList(cb);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, cb]() {
+        impl->GetNowPlayingList(cb);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::GetMediaPlayerList(MediaListCallback cb)
 {
-    pimpl_->GetMediaPlayerList(cb);
+    std::vector<MediaPlayerInfo> players;
+    MediaPlayerInfo player;
+    player.id = 0;
+    player.name = "Bluetooth Player";
+    player.browsing_supported = false;
+    players.emplace_back(player);
+    HILOGI("players size: %{public}zu.", players.size());
+    (cb)(0, std::move(players));
 }
 void AvrcpMediaInterfaceImpl::GetFolderItems(uint16_t playerId, std::string mediaId, FolderItemsCallback folderCb)
 {
-    pimpl_->GetFolderItems(playerId, mediaId, folderCb);
+    HILOGI("playerId: %{public}d. mediaId: %{public}s.", playerId, mediaId.c_str());
+    std::vector<ListItem> listItems;
+    (folderCb)(std::move(listItems));
 }
 void AvrcpMediaInterfaceImpl::SetBrowsedPlayer(uint16_t playerId, SetBrowsedPlayerCallback browseCb)
 {
-    pimpl_->SetBrowsedPlayer(playerId, browseCb);
+    HILOGI("playerId: %{public}d.", playerId);
+    (browseCb)(true, "", 0);
 }
 void AvrcpMediaInterfaceImpl::RegisterUpdateCallback(MediaCallbacks *callback)
 {
-    pimpl_->RegisterUpdateCallback(callback);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, callback]() {
+        impl->RegisterUpdateCallback(callback);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::UnregisterUpdateCallback(MediaCallbacks *callback)
 {
-    pimpl_->UnregisterUpdateCallback(callback);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, callback]() {
+        impl->UnregisterUpdateCallback(callback);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::PlayItem(uint16_t playerId, bool nowPlaying, std::string mediaId)
 {
-    pimpl_->PlayItem(playerId, nowPlaying, mediaId);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, playerId, nowPlaying, mediaId]() {
+        impl->PlayItem(playerId, nowPlaying, mediaId);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::SetActiveDevice(const STACK::RawAddress &address)
 {
-    pimpl_->SetActiveDevice(address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, address]() {
+        impl->SetActiveDevice(address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 #ifdef MULTI_A2DP_ENABLED
 void AvrcpMediaInterfaceImpl::SendKeyEventByAddr(uint8_t key, KeyState state, const STACK::RawAddress &address)
 {
-    pimpl_->SendKeyEventByAddr(key, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, key, address]() {
+        impl->SendKeyEventByAddr(key, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::SendCtrlCommandToAvSession(uint8_t key, const RawAddress &address)
 {
-    pimpl_->SendCtrlCommandToAvSession(key, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, key, address]() {
+        impl->SendCtrlCommandToAvSession(key, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::AddActiveDevice(const STACK::RawAddress &address)
 {
-    pimpl_->AddActiveDevice(address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, address]() {
+        impl->AddActiveDevice(address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::RemoveActiveDevice(const STACK::RawAddress &address)
 {
-    pimpl_->RemoveActiveDevice(address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, address]() {
+        impl->RemoveActiveDevice(address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::GetSongInfoByAddr(SongInfoCallback cb, const STACK::RawAddress &address)
 {
-    pimpl_->GetSongInfoByAddr(cb, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, cb, address]() {
+        impl->GetSongInfoByAddr(cb, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::GetPlayStatusByAddr(PlayStatusCallback cb, const STACK::RawAddress &address)
 {
-    pimpl_->GetPlayStatusByAddr(cb, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, cb, address]() {
+        impl->GetPlayStatusByAddr(cb, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::GetNowPlayingListByAddr(NowPlayingCallback cb, const STACK::RawAddress &address)
 {
-    pimpl_->GetNowPlayingListByAddr(cb, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, cb, address]() {
+        impl->GetNowPlayingListByAddr(cb, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::GetMediaPlayerListByAddr(MediaListCallback cb, const STACK::RawAddress &address)
 {
-    pimpl_->GetMediaPlayerListByAddr(cb, address);
+    std::vector<MediaPlayerInfo> players;
+    MediaPlayerInfo player;
+    player.id = 0;
+    player.name = "Bluetooth Player";
+    player.browsing_supported = false;
+    players.emplace_back(player);
+    HILOGI("players size: %{public}zu.", players.size());
+    cb(0, std::move(players));
 }
 
 void AvrcpMediaInterfaceImpl::GetFolderItemsByAddr(uint16_t playerId, std::string mediaId,
                                                    FolderItemsCallback folderCb,
                                                    const STACK::RawAddress &address)
 {
-    pimpl_->GetFolderItemsByAddr(playerId, mediaId, folderCb, address);
+    HILOGI("playerId: %{public}d. mediaId: %{public}s. device: %{public}s.", playerId, mediaId.c_str(),
+           GET_ENCRYPT_STR_ADDR(address.ToString()));
+    std::vector<ListItem> listItems;
+    folderCb(std::move(listItems));
 }
 
 void AvrcpMediaInterfaceImpl::SetBrowsedPlayerByAddr(uint16_t playerId, SetBrowsedPlayerCallback browseCb,
                                                      const STACK::RawAddress &address)
 {
-    pimpl_->SetBrowsedPlayerByAddr(playerId, browseCb, address);
+    HILOGI("playerId: %{public}d. device: %{public}s.", playerId, GET_ENCRYPT_STR_ADDR(address.ToString()));
+    browseCb(true, "", 0);
 }
 
 void AvrcpMediaInterfaceImpl::PlayItemByAddr(uint16_t playerId, bool nowPlaying, std::string mediaId,
                                              const STACK::RawAddress &address)
 {
-    pimpl_->PlayItemByAddr(playerId, nowPlaying, mediaId, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, playerId, nowPlaying, mediaId, address]() {
+        impl->PlayItemByAddr(playerId, nowPlaying, mediaId, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::AppSettingsSupportByAddr(AppSettingsCallback appCb,
                                                        const STACK::RawAddress &address)
 {
-    pimpl_->AppSettingsSupportByAddr(appCb, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, appCb, address]() {
+        impl->AppSettingsSupportByAddr(appCb, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 
 void AvrcpMediaInterfaceImpl::SetAppSettingsModeByAddr(uint8_t shuffleMode, uint8_t repeatMode,
                                                        const STACK::RawAddress &address)
 {
-    pimpl_->SetAppSettingsModeByAddr(shuffleMode, repeatMode, address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, shuffleMode, repeatMode, address]() {
+        impl->SetAppSettingsModeByAddr(shuffleMode, repeatMode, address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 #endif
 void AvrcpMediaInterfaceImpl::AppSettingsSupport(AppSettingsCallback appCb)
 {
-    pimpl_->AppSettingsSupport(appCb);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, appCb]() {
+        impl->AppSettingsSupport(appCb);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::SetAppSettingsMode(uint8_t shuffleMode, uint8_t repeatMode)
 {
-    pimpl_->SetAppSettingsMode(shuffleMode, repeatMode);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, shuffleMode, repeatMode]() {
+        impl->SetAppSettingsMode(shuffleMode, repeatMode);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::SetA2dpService(IProfileA2dp *a2dpService)
 {
-    pimpl_->SetA2dpService(a2dpService);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, a2dpService]() {
+        impl->SetA2dpService(a2dpService);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::SetAudioManager(IProfileAudioManager *audioManager)
 {
-    pimpl_->SetAudioManager(audioManager);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, audioManager]() {
+        impl->SetAudioManager(audioManager);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::SendKeyEventByWearDetection(uint8_t key, KeyState state)
 {
-    pimpl_->SendKeyEventByWearDetection(key, state);
+    HILOGI("key = %{public}x. state = %{public}d.", key, state);
+    DoInAvrcpTgMediaThread([impl = pimpl_, key, state]() {
+        impl->SendKeyEventByWearDetection(key, state);
+    });
 }
 void AvrcpMediaInterfaceImpl::SendCtrlCommandToAvSession(uint8_t key)
 {
-    pimpl_->SendCtrlCommandToAvSession(key);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, key]() {
+        impl->SendCtrlCommandToAvSession(key);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 void AvrcpMediaInterfaceImpl::PlaySilenceSound(void)
 {
-    pimpl_->PlaySilenceSound();
+    if (!RunOnAvrcpMediaThread([impl = pimpl_]() {
+        impl->PlaySilenceSound();
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 #ifdef MULTI_A2DP_ENABLED
 void AvrcpMediaInterfaceImpl::SendKeyEventByWearDetectionByAddr(uint8_t key, KeyState state,
     const STACK::RawAddress &address)
 {
-    pimpl_->SendKeyEventByWearDetectionByAddr(key, state, address);
+    HILOGI("key = %{public}x. state = %{public}d.", key, state);
+    DoInAvrcpTgMediaThread([impl = pimpl_, key, state, address]() {
+        impl->SendKeyEventByWearDetectionByAddr(key, state, address);
+    });
 }
 
 void AvrcpMediaInterfaceImpl::PlaySilenceSoundByAddr(const STACK::RawAddress &address)
 {
-    pimpl_->PlaySilenceSoundByAddr(address.ToString());
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, address]() {
+        impl->PlaySilenceSoundByAddr(address.ToString());
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 #endif
 void AvrcpMediaInterfaceImpl::NotifyA2dpPlayStateChange(void)
 {
-    pimpl_->NotifyA2dpPlayStateChange();
+    if (!RunOnAvrcpMediaThread([impl = pimpl_]() {
+        impl->NotifyA2dpPlayStateChange();
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 #ifdef MULTI_A2DP_ENABLED
 void AvrcpMediaInterfaceImpl::NotifyA2dpPlayStateChangeByAddr(const STACK::RawAddress &address)
 {
-    pimpl_->NotifyA2dpPlayStateChangeByAddr(address);
+    if (!RunOnAvrcpMediaThread([impl = pimpl_, address]() {
+        impl->NotifyA2dpPlayStateChangeByAddr(address);
+    })) {
+        HILOGE("%{public}s wait timeout", __func__);
+    }
 }
 #endif
 
 void AvrcpMediaInterfaceImpl::HandlerConnectEvt(std::shared_ptr<ObexSocketDevice> &socketDevice)
 {
-    pimpl_->HandlerConnectEvt(socketDevice);
+    auto bipService = BipService::GetInstance();
+    bipService->HandlerConnectEvt(socketDevice);
 }
 
 extern "C" {
@@ -2202,8 +2184,6 @@ MediaInterface *CreateAvrcpMediaInterface(void)
 void DestroyAvrcpMediaInterface(MediaInterface *interface)
 {
     HITRACE_METER(BT_TRACE_TAG);
-    AVSession::AVSessionManager::GetInstance().Close();
-
     if (interface == nullptr) {
         HILOGE("mediaInterface is nullptr");
         return;

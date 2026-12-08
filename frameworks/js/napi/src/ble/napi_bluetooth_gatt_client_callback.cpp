@@ -24,6 +24,7 @@
 #include "napi_bluetooth_gatt_client_callback.h"
 #include "napi_event_subscribe_module.h"
 #include "bluetooth_errorcode.h"
+#include "bluetooth_utils.h"
 
 namespace OHOS {
 namespace Bluetooth {
@@ -32,7 +33,8 @@ NapiGattClientCallback::NapiGattClientCallback()
         STR_BT_GATT_CLIENT_CALLBACK_BLE_CONNECTIION_STATE_CHANGE,
         STR_BT_GATT_CLIENT_CALLBACK_BLE_MTU_CHANGE,
         STR_BT_GATT_CLIENT_CALLBACK_SERVICE_CHANGE,
-        STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE},
+        STR_BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE,
+        STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE},
         BT_MODULE_NAME)
 {}
 
@@ -67,8 +69,9 @@ void NapiGattClientCallback::OnDescriptorReadResult(const GattDescriptor &descri
 void NapiGattClientCallback::OnConnectionStateChangedWithMessage(
     int connectionState, int ret, GattDisconnectParam disconnectParam)
 {
-    HILOGI("connectionState:%{public}d, disconnectReason:%{public}d, ret:%{public}d, msg:%{public}s",
-        connectionState, disconnectParam.disconnectReason_, ret, disconnectParam.reasonMessage_.c_str());
+    HILOGI("connectionState:%{public}s, disconnectReason:%{public}d, ret:%{public}d, msg:%{public}s",
+        GetProfileConnStateName(connectionState).c_str(), disconnectParam.disconnectReason_, ret,
+        disconnectParam.reasonMessage_.c_str());
     if (connectionState == static_cast<int>(BTConnectState::DISCONNECTED)) {
         auto nativeObject = std::make_shared<NapiNativeBleConnectionStateChangeParam>(
             deviceAddr_, connectionState, 0, true, disconnectParam);
@@ -152,6 +155,13 @@ void NapiGattClientCallback::OnMtuUpdate(int mtu, int ret)
     eventSubscribe_.PublishEvent(STR_BT_GATT_CLIENT_CALLBACK_BLE_MTU_CHANGE, nativeObject);
     AsyncWorkCallFunction(asyncWorkMap_, NapiAsyncType::GATT_CLIENT_MTU_CHANGED, nativeObject, ret);
 #endif
+}
+
+void NapiGattClientCallback::OnCongestionChanged(bool congested)
+{
+    HILOGI("congested: %{public}d", static_cast<int>(congested));
+    auto nativeObject = std::make_shared<NapiNativeCongestionState>(deviceAddr_, congested);
+    eventSubscribe_.PublishEvent(STR_BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGE, nativeObject);
 }
 
 void NapiGattClientCallback::OnBlePhyUpdate(int32_t txPhy, int32_t rxPhy, int32_t status)

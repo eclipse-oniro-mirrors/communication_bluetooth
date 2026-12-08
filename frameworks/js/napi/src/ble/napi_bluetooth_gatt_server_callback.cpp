@@ -34,7 +34,8 @@ NapiGattServerCallback::NapiGattServerCallback()
         STR_BT_GATT_SERVER_CALLBACK_DESCRIPTOR_WRITE,
         STR_BT_GATT_SERVER_CALLBACK_CONNECT_STATE_CHANGE,
         STR_BT_GATT_SERVER_CALLBACK_MTU_CHANGE,
-        STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE},
+        STR_BT_GATT_SERVER_CALLBACK_BLE_PHY_UPDATE,
+        STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE},
         BT_MODULE_NAME)
 {}
 
@@ -61,7 +62,8 @@ void NapiGattServerCallback::OnCharacteristicWriteRequest(const BluetoothRemoteD
 void NapiGattServerCallback::OnConnectionStateUpdateWithMessage(
     const BluetoothRemoteDevice &device, int state, GattDisconnectParam disconnectParam)
 {
-    HILOGI("enter, state: %{public}d, remote device address: %{public}s", state, GET_ENCRYPT_ADDR(device));
+    HILOGI("enter, state: %{public}s, remote device address: %{public}s",
+        GetProfileConnStateName(state).c_str(), GET_ENCRYPT_ADDR(device));
     std::lock_guard<std::mutex> lock(NapiGattServer::deviceListMutex_);
     if (state == static_cast<int>(BTConnectState::CONNECTED)) {
         bool hasAddr = false;
@@ -118,6 +120,14 @@ void NapiGattServerCallback::OnMtuUpdate(const BluetoothRemoteDevice &device, in
         GET_ENCRYPT_ADDR(device), mtu);
     auto nativeObject = std::make_shared<NapiNativeInt>(mtu);
     eventSubscribe_.PublishEvent(STR_BT_GATT_SERVER_CALLBACK_MTU_CHANGE, nativeObject);
+}
+
+void NapiGattServerCallback::OnCongestionChanged(const BluetoothRemoteDevice &device, bool congested)
+{
+    HILOGI("enter, remote device address: %{public}s, congested: %{public}d",
+        GET_ENCRYPT_ADDR(device), static_cast<int>(congested));
+    auto nativeObject = std::make_shared<NapiNativeCongestionState>(device.GetDeviceAddr(), congested);
+    eventSubscribe_.PublishEvent(STR_BT_GATT_SERVER_CALLBACK_CONGESTION_CHANGE, nativeObject);
 }
 
 void NapiGattServerCallback::OnNotificationCharacteristicChanged(const BluetoothRemoteDevice &device, int ret)

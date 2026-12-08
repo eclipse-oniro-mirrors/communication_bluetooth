@@ -55,6 +55,9 @@ public:
             host_->EnableBt();
             sleep(TIME);
         }
+        // Run media-thread tasks inline: the tests also call impl directly.
+        ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_AVRCP_TG_MEDIA,
+            ThreadUtil::NOT_SWITCH_THREAD);
         std::shared_ptr<AvrcpMediaInterfaceImpl::impl> impl1 = std::make_shared<AvrcpMediaInterfaceImpl::impl>();
         std::weak_ptr<AvrcpMediaInterfaceImpl::impl> impl2 = impl1;
         g_mediaInterface.pimpl_->Init(impl2);
@@ -62,6 +65,7 @@ public:
     }
     static void TearDownTestCase()
     {
+        ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_AVRCP_TG_MEDIA, ThreadUtil::ENABLED);
     }
     void SetUp();
     void TearDown();
@@ -310,8 +314,8 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SetAppSettingsMode
     impl->SetAppSettingsMode(shuffleMode, repeatMode);
     repeatMode = REPEAT_OFF;
     impl->SetAppSettingsMode(shuffleMode, repeatMode);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::PUSHED);
-    impl->SendKeyEventByWearDetection(AVRC_ID_VENDOR, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::PUSHED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_VENDOR, KeyState::RELEASED);
     impl->RegisterAvSessionListener();
     impl->AttemptCreateAvSessionController();
     impl->PlaySilenceSound();
@@ -344,7 +348,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendKeyEventByWear
     HILOGI("AvrcpTgAvSessionMediaTest_SendKeyEventByWearDetection_001 enter");
     auto impl = g_mediaInterface.pimpl_;
     EXPECT_TRUE(impl != nullptr);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     impl->RegisterAvSessionListener();
     impl->AttemptCreateAvSessionController();
     impl->CreateAvSessionController("123");
@@ -352,11 +356,11 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendKeyEventByWear
     des.sessionId_ = "123";
     des.isTopSession_ = true;
     impl->OnTopSessionChange(des);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     des.isTopSession_ = false;
-    impl->SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     EXPECT_FALSE(impl->IsTopSessionInCast());
     AVSession::DeviceInfo deviceInfo;
     deviceInfo.castCategory_ = AVSession::AVCastCategory::CATEGORY_REMOTE;
@@ -384,12 +388,12 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendKeyEventByWear
     des.sessionId_ = "123";
     des.isTopSession_ = true;
     impl->OnTopSessionChange(des);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
     impl->CreateAvSessionController("456");
     des.sessionId_ = "456";
     des.isTopSession_ = true;
     impl->OnTopSessionChange(des);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     EXPECT_NE(nullptr, impl->avsessionStatusChangeListener_);
     HILOGI("AvrcpTgAvSessionMediaTest_SendKeyEventByWearDetection_002 end");
 }

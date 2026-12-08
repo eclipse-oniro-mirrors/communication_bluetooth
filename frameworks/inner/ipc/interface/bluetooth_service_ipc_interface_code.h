@@ -108,6 +108,7 @@ enum BluetoothGattClientCallbackInterfaceCode {
     BT_GATT_CLIENT_CALLBACK_READ_REMOTE_RSSI_VALUE,
     BT_GATT_CLIENT_CALLBACK_BLE_PHY_UPDATE,
     BT_GATT_CLIENT_CALLBACK_BLE_PHY_READ,
+    BT_GATT_CLIENT_CALLBACK_CONGESTION_CHANGED,
     // The last code, if you want to add a new code, please add it before this
     BT_GATT_CLIENT_CALLBACK_BUTT
 };
@@ -152,6 +153,7 @@ enum BluetoothGattServerCallbackInterfaceCode {
     GATT_SERVER_CALLBACK_CONNECTION_PARAMETER_CHANGED,
     GATT_SERVER_CALLBACK_BLE_PHY_UPDATE,
     GATT_SERVER_CALLBACK_BLE_PHY_READ,
+    GATT_SERVER_CALLBACK_CONGESTION_CHANGED,
     // The last code, if you want to add a new code, please add it before this
     GATT_SERVER_CALLBACK_BUTT
 };
@@ -354,7 +356,6 @@ enum BluetoothHostInterfaceCode {
     SET_BT_CHANNEL_SCAN,
     GET_BR_ADDRESS_BY_BLE_ADDRESS,
     GET_BLE_MAC_BY_BR_MAC,
-    CANCEL_PAIRING_BY_INITIATOR,
     // The last code, if you want to add a new code, please add it before this
     BT_HOST_BUTT
 };

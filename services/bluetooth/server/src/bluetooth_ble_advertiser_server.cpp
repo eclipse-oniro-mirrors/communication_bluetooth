@@ -26,9 +26,11 @@
 #include "log_utils.h"
 #include "bluetooth_ble_central_manager_server.h"
 #include "bluetooth_errorcode.h"
+#include "bt_state_check.h"
 #include "bluetooth_log.h"
 #include "ble_defs.h"
 #include "bt_chr_dft_statictics.h"
+#include "bt_chr_airtime.h"
 #include "interface_adapter_ble.h"
 #include "interface_adapter_manager.h"
 #include "ipc_skeleton.h"
@@ -397,9 +399,18 @@ int BluetoothBleAdvertiserServer::StartAdvertising(const BluetoothBleAdvertiserS
         }
     }
 
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::string callingName = PermissionManager::GetCallingName();
     std::string logKey = "(StartAdvertising)callingName:" + callingName;
     HILOGI_ACCUMULATE(logKey, "interval:%d, advHandle:%d", settings.GetInterval(), advHandle);
+    int32_t pid = IPCSkeleton::GetCallingPid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
+    if (pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
+        BtChr2g4BleAdvPkgNameSet(advHandle, callingName);
+    } else {
+        HILOGW("skip airtime pkg name, advHandle:%{public}d is not owned by caller", advHandle);
+    }
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService != nullptr) {
         BleAdvertiserSettingsImpl implSettings = pimpl->CovertImplSettingDataInner(callingName, settings);
@@ -422,8 +433,10 @@ int BluetoothBleAdvertiserServer::StartAdvertising(const BluetoothBleAdvertiserS
 int BluetoothBleAdvertiserServer::EnableAdvertising(uint8_t advHandle, uint16_t duration)
 {
     HILOGI("advHandle: %{public}d, duration: %{public}d", advHandle, duration);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     if (!pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
         return BT_ERR_INVALID_PARAM;
     }
@@ -438,7 +451,7 @@ int BluetoothBleAdvertiserServer::DisableAdvertising(uint8_t advHandle)
 {
     HILOGI("advHandle: %{public}d", advHandle);
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     if (!pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
         return BT_ERR_INVALID_PARAM;
     }
@@ -452,7 +465,7 @@ int BluetoothBleAdvertiserServer::DisableAdvertising(uint8_t advHandle)
 int BluetoothBleAdvertiserServer::StopAdvertising(int32_t advHandle)
 {
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     if (!pimpl->applications->IsApplicationAdv(pid, uid, advHandle)) {
         return BT_ERR_INVALID_PARAM;
     }
@@ -487,7 +500,7 @@ void BluetoothBleAdvertiserServer::Close(int32_t advHandle)
 void BluetoothBleAdvertiserServer::RegisterBleAdvertiserCallback(const sptr<IBluetoothBleAdvertiseCallback> &callback)
 {
     int pid = IPCSkeleton::GetCallingPid();
-    int uid = IPCSkeleton::GetCallingUid();
+    int uid = IPCSkeleton::GetCallingAppUid();
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("pid: %{public}d, uid: %{public}d, callingName: %{public}s", pid, uid, callingName.c_str());
 
@@ -524,6 +537,8 @@ void BluetoothBleAdvertiserServer::DeregisterBleAdvertiserCallback(const sptr<IB
 int32_t BluetoothBleAdvertiserServer::GetAdvertiserHandle(int32_t &advHandle,
     const sptr<IBluetoothBleAdvertiseCallback> &callback)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("request not support.");
@@ -568,6 +583,8 @@ void BluetoothBleAdvertiserServer::SetAdvertisingData(const BluetoothBleAdvertis
     const BluetoothBleAdvertiserData &scanResponse, int32_t advHandle, bluetooth::SetAdvDataType type)
 {
     HILOGI("advHandle: %{public}d, type: %{public}d", advHandle, type);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG(stateCheckRet == BT_NO_ERROR, "ble half state not allowed, ret: %{public}d", stateCheckRet);
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService) {
         BleAdvertiserDataImpl bleAdvertiserData = pimpl->ConvertAdvertisingData(advData);
@@ -591,6 +608,8 @@ void BluetoothBleAdvertiserServer::SetAdvertisingData(const BluetoothBleAdvertis
 int BluetoothBleAdvertiserServer::ChangeAdvertisingParams(uint8_t advHandle,
     const BluetoothBleAdvertiserSettings &settings)
 {
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     std::string callingName = PermissionManager::GetCallingName();
     HILOGI("callingName(%{public}s), advHandle:%{public}u,minterval=%{public}d", callingName.c_str(), advHandle,
         settings.GetInterval());
@@ -606,6 +625,8 @@ int BluetoothBleAdvertiserServer::ChangeAdvertisingParams(uint8_t advHandle,
 int BluetoothBleAdvertiserServer::GetAdvPowerForRangingBusiness(bluetooth::BleAppType appType, int8_t &advpower)
 {
     HILOGI("GetAdvPowerForRangingBusiness appType: %{public}d", appType);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("request not support.");
@@ -619,6 +640,8 @@ int BluetoothBleAdvertiserServer::GetAdvPowerForRangingBusiness(bluetooth::BleAp
 int BluetoothBleAdvertiserServer::BleRestoreRangingAntSwitch(bluetooth::BleAppType appType)
 {
     HILOGI("BleRestoreRangingAntSwitch appType: %{public}d", appType);
+    int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
+    CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     auto bleService = IAdapterManager::GetInstance()->GetBleAdapterInterface();
     if (bleService == nullptr) {
         HILOGE("request not support.");

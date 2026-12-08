@@ -122,7 +122,7 @@ struct HidDevice::impl {
         HILOGI("enter!");
         std::vector<BluetoothRawAddress> rawDevices;
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         int32_t ret = proxy->GetConnectedDevices(rawDevices);
         if (ret != BT_NO_ERROR) {
             HILOGE("inner error.");
@@ -165,7 +165,7 @@ struct HidDevice::impl {
     {
         HILOGI("enter!");
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->RegisterHidDevice(sdpSetting, inQos, outQos);
     }
 
@@ -173,14 +173,14 @@ struct HidDevice::impl {
     {
         HILOGI("enter!");
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->UnregisterHidDevice();
     }
 
     int32_t Connect(const AddressInfo &device)
     {
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         HILOGI("hid connect remote device: %{public}s", GET_ENCRYPT_RAW_ADDR(device));
         return proxy->Connect(BluetoothRawAddress(device.GetAddressType(), device.GetAddress()));
     }
@@ -189,28 +189,28 @@ struct HidDevice::impl {
     {
         HILOGI("hid disconnect remote device");
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->Disconnect();
     }
 
     int32_t SendReport(int id, const std::vector<uint8_t> &data)
     {
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->SendReport(id, data);
     }
 
     int32_t ReplyReport(ReportType type, int id, const std::vector<uint8_t> &data)
     {
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->ReplyReport(type, id, data);
     }
 
     int32_t ReportError(ErrorReason type)
     {
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->ReportError(type);
     }
 
@@ -218,7 +218,7 @@ struct HidDevice::impl {
     {
         HILOGI("enter");
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->SetConnectStrategy(BluetoothRawAddress(device.GetDeviceAddr()), strategy);
     }
 
@@ -226,7 +226,7 @@ struct HidDevice::impl {
     {
         HILOGI("enter");
         sptr<IBluetoothHidDevice> proxy = GetRemoteProxy<IBluetoothHidDevice>(PROFILE_HID_DEVICE_SERVER);
-        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+        CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_HID_PROXY_NULL, "failed: no proxy");
         return proxy->GetConnectStrategy(BluetoothRawAddress(device.GetDeviceAddr()), strategy);
     }
 
@@ -451,10 +451,10 @@ int HidDevice::GetConnectStrategy(const BluetoothRemoteDevice &device, int &stra
 int32_t HidDevice::CheckProfileState() const
 {
     sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
-    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "failed: no proxy");
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PROXY_NULL, "failed: no proxy");
     bool isProfileExist = false;
     int32_t ret = proxy->IsProfileExist(PROFILE_HID_DEVICE_SERVER, isProfileExist);
-    CHECK_AND_RETURN_LOG_RET(ret == BT_NO_ERROR, BT_ERR_INTERNAL_ERROR, "IPC fail");
+    CHECK_AND_RETURN_LOG_RET(ret == BT_NO_ERROR, BT_ERR_IPC_TRANSACTION_FAILED, "IPC fail");
     CHECK_AND_RETURN_LOG_RET(isProfileExist, BT_ERR_API_NOT_SUPPORT, "failed: api not support");
     return BT_NO_ERROR;
 }

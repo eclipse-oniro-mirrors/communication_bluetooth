@@ -112,7 +112,7 @@ HWTEST_F(PanServerTest, Pan_Server_GetDevicesByStates_00100, TestSize.Level1)
     std::vector<BluetoothRawAddress> rawAdds;
     std::vector<int32_t> states = {};
 
-    EXPECT_EQ(panServer_->GetDevicesByStates(states, rawAdds), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(panServer_->GetDevicesByStates(states, rawAdds), BT_ERR_PAN_SERVICE_UNAVAILABLE);
 
     HILOGI("Pan_Server_GetDevicesByStates_00100 end");
 }
@@ -129,7 +129,7 @@ HWTEST_F(PanServerTest, Pan_Server_GetDeviceState_00100, TestSize.Level1)
     BluetoothRawAddress devices;
     int32_t states;
 
-    EXPECT_EQ(panServer_->GetDeviceState(devices, states), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(panServer_->GetDeviceState(devices, states), BT_ERR_PAN_SERVICE_UNAVAILABLE);
 
     HILOGI("Pan_Server_GetDeviceState_00100 end");
 }
@@ -143,7 +143,7 @@ HWTEST_F(PanServerTest, Pan_Server_Disconnect_00100, TestSize.Level1)
 {
     HILOGI("Pan_Server_Disconnect_00100 start");
     BluetoothRawAddress addr("11:55:66:44:33:22");
-    EXPECT_EQ(panServer_->Disconnect(addr), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(panServer_->Disconnect(addr), BT_ERR_PAN_SERVICE_UNAVAILABLE);
     HILOGI("Pan_Server_Disconnect_00100 end");
 }
 
@@ -155,7 +155,7 @@ HWTEST_F(PanServerTest, Pan_Server_Disconnect_00100, TestSize.Level1)
 HWTEST_F(PanServerTest, Pan_Server_SetTethering_00100, TestSize.Level1)
 {
     HILOGI("Pan_Server_SetTethering_00100 start");
-    EXPECT_EQ(panServer_->SetTethering(true), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(panServer_->SetTethering(true), BT_ERR_PAN_SERVICE_UNAVAILABLE);
     HILOGI("Pan_Server_SetTethering_00100 end");
 }
 
@@ -169,7 +169,7 @@ HWTEST_F(PanServerTest, Pan_Server_IsTetheringOn_00100, TestSize.Level1)
     HILOGI("Pan_Server_IsTetheringOn_00100 start");
 
     bool result;
-    EXPECT_EQ(panServer_->IsTetheringOn(result), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(panServer_->IsTetheringOn(result), BT_ERR_PAN_SERVICE_UNAVAILABLE);
 
     HILOGI("Pan_Server_IsTetheringOn_00100 end");
 }
@@ -183,7 +183,7 @@ HWTEST_F(PanServerTest, Pan_Server_ModuleTest_Connect_00100, TestSize.Level1)
 {
     HILOGI("Pan_Server_ModuleTest_Connect_00100 start");
     BluetoothRawAddress device("12:34:56:78:90:12");
-    EXPECT_EQ(panServer_->Connect(device), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(panServer_->Connect(device), BT_ERR_PAN_SERVICE_UNAVAILABLE);
     HILOGI("Pan_Server_ModuleTest_Connect_00100 end");
 }
 
@@ -198,10 +198,10 @@ HWTEST_F(PanServerTest, Pan_Server_ModuleTest_GetConnectStrategy_001, TestSize.L
     BluetoothRawAddress device("11:22:33:44:55:66");
     BluetoothRawAddress invalidDevice("11:22");
     int ret = panServer_->SetConnectStrategy(device, static_cast<int>(BTStrategyType::CONNECTION_ALLOWED));
-    EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(ret, BT_ERR_PAN_SERVICE_UNAVAILABLE);
     int strategy;
     ret = panServer_->GetConnectStrategy(device, strategy);
-    EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(ret, BT_ERR_PAN_SERVICE_UNAVAILABLE);
 
     ret = panServer_->SetConnectStrategy(invalidDevice, static_cast<int>(BTStrategyType::CONNECTION_ALLOWED));
     EXPECT_EQ(ret, BT_ERR_INVALID_PARAM);

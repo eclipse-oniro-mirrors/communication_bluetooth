@@ -120,6 +120,7 @@ void NapiAsyncWork::Info::Complete(void)
         auto haUtils = napiAsyncWork->GetHaUtilsPtr();
         if (haUtils) {
             haUtils->WriteErrCode(errCode);
+            haUtils->Flush();
         }
         std::vector<int32_t> validErrCodes = napiAsyncWork->validErrCodes_;
         if (!validErrCodes.empty()) {
@@ -205,6 +206,7 @@ void NapiAsyncWork::CallFunction(int errCode, std::shared_ptr<NapiNativeObject> 
         HILOGE("Unsupported in no needCallback mode");
         if (haUtils_) {
             haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+            haUtils_->Flush();
         }
         return;
     }
@@ -224,6 +226,7 @@ void NapiAsyncWork::CallFunction(int errCode, std::shared_ptr<NapiNativeObject> 
             auto haUtils = asyncWorkPtr->GetHaUtilsPtr();
             if (haUtils) {
                 haUtils->WriteErrCode(errCode);
+                haUtils->Flush();
             }
             std::vector<int32_t> validErrCodes = validErrCodes_;
             if (!validErrCodes.empty()) {
