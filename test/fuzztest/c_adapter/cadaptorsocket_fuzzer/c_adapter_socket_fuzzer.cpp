@@ -123,7 +123,7 @@ void OpConnect(FuzzedDataProvider &provider)
     BdAddr addr = MakeBdAddr(provider);
     int psm = provider.ConsumeIntegralInRange<int>(0, PSM_MAX);
     // While the radio is on a real connect would page a peer and may block on the handshake.
-    bool radioOff = GetBtState() == OHOS_GAP_STATE_TURN_OFF;
+    bool radioOff = (GetBtState() == OHOS_GAP_STATE_TURN_OFF) && !IsBleEnabled();
     int clientId = SocketServerConnect(storage, addr, psm, radioOff);
     if (clientId >= 0) {
         int disconnectRet = SocketDisconnect(clientId);
@@ -139,7 +139,7 @@ void OpConnectEx(FuzzedDataProvider &provider)
     FillSocketPara(provider, storage, false);
     BdAddr addr = MakeBdAddr(provider);
     int psm = provider.ConsumeIntegralInRange<int>(0, PSM_MAX);
-    bool radioOff = GetBtState() == OHOS_GAP_STATE_TURN_OFF;
+    bool radioOff = (GetBtState() == OHOS_GAP_STATE_TURN_OFF) && !IsBleEnabled();
     int clientId = SocketServerConnectEx(storage, addr, psm, radioOff);
     if (clientId >= 0) {
         int disconnectRet = SocketDisconnect(clientId);
@@ -223,7 +223,7 @@ void OpSppConnect(FuzzedDataProvider &provider)
     para.socketType = OHOS_SPP_SOCKET_RFCOMM;
     para.isEncrypt = provider.ConsumeBool();
     BdAddr addr = MakeBdAddr(provider);
-    bool radioOff = GetBtState() == OHOS_GAP_STATE_TURN_OFF;
+    bool radioOff = (GetBtState() == OHOS_GAP_STATE_TURN_OFF) && !IsBleEnabled();
     int clientId = INVALID_ID;
     if (radioOff) {
         clientId = SppConnect(&para, &addr);

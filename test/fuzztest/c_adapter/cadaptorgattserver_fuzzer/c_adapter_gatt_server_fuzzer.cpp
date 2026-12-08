@@ -59,8 +59,10 @@ int RegisterServer(FuzzedDataProvider &provider)
 {
     std::string text = MakeServerUuid(provider);
     BtUuid appUuid = MakeBtUuid(text);
-    int serverId = BleGattsRegister(appUuid);
-    HILOGI("BleGattsRegister serverId: %{public}d", serverId);
+    // The return value is only a status code; the real server id arrives in registerServerCb.
+    int status = BleGattsRegister(appUuid);
+    int serverId = status == OHOS_BT_STATUS_SUCCESS ? LastRegisteredServerId() : INVALID_SERVER_ID;
+    HILOGI("BleGattsRegister status: %{public}d serverId: %{public}d", status, serverId);
     return serverId;
 }
 

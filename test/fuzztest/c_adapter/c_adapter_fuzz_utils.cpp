@@ -57,11 +57,14 @@ constexpr int MAX_APP_TYPE = 2;
 constexpr int MAX_ADV_TYPE = 4;
 constexpr int MAX_ADV_FILTER_POLICY = 2;
 constexpr int MAX_UINT8_VALUE = 0xFF;
-constexpr int MAX_UINT16_VALUE = 0xFFFF;
 constexpr uint8_t RPA_ADDR_TOP_NIBBLE_MASK = 0xC0;
 constexpr uint8_t RPA_ADDR_TOP_NIBBLE_VALUE = 0x40;
 
-const char UUID_POOL[][UUID_STRING_SIZE] = {
+constexpr size_t UUID_POOL_SERVICE_INDEX = 0;
+constexpr size_t UUID_POOL_CHAR_INDEX = 1;
+constexpr size_t UUID_POOL_DESC_INDEX = 2;
+
+const char UUID_POOL[UUID_POOL_SIZE][UUID_STRING_SIZE] = {
     "0000fff0-0000-1000-8000-00805f9b34fb",
     "12345678-1234-5678-1234-56789abcdef0",
     "0000ffe1-0000-1000-8000-00805f9b34fb",
@@ -82,7 +85,7 @@ const char ADDRESS_POOL[][ADDR_STRING_LEN] = {
 };
 
 const char FILTER_NAME[] = "fuzzDev";
-const char ACTIVE_DEVICE_ID[] = "fuzz-device";
+const char ACTIVE_DEVICE_ID[] = "fuzzdev";
 const char SPP_NAME[] = "fuzzSpp";
 
 BtGattCallbacks g_gattCallbacks {};
@@ -92,6 +95,10 @@ BtGapCallBacks g_gapCallbacks {};
 BtSocketConnectionCallback g_socketCallbacks {};
 BleScanCallbacks g_scanCallbacks {};
 bool g_gapRegistered = false;
+int32_t g_registeredServerId = -1;
+int g_reachMaxCallCount = 0;
+constexpr int ADV_IDS_PARTIAL = MAX_BLE_ADV_NUM / 2;
+constexpr int REACH_MAX_ALTERNATE = 2;
 int g_chainDepth = 0;
 int32_t g_scannerId = -1;
 
@@ -162,17 +169,17 @@ void OnAdvIdReachMax(int *buffer, int maxBufferSize, int *bufferSize)
     if (buffer == nullptr || bufferSize == nullptr || maxBufferSize <= 0) {
         return;
     }
-    int count = *bufferSize;
-    if (count < 0) {
-        count = 0;
+    // Alternate between "all ids in use" and a partial list so CheckAdvIdInUse covers
+    // both the reach-max return and the stale-slot clearing loop.
+    int reported = (g_reachMaxCallCount % REACH_MAX_ALTERNATE == 0) ? maxBufferSize : ADV_IDS_PARTIAL;
+    g_reachMaxCallCount++;
+    if (reported > maxBufferSize) {
+        reported = maxBufferSize;
     }
-    if (count > maxBufferSize) {
-        count = maxBufferSize;
-    }
-    for (int i = 0; i < count; i++) {
+    for (int i = 0; i < reported; i++) {
         buffer[i] = i;
     }
-    *bufferSize = count;
+    *bufferSize = reported;
 }
 
 void OnScanResult(BtScanResultData *scanResult)
@@ -196,8 +203,9 @@ void OnServerRegistered(int status, int serverId, BtUuid *appUuid)
     if (status != OHOS_BT_STATUS_SUCCESS || appUuid == nullptr || g_chainDepth >= MAX_CHAIN_DEPTH) {
         return;
     }
+    g_registeredServerId = serverId;
     g_chainDepth++;
-    std::string text = UUID_POOL[0];
+    std::string text = UUID_POOL[UUID_POOL_SERVICE_INDEX];
     BtUuid serviceUuid = MakeBtUuid(text);
     int ret = BleGattsAddService(serverId, serviceUuid, true, ATTR_NUMBER);
     HILOGI("registerServerCb chain add service ret: %{public}d", ret);
@@ -222,7 +230,7 @@ void OnServiceAdded(int status, int serverId, BtUuid *uuid, int srvcHandle)
         return;
     }
     g_chainDepth++;
-    std::string text = UUID_POOL[1];
+    std::string text = UUID_POOL[UUID_POOL_CHAR_INDEX];
     BtUuid charUuid = MakeBtUuid(text);
     int ret = BleGattsAddCharacteristic(serverId, srvcHandle, charUuid, CHAR_PROPERTIES, CHAR_PERMISSIONS);
     HILOGI("serviceAddCb chain add characteristic ret: %{public}d", ret);
@@ -241,7 +249,7 @@ void OnCharacteristicAdded(int status, int serverId, BtUuid *uuid, int srvcHandl
         return;
     }
     g_chainDepth++;
-    std::string text = UUID_POOL[2];
+    std::string text = UUID_POOL[UUID_POOL_DESC_INDEX];
     BtUuid descUuid = MakeBtUuid(text);
     int ret = BleGattsAddDescriptor(serverId, srvcHandle, descUuid, DESC_PERMISSIONS);
     HILOGI("characteristicAddCb chain add descriptor ret: %{public}d", ret);
@@ -599,7 +607,8 @@ void Initialize(bool enableRadio)
     bool btRet = EnableBt();
     HILOGI("EnableBle ret: %{public}d EnableBt ret: %{public}d", bleRet, btRet);
     if (bleRet || btRet) {
-        sleep(ENABLE_WAIT_SECONDS);
+        unsigned int remain = sleep(ENABLE_WAIT_SECONDS);
+    HILOGI("sleep remaining: %{public}u", remain);
     }
 }
 
@@ -614,6 +623,7 @@ void RegisterAllCallbacks()
         g_gapRegistered = true;
     }
     g_scannerId = -1;
+    g_registeredServerId = -1;
     int scannerRet = BleRegisterScanCallbacks(&g_scanCallbacks, &g_scannerId);
     HILOGI("register scan callbacks ret: %{public}d scannerId: %{public}d", scannerRet, g_scannerId);
 }
@@ -632,13 +642,23 @@ int32_t CurrentScannerId()
     return g_scannerId;
 }
 
+int32_t LastRegisteredServerId()
+{
+    return g_registeredServerId;
+}
+
 void ClearAdvState()
 {
     for (int advId = 0; advId < MAX_BLE_ADV_NUM; advId++) {
         int ret = BleStopAdv(advId);
         HILOGD("cleanup BleStopAdv(%{public}d) ret: %{public}d", advId, ret);
     }
-    ClearGlobalResource();
+    // With the radio on, BleStopAdv only queues the stop. Clearing the callback table here
+    // would make the queued stop find a null callback and leave the advertisement running,
+    // so the table is only reset while the radio is off (no queue task can be in flight).
+    if (!IsBleEnabled()) {
+        ClearGlobalResource();
+    }
 }
 
 std::string MakeUuidString(FuzzedDataProvider &provider)
@@ -812,8 +832,9 @@ void FillLpParam(FuzzedDataProvider &provider, LpParamStorage &storage)
     FillScanConfigs(provider, storage.scanConfig);
     FillScanFilters(provider, storage.filters);
     storage.activeDeviceCount = provider.ConsumeIntegralInRange<uint32_t>(0, MAX_ACTIVE_DEVICE_COUNT);
+    static_assert(sizeof(ACTIVE_DEVICE_ID) == OHOS_ACTIVE_DEVICE_ID_LEN, "active device id size mismatch");
     for (uint32_t i = 0; i < storage.activeDeviceCount; i++) {
-        std::copy(ACTIVE_DEVICE_ID, ACTIVE_DEVICE_ID + sizeof(ACTIVE_DEVICE_ID),
+        std::copy(ACTIVE_DEVICE_ID, ACTIVE_DEVICE_ID + OHOS_ACTIVE_DEVICE_ID_LEN,
             storage.activeDevices[i].deviceId);
         storage.activeDevices[i].status = provider.ConsumeIntegral<int>();
         storage.activeDevices[i].timeOut = provider.ConsumeIntegral<int>();

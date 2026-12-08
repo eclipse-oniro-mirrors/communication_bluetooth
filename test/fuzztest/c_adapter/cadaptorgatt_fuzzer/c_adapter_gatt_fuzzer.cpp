@@ -50,6 +50,7 @@ constexpr int SEND_DATA_TYPE_MAX = 4;
 constexpr int SECURITY_MODE_MAX = 3;
 constexpr int MAC_ADDR_LEN = 6;
 constexpr size_t RPA_POOL_SIZE = 4;
+bool g_timerRegistered = false;
 
 const uint8_t RPA_ADDR_POOL[RPA_POOL_SIZE][BD_ADDR_LEN] = {
     {0x41, 0x11, 0x22, 0x33, 0x44, 0x55},
@@ -121,10 +122,6 @@ void FuzzStartAdvEx(FuzzedDataProvider &provider)
     int advId = INVALID_ADV_ID;
     int ret = BleStartAdvEx(&advId, rawData, params);
     HILOGI("BleStartAdvEx ret: %{public}d advId: %{public}d", ret, advId);
-    if (advId >= 0) {
-        int stopRet = BleStopAdv(advId);
-        HILOGI("BleStopAdv ret: %{public}d", stopRet);
-    }
 }
 
 void FuzzStartAdvWithAddr(FuzzedDataProvider &provider)
@@ -137,13 +134,12 @@ void FuzzStartAdvWithAddr(FuzzedDataProvider &provider)
     FillAdvParams(provider, params);
     AdvOwnAddrParams ownAddr {};
     FillOwnAddr(provider, ownAddr);
+    if (!provider.ConsumeBool()) {
+        ownAddr.addrType = static_cast<BleAddrType>(0);
+    }
     int advId = INVALID_ADV_ID;
     int ret = BleStartAdvWithAddr(&advId, &rawData, &params, &ownAddr);
     HILOGI("BleStartAdvWithAddr ret: %{public}d advId: %{public}d", ret, advId);
-    if (advId >= 0) {
-        int stopRet = BleStopAdv(advId);
-        HILOGI("BleStopAdv ret: %{public}d", stopRet);
-    }
 }
 
 void FuzzLegacyScan(FuzzedDataProvider &provider)
@@ -226,7 +222,15 @@ void FuzzLpSendData(FuzzedDataProvider &provider)
 
 void FuzzAdvHandles(void)
 {
-    int allocated = AllocateAdvHandle();
+    // These helpers touch g_bleAdvCallbacks without g_advMutex; only safe while no
+    // advertising queue task can be in flight.
+    if (IsBleEnabled()) {
+        return;
+    }
+    int allocated = INVALID_ADV_ID;
+    for (int i = 0; i < ADV_ID_LIMIT; i++) {
+        allocated = AllocateAdvHandle();
+    }
     CheckAdvIdInUse();
     int reused = CheckAndAllocateAdvHandle();
     HILOGI("AllocateAdvHandle: %{public}d CheckAndAllocateAdvHandle: %{public}d", allocated, reused);
@@ -234,6 +238,12 @@ void FuzzAdvHandles(void)
 
 void FuzzAdvTimer(FuzzedDataProvider &provider)
 {
+    // The 15-minute timer is never unregistered by these helpers, so register at most one
+    // per process and only while no advertiser queue exists.
+    if (g_timerRegistered || IsBleEnabled()) {
+        return;
+    }
+    g_timerRegistered = true;
     AdvOwnAddrParams ownAddr {};
     FillOwnAddr(provider, ownAddr);
     int handle = provider.ConsumeIntegralInRange<int>(0, ADV_HANDLE_LIMIT - 1);
@@ -277,19 +287,19 @@ void RunOps(FuzzedDataProvider &provider)
     for (int i = 0; i < OPS_PER_INPUT; i++) {
         switch ((first + i) % OP_COUNT) {
             case 0: FuzzStackInfo(provider); break;
-            case 1: FuzzAdvData(provider); break;
-            case 2: FuzzAdvControl(provider); break;
+            case 1: FuzzLegacyGatt(provider); break;
+            case 2: FuzzRangingPower(provider); break;
             case 3: FuzzStartAdvEx(provider); break;
             case 4: FuzzStartAdvWithAddr(provider); break;
-            case 5: FuzzLegacyScan(provider); break;
-            case 6: FuzzScanEx(provider); break;
-            case 7: FuzzLpDeviceParam(provider); break;
-            case 8: FuzzLpDeviceSync(provider); break;
-            case 9: FuzzLpSendData(provider); break;
-            case 10: FuzzAdvHandles(); break;
-            case 11: FuzzAdvTimer(provider); break;
-            case 12: FuzzLegacyGatt(provider); break;
-            default: FuzzRangingPower(provider); break;
+            case 5: FuzzAdvData(provider); break;
+            case 6: FuzzAdvControl(provider); break;
+            case 7: FuzzLegacyScan(provider); break;
+            case 8: FuzzScanEx(provider); break;
+            case 9: FuzzLpDeviceParam(provider); break;
+            case 10: FuzzLpDeviceSync(provider); break;
+            case 11: FuzzLpSendData(provider); break;
+            case 12: FuzzAdvHandles(); break;
+            default: FuzzAdvTimer(provider); break;
         }
     }
 }

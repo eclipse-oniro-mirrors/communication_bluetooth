@@ -42,35 +42,27 @@ constexpr int LOCAL_NAME_MAX = OHOS_BD_NAME_LEN;
 constexpr int LOCAL_MAC_LEN = 6;
 constexpr int LOCAL_MAC_SHORT_LEN = 4;
 
-// The radio switches are real device state: run each one once per process so a 300 s
-// round cannot keep toggling the adapter.
-bool g_enableBleDone = false;
-bool g_disableBleDone = false;
-bool g_enableBtDone = false;
-bool g_disableBtDone = false;
+// The radio switches are real device state. Run the pair once, in disable-then-enable
+// order, so the adapter is left ON for the rest of the round and the enable paths get real
+// coverage instead of only the "already disabled" early return.
+bool g_radioSwitched = false;
+
+void BootRadioSwitches()
+{
+    if (g_radioSwitched) {
+        return;
+    }
+    g_radioSwitched = true;
+    bool bleOff = DisableBle();
+    bool btOff = DisableBt();
+    bool bleOn = EnableBle();
+    bool btOn = EnableBt();
+    HILOGI("DisableBle: %{public}d DisableBt: %{public}d EnableBle: %{public}d EnableBt: %{public}d",
+        bleOff, btOff, bleOn, btOn);
+}
 
 void OpRadioState(void)
 {
-    if (!g_enableBleDone) {
-        g_enableBleDone = true;
-        bool ret = EnableBle();
-        HILOGI("EnableBle ret: %{public}d", ret);
-    }
-    if (!g_disableBleDone) {
-        g_disableBleDone = true;
-        bool ret = DisableBle();
-        HILOGI("DisableBle ret: %{public}d", ret);
-    }
-    if (!g_enableBtDone) {
-        g_enableBtDone = true;
-        bool ret = EnableBt();
-        HILOGI("EnableBt ret: %{public}d", ret);
-    }
-    if (!g_disableBtDone) {
-        g_disableBtDone = true;
-        bool ret = DisableBt();
-        HILOGI("DisableBt ret: %{public}d", ret);
-    }
     int state = GetBtState();
     bool bleEnabled = IsBleEnabled();
     HILOGI("GetBtState: %{public}d IsBleEnabled: %{public}d", state, bleEnabled);
@@ -157,6 +149,7 @@ bool FuzzCAdapterGap(const uint8_t *data, size_t size)
         return false;
     }
     FuzzedDataProvider provider(data, size);
+    BootRadioSwitches();
     RegisterAllCallbacks();
     RunGapOps(provider);
     UnregisterAllCallbacks();

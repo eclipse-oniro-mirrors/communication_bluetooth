@@ -50,7 +50,6 @@ constexpr int MAX_GATT_SERVICE = 10;
 constexpr int MAX_ADV_DATA_LEN = 512;
 constexpr int MAX_FILTER_COUNT = 3;
 constexpr int MAX_ACTIVE_DEVICE_COUNT = 3;
-constexpr int MAX_ACTIVE_DEVICE_ID_LEN = 20;
 constexpr int MAX_SCAN_DATA_LEN = 64;
 constexpr int MAX_CHARACTERISTIC_VALUE_LEN = 64;
 constexpr int MAX_SCAN_UUID_LEN = UUID_STRING_SIZE;
@@ -60,9 +59,7 @@ constexpr int MAX_WINDOW = 0xFFFF;
 constexpr int MAX_CHANNEL_MAP = 0x07;
 constexpr int INVALID_UUID_LEN_SHORT = 2;
 // Scan filter field lengths; every length stays inside the matching storage array.
-constexpr uint32_t SCAN_UUID_STRING_LEN = UUID_STRING_LEN;
 constexpr uint32_t SCAN_DATA_LEN = 8;
-constexpr int SCAN_NAME_LEN = 8;
 
 // Callback structures live for the whole process: c_adapter keeps raw pointers to them
 // (BleGattRegisterCallbacks/BleGattsRegisterCallbacks/GapRegisterCallbacks) and only the
@@ -81,6 +78,7 @@ void Initialize(bool enableRadio);
 void RegisterAllCallbacks();
 void UnregisterAllCallbacks();
 int32_t CurrentScannerId();
+int32_t LastRegisteredServerId();
 void ClearAdvState();
 
 std::string MakeUuidString(FuzzedDataProvider &provider);
@@ -103,7 +101,6 @@ struct ScanFilterStorage {
     std::array<std::array<unsigned char, MAX_SCAN_DATA_LEN>, MAX_FILTER_COUNT> serviceDataMasks {};
     std::array<std::array<unsigned char, MAX_SCAN_DATA_LEN>, MAX_FILTER_COUNT> manufactureDatas {};
     std::array<std::array<unsigned char, MAX_SCAN_DATA_LEN>, MAX_FILTER_COUNT> manufactureDataMasks {};
-    std::array<char, SCAN_NAME_LEN> names {};
     uint32_t count = 0;
 };
 
