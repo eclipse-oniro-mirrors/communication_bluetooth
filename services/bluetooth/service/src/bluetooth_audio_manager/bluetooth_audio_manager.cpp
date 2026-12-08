@@ -326,7 +326,7 @@ void BluetoothAudioManager::ResumePlayIfNeeded(const std::string &addr, int acti
 void BluetoothAudioManager::GetAudioManagerPlayState(PlayStatus status)
 {
     HILOGI("the callbak play state is: %{public}d", status.state);
-    playStatus_ = status;
+    playStatusState_.store(static_cast<int32_t>(status.state), std::memory_order_release);
 }
 
 void BluetoothAudioManager::ChangePlayStateForRemoveAction(const std::string &addr, int action,
@@ -366,7 +366,7 @@ void BluetoothAudioManager::ChangePlayStateIfNeeded(const std::string &addr, int
         return;
     }
 
-    int32_t currentPlayState = playStatus_.state;
+    int32_t currentPlayState = playStatusState_.load(std::memory_order_acquire);
 
     HILOGI("the current play state is: %{public}d", currentPlayState);
     int64_t currentTime = GetTimeStamp();
@@ -430,6 +430,33 @@ bool BluetoothAudioManager::IsAudioOutputToBluetooth()
     }
 }
 
+bool BluetoothAudioManager::IsWearDeviceActiveNow(const std::string &addr)
+{
+#ifdef MULTI_A2DP_ENABLED
+    /* Multi A2DP: no single active sink. The reporting device is "active"
+     * now if it is one of the connected A2DP peers and BT is the current
+     * audio output. */
+    A2dpService *service = GetServiceInstance(A2DP_ROLE_SOURCE);
+    if (service == nullptr) {
+        return false;
+    }
+    bool isMusicOutputToBluetooth = IsAudioOutputToBluetooth();
+    for (const auto &peer : service->GetActivePeers()) {
+        if (peer.GetAddress() == addr) {
+            return isMusicOutputToBluetooth;
+        }
+    }
+    return false;
+#else
+    A2dpService *service = GetServiceInstance(A2DP_ROLE_SOURCE);
+    if (service == nullptr) {
+        return true;
+    }
+    RawAddress originAddr = service->GetActiveSinkDevice();
+    return addr == originAddr.GetAddress() && IsAudioOutputToBluetooth();
+#endif
+}
+
 void BluetoothAudioManager::HandleWearStateChanged(const std::string &addr, bool isLeftIn, bool isRightIn,
     const WearingStateRecord &record)
 {
@@ -440,36 +467,7 @@ void BluetoothAudioManager::HandleWearStateChanged(const std::string &addr, bool
     WearingStateRecord recordbak(record.leftIn_, record.rightIn_);
     HILOGI("device: %{public}s:the old left wear is: %{public}d. old right wear: %{public}d",
         GET_ENCRYPT_STR_ADDR(addr), recordbak.leftIn_, recordbak.rightIn_);
-#ifdef MULTI_A2DP_ENABLED
-    /* Multi A2DP: no single active sink. The reporting device is "active"
-     * now if it is one of the connected A2DP peers and BT is the current
-     * audio output. */
-    bool isActiveDevNow = false;
-    bool isMusicOutputToBluetooth = false;
-    A2dpService *service = GetServiceInstance(A2DP_ROLE_SOURCE);
-    if (service != nullptr) {
-        isMusicOutputToBluetooth = IsAudioOutputToBluetooth();
-        for (const auto &peer : service->GetActivePeers()) {
-            if (peer.GetAddress() == addr) {
-                isActiveDevNow = isMusicOutputToBluetooth;
-                break;
-            }
-        }
-    }
-#else
-    bool isActiveDevNow = true;
-    bool isMusicOutputToBluetooth = false;
-    A2dpService *service = GetServiceInstance(A2DP_ROLE_SOURCE);
-    if (service != nullptr) {
-        RawAddress originAddr = service->GetActiveSinkDevice();
-        isMusicOutputToBluetooth = IsAudioOutputToBluetooth();
-        if (addr == originAddr.GetAddress() && isMusicOutputToBluetooth) {
-            isActiveDevNow = true;
-        } else {
-            isActiveDevNow = false;
-        }
-    }
-#endif
+    bool isActiveDevNow = IsWearDeviceActiveNow(addr);
     bool isActiveDevWill = false;
     BluetoothAudioManagerInfo wdi;
     AvrcpMediaInterfaceImpl::PlayStatusCallback cb =
