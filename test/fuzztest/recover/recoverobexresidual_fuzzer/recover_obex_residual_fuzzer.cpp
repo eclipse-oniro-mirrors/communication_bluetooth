@@ -153,10 +153,6 @@ public:
         return nullptr;
     }
 
-    void OnConnectionStateCallback(const CallbackParam &) override
-    {
-    }
-
     int Connect(const std::string &, const Uuid &, int, int, int) override
     {
         return -1;
@@ -170,7 +166,7 @@ public:
         return MakeListenFd(channel);
     }
 
-    void UpdateCocConnectionParams(const BluetoothSocketCocInfo &) override
+    void UpdateCocConnectionParams(const Bluetooth::BluetoothSocketCocInfo &) override
     {
     }
 

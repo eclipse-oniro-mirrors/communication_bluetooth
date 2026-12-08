@@ -218,7 +218,7 @@ void DriveServiceImpl(FuzzedDataProvider &provider)
     service.OnTransferStateChange(FUZZ_TEST_ADDR, OPP_TRANSFER_STATUS_FINISH, provider.ConsumeIntegral<int32_t>());
 }
 
-void FillTransferInfo(FuzzedDataProvider &provider, BluetoothIOppTransferInformation &info)
+void FillTransferInfo(FuzzedDataProvider &provider, Bluetooth::BluetoothIOppTransferInformation &info)
 {
     info.SetFileName(MakeString(provider));
     info.SetFilePath(MakeString(provider));
@@ -237,7 +237,7 @@ void FillTransferInfo(FuzzedDataProvider &provider, BluetoothIOppTransferInforma
     info.SetTotalCount(provider.ConsumeIntegral<int32_t>());
 }
 
-void FillFileHolder(FuzzedDataProvider &provider, BluetoothIOppTransferFileHolder &holder)
+void FillFileHolder(FuzzedDataProvider &provider, Bluetooth::BluetoothIOppTransferFileHolder &holder)
 {
     holder.SetFilePath(MakeString(provider));
     holder.SetFileSize(provider.ConsumeIntegral<int64_t>());
@@ -251,27 +251,27 @@ void DriveTransferParcel(const uint8_t *data, size_t size)
         return;
     }
     raw.RewindRead(0);
-    BluetoothIOppTransferInformation *info = BluetoothIOppTransferInformation::Unmarshalling(raw);
-    BluetoothIOppTransferFileHolder *holder = nullptr;
+    Bluetooth::BluetoothIOppTransferInformation *info = Bluetooth::BluetoothIOppTransferInformation::Unmarshalling(raw);
+    Bluetooth::BluetoothIOppTransferFileHolder *holder = nullptr;
     if (raw.RewindRead(0)) {
-        holder = BluetoothIOppTransferFileHolder::Unmarshalling(raw);
+        holder = Bluetooth::BluetoothIOppTransferFileHolder::Unmarshalling(raw);
     }
     delete holder;
     delete info;
 
     FuzzedDataProvider provider(data, size);
-    BluetoothIOppTransferInformation writtenInfo;
+    Bluetooth::BluetoothIOppTransferInformation writtenInfo;
     FillTransferInfo(provider, writtenInfo);
     MessageParcel infoParcel;
     if (writtenInfo.Marshalling(infoParcel) && infoParcel.RewindRead(0)) {
-        BluetoothIOppTransferInformation *parsedInfo = BluetoothIOppTransferInformation::Unmarshalling(infoParcel);
+        Bluetooth::BluetoothIOppTransferInformation *parsedInfo = Bluetooth::BluetoothIOppTransferInformation::Unmarshalling(infoParcel);
         delete parsedInfo;
     }
-    BluetoothIOppTransferFileHolder writtenHolder;
+    Bluetooth::BluetoothIOppTransferFileHolder writtenHolder;
     FillFileHolder(provider, writtenHolder);
     MessageParcel holderParcel;
     if (writtenHolder.Marshalling(holderParcel) && holderParcel.RewindRead(0)) {
-        BluetoothIOppTransferFileHolder *parsedHolder = BluetoothIOppTransferFileHolder::Unmarshalling(holderParcel);
+        Bluetooth::BluetoothIOppTransferFileHolder *parsedHolder = Bluetooth::BluetoothIOppTransferFileHolder::Unmarshalling(holderParcel);
         delete parsedHolder;
     }
 }
@@ -283,7 +283,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
         return false;
     }
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_OPP, ThreadUtil::NOT_SWITCH_THREAD);
-    PermissionManager::SetAllGranted();
+    Bluetooth::PermissionManager::SetAllGranted();
     FuzzedDataProvider provider(data, size);
     DriveTransferBasics(provider);
     DriveTransferStates(provider);
