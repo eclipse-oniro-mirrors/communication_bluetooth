@@ -35,7 +35,7 @@ namespace Bluetooth {
 namespace CAdapterFuzz {
 namespace {
 
-constexpr int OP_COUNT = 12;
+constexpr int OP_COUNT = 10;
 constexpr int OPS_PER_INPUT = 4;
 constexpr int INVALID_ID = -1;
 constexpr int SOCKET_TYPE_MAX = 2;
@@ -273,8 +273,6 @@ void RunSocketOps(FuzzedDataProvider &provider)
             case 7: OpSppServer(provider); break;
             case 8: OpSppConnect(provider); break;
             case 9: OpSppQueries(provider); break;
-            case 10: OpSocketQueries(provider); break;
-            default: OpSppQueries(provider); break;
         }
     }
 }

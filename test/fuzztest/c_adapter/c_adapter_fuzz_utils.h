@@ -55,7 +55,6 @@ constexpr int MAX_CHARACTERISTIC_VALUE_LEN = 64;
 constexpr int MAX_SCAN_UUID_LEN = UUID_STRING_SIZE;
 constexpr int MAX_DURATION = 0xFFFF;
 constexpr int MAX_INTERVAL = 0xFFFF;
-constexpr int MAX_WINDOW = 0xFFFF;
 constexpr int MAX_CHANNEL_MAP = 0x07;
 constexpr int INVALID_UUID_LEN_SHORT = 2;
 // Scan filter field lengths; every length stays inside the matching storage array.
@@ -79,6 +78,8 @@ void RegisterAllCallbacks();
 void UnregisterAllCallbacks();
 int32_t CurrentScannerId();
 int32_t LastRegisteredServerId();
+void SetPartialAdvIdReport(bool partial);
+void ExerciseAdvHelpersOnce();
 void ClearAdvState();
 
 std::string MakeUuidString(FuzzedDataProvider &provider);

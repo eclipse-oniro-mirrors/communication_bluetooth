@@ -34,7 +34,7 @@ namespace Bluetooth {
 namespace CAdapterFuzz {
 namespace {
 
-constexpr int OP_COUNT = 14;
+constexpr int OP_COUNT = 12;
 constexpr int OPS_PER_INPUT = 4;
 constexpr int ADV_ID_LIMIT = MAX_BLE_ADV_NUM;
 constexpr int INVALID_ADV_ID = -1;
@@ -50,7 +50,6 @@ constexpr int SEND_DATA_TYPE_MAX = 4;
 constexpr int SECURITY_MODE_MAX = 3;
 constexpr int MAC_ADDR_LEN = 6;
 constexpr size_t RPA_POOL_SIZE = 4;
-bool g_timerRegistered = false;
 
 const uint8_t RPA_ADDR_POOL[RPA_POOL_SIZE][BD_ADDR_LEN] = {
     {0x41, 0x11, 0x22, 0x33, 0x44, 0x55},
@@ -134,12 +133,14 @@ void FuzzStartAdvWithAddr(FuzzedDataProvider &provider)
     FillAdvParams(provider, params);
     AdvOwnAddrParams ownAddr {};
     FillOwnAddr(provider, ownAddr);
-    if (!provider.ConsumeBool()) {
-        ownAddr.addrType = static_cast<BleAddrType>(0);
-    }
     int advId = INVALID_ADV_ID;
     int ret = BleStartAdvWithAddr(&advId, &rawData, &params, &ownAddr);
-    HILOGI("BleStartAdvWithAddr ret: %{public}d advId: %{public}d", ret, advId);
+    AdvOwnAddrParams invalidAddr = ownAddr;
+    invalidAddr.addrType = static_cast<BleAddrType>(0);
+    int invalidAdvId = INVALID_ADV_ID;
+    int invalidRet = BleStartAdvWithAddr(&invalidAdvId, &rawData, &params, &invalidAddr);
+    HILOGI("BleStartAdvWithAddr ret: %{public}d advId: %{public}d invalid: %{public}d",
+        ret, advId, invalidRet);
 }
 
 void FuzzLegacyScan(FuzzedDataProvider &provider)
@@ -220,37 +221,6 @@ void FuzzLpSendData(FuzzedDataProvider &provider)
     HILOGI("SendParamsToLpDevice ret: %{public}d null: %{public}d", ret, nullRet);
 }
 
-void FuzzAdvHandles(void)
-{
-    // These helpers touch g_bleAdvCallbacks without g_advMutex; only safe while no
-    // advertising queue task can be in flight.
-    if (IsBleEnabled()) {
-        return;
-    }
-    int allocated = INVALID_ADV_ID;
-    for (int i = 0; i < ADV_ID_LIMIT; i++) {
-        allocated = AllocateAdvHandle();
-    }
-    CheckAdvIdInUse();
-    int reused = CheckAndAllocateAdvHandle();
-    HILOGI("AllocateAdvHandle: %{public}d CheckAndAllocateAdvHandle: %{public}d", allocated, reused);
-}
-
-void FuzzAdvTimer(FuzzedDataProvider &provider)
-{
-    // The 15-minute timer is never unregistered by these helpers, so register at most one
-    // per process and only while no advertiser queue exists.
-    if (g_timerRegistered || IsBleEnabled()) {
-        return;
-    }
-    g_timerRegistered = true;
-    AdvOwnAddrParams ownAddr {};
-    FillOwnAddr(provider, ownAddr);
-    int handle = provider.ConsumeIntegralInRange<int>(0, ADV_HANDLE_LIMIT - 1);
-    bool ret = StartAdvAddrTimer(handle, &ownAddr);
-    HILOGI("StartAdvAddrTimer handle: %{public}d ret: %{public}d", handle, ret);
-}
-
 void FuzzLegacyGatt(FuzzedDataProvider &provider)
 {
     BleAdvParams params {};
@@ -297,9 +267,7 @@ void RunOps(FuzzedDataProvider &provider)
             case 8: FuzzScanEx(provider); break;
             case 9: FuzzLpDeviceParam(provider); break;
             case 10: FuzzLpDeviceSync(provider); break;
-            case 11: FuzzLpSendData(provider); break;
-            case 12: FuzzAdvHandles(); break;
-            default: FuzzAdvTimer(provider); break;
+            default: FuzzLpSendData(provider); break;
         }
     }
 }
@@ -310,6 +278,7 @@ void RunOps(FuzzedDataProvider &provider)
 
 extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
 {
+    OHOS::Bluetooth::CAdapterFuzz::ExerciseAdvHelpersOnce();
     OHOS::Bluetooth::CAdapterFuzz::Initialize(true);
     return 0;
 }

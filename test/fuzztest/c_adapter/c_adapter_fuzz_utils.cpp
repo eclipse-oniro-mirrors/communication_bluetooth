@@ -96,9 +96,8 @@ BtSocketConnectionCallback g_socketCallbacks {};
 BleScanCallbacks g_scanCallbacks {};
 bool g_gapRegistered = false;
 int32_t g_registeredServerId = -1;
-int g_reachMaxCallCount = 0;
+bool g_partialAdvIdReport = false;
 constexpr int ADV_IDS_PARTIAL = MAX_BLE_ADV_NUM / 2;
-constexpr int REACH_MAX_ALTERNATE = 2;
 int g_chainDepth = 0;
 int32_t g_scannerId = -1;
 
@@ -169,10 +168,10 @@ void OnAdvIdReachMax(int *buffer, int maxBufferSize, int *bufferSize)
     if (buffer == nullptr || bufferSize == nullptr || maxBufferSize <= 0) {
         return;
     }
-    // Alternate between "all ids in use" and a partial list so CheckAdvIdInUse covers
-    // both the reach-max return and the stale-slot clearing loop.
-    int reported = (g_reachMaxCallCount % REACH_MAX_ALTERNATE == 0) ? maxBufferSize : ADV_IDS_PARTIAL;
-    g_reachMaxCallCount++;
+    // Report every slot as in-use by default: lying to CheckAdvIdInUse would make the
+    // product orphan live advertisements. The partial list is only enabled around the
+    // driver's own handle-table exercise, where the slots hold driver-owned callbacks.
+    int reported = g_partialAdvIdReport ? ADV_IDS_PARTIAL : maxBufferSize;
     if (reported > maxBufferSize) {
         reported = maxBufferSize;
     }
@@ -645,6 +644,38 @@ int32_t CurrentScannerId()
 int32_t LastRegisteredServerId()
 {
     return g_registeredServerId;
+}
+
+void SetPartialAdvIdReport(bool partial)
+{
+    g_partialAdvIdReport = partial;
+}
+
+void ExerciseAdvHelpersOnce()
+{
+    // Runs before the radio is enabled: no adv queue task can exist yet, which is the only
+    // state in which the unlocked adv-handle helpers are safe to call directly.
+    AdvOwnAddrParams ownAddr {};
+    const uint8_t rpaAddr[BD_ADDR_LEN] = {RPA_ADDR_TOP_NIBBLE_VALUE, 0x11, 0x22, 0x33, 0x44, 0x55};
+    for (size_t i = 0; i < BD_ADDR_LEN; i++) {
+        ownAddr.addr[i] = rpaAddr[i];
+    }
+    ownAddr.addrType = BLE_ADDR_RANDOM;
+    InitAllCallbacks();
+    int registerRet = BleGattRegisterCallbacks(&g_gattCallbacks);
+    HILOGI("adv helpers register gatt callbacks ret: %{public}d", registerRet);
+    int allocated = -1;
+    for (int i = 0; i < MAX_BLE_ADV_NUM; i++) {
+        allocated = AllocateAdvHandle();
+    }
+    SetPartialAdvIdReport(true);
+    CheckAdvIdInUse();
+    int reused = CheckAndAllocateAdvHandle();
+    SetPartialAdvIdReport(false);
+    bool timerRet = StartAdvAddrTimer(0, &ownAddr);
+    ClearGlobalResource();
+    HILOGI("adv helpers allocated: %{public}d reused: %{public}d timer: %{public}d",
+        allocated, reused, timerRet);
 }
 
 void ClearAdvState()

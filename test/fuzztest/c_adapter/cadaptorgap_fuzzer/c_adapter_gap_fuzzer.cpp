@@ -33,7 +33,7 @@ namespace Bluetooth {
 namespace CAdapterFuzz {
 namespace {
 
-constexpr int OP_COUNT = 8;
+constexpr int OP_COUNT = 7;
 constexpr int OPS_PER_INPUT = 3;
 constexpr int TRANSPORT_MAX = 3;
 constexpr int SCAN_MODE_MAX = 5;
@@ -138,7 +138,6 @@ void RunGapOps(FuzzedDataProvider &provider)
             case 4: OpPairReply(provider); break;
             case 5: OpFastScan(provider); break;
             case 6: OpVlink(provider); break;
-            default: OpPairReply(provider); break;
         }
     }
 }
