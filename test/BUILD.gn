@@ -85,6 +85,7 @@ group("fuzz_test") {
     "fuzztest/avsync:fuzztest",
     "fuzztest/ble:fuzztest",
     "fuzztest/btchr:fuzztest",
+    "fuzztest/c_adapter:fuzztest",
     "fuzztest/common:fuzztest",
     "fuzztest/gatt:fuzztest",
     "fuzztest/hfp_ag:fuzztest",
