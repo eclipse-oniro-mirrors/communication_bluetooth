@@ -889,14 +889,7 @@ bool ClassicAdapter::RemovePair(int32_t transport, const RawAddress &device)
 
 bool ClassicAdapter::RemovePairInner(int32_t transport, const RawAddress &device) const
 {
-    int32_t prePairState = remoteDeviceProperties_->GetPairState(device);
     if (!remoteDeviceProperties_->RemovePair(device)) {
-        int32_t postPairState = remoteDeviceProperties_->GetPairState(device);
-        if ((prePairState == PAIR_PAIRED && postPairState != PAIR_PAIRED) ||
-            (prePairState != PAIR_PAIRED && postPairState == PAIR_NONE)) {
-            std::vector<RawAddress> removedDevices {device};
-            AdapterManager::GetInstance()->OnPairDevicesRemoved(removedDevices);
-        }
         return false;
     }
     if (transport == BT_TRANSPORT_NONE) {
@@ -2075,11 +2068,6 @@ int32_t ClassicAdapter::FactoryReset()
     int status = hal_util_load_bt_library(&btInterface);
     CHECK_AND_RETURN_LOG_RET(status == BT_NO_ERROR,
         BT_ERR_INTERNAL_ERROR, "[ClassicAdapter] Failed to open the Bluetooth module");
-    std::vector<RawAddress> pairedDevices = GetPairedDevices();
-    for (const auto &device : pairedDevices) {
-        IAdapterManager::GetInstance()->AbortCancelPairDialog(
-            device.GetAddress(), BT_ERR_UNPAIRED_DEVICE);
-    }
     int ret = btInterface->config_clear();
     CHECK_AND_RETURN_LOG_RET(ret == BT_STATUS_SUCCESS, BT_ERR_INTERNAL_ERROR, "clear config failed");
     return BT_NO_ERROR;

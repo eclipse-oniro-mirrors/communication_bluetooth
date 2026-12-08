@@ -84,11 +84,10 @@ public:
     /**
      * @brief Begin a cancel pair dialog session.
      *
-     * @param address The paired device address.
      * @return Returns true if the session starts; false if another session is in progress.
      * @since 26
      */
-    bool BeginCancelPairDialog(const std::string &address);
+    bool BeginCancelPairDialog(void);
 
     /**
      * @brief End the current cancel pair dialog session.
@@ -96,16 +95,6 @@ public:
      * @since 26
      */
     void EndCancelPairDialog(void);
-
-    /**
-     * @brief Abort the current cancel pair dialog session when the device is
-     *        unpaired by another path.
-     *
-     * @param address The paired device address.
-     * @param result The result to return to the waiting caller.
-     * @since 26
-     */
-    void AbortCancelPairDialog(const std::string &address, int32_t result);
 
     bool GetIsDialogResultReceived(void);
     void IsDialogResultReceived(bool isDialogResult);
@@ -123,9 +112,6 @@ private:
     bool isCancelPairDialogResultReceived_ = false;
     bool cancelPairDialogResult_ = false;
     bool cancelPairDialogInProgress_ = false;
-    std::string pendingCancelPairAddress_ {};
-    int32_t abortResult_ = 0;
-    bool abortResultValid_ = false;
 
     static constexpr int32_t DIALOG_RESULT_DELAY_MS = 10000;
     static constexpr int32_t CANCEL_PAIR_DIALOG_RESULT_DELAY_MS = 30000;

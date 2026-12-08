@@ -1874,6 +1874,11 @@ static int32_t RequestThirdPartyCancelPairDialog(const RawAddress &realAddr)
     int32_t dialogRet = IAdapterManager::GetInstance()->RequestCancelPairDialogResult(realAddr);
     if (dialogRet != BT_NO_ERROR) {
         HILOGI("cancel pair dialog not confirmed, ret: %{public}d", dialogRet);
+        if ((dialogRet == BT_ERR_DIALOG_FOR_USER_REFUSE ||
+             dialogRet == BT_ERR_DIALOG_FOR_USER_NOT_RESPOND) &&
+            !IsDevicePaired(realAddr)) {
+            return BT_ERR_UNPAIRED_DEVICE;
+        }
         return dialogRet;
     }
     if (!IsDevicePaired(realAddr)) {
@@ -1914,8 +1919,6 @@ static int32_t RemovePairForSystem(int32_t transport, const RawAddress &realAddr
     if (!classicService->RemovePair(transport, realAddr)) {
         return BT_ERR_INTERNAL_ERROR;
     }
-    IAdapterManager::GetInstance()->AbortCancelPairDialog(
-        realAddr.GetAddress(), BT_ERR_UNPAIRED_DEVICE);
     WriteRemovePairEvent(realAddr);
     return BT_NO_ERROR;
 }

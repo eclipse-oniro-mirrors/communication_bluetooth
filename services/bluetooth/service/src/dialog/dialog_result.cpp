@@ -112,10 +112,6 @@ int32_t DialogResult::HandleCancelPairDialogResult(void)
     WaitCancelPairDialogResultComplete();
     std::string callingName = PermissionManager::GetCallingName();
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
-    if (abortResultValid_) {
-        HILOGI("[DialogResult] cancel pair dialog aborted, result: %{public}d", abortResult_);
-        return abortResult_;
-    }
     if (!isCancelPairDialogResultReceived_) {
         HILOGI("[DialogResult] No cancel pair dialog result within %{public}d milliseconds",
             CANCEL_PAIR_DIALOG_RESULT_DELAY_MS);
@@ -150,7 +146,7 @@ void DialogResult::WaitCancelPairDialogResultComplete(void)
     }
 }
 
-bool DialogResult::BeginCancelPairDialog(const std::string &address)
+bool DialogResult::BeginCancelPairDialog(void)
 {
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
     if (cancelPairDialogInProgress_) {
@@ -158,11 +154,8 @@ bool DialogResult::BeginCancelPairDialog(const std::string &address)
         return false;
     }
     cancelPairDialogInProgress_ = true;
-    pendingCancelPairAddress_ = address;
     isCancelPairDialogResultReceived_ = false;
     cancelPairDialogResult_ = false;
-    abortResult_ = 0;
-    abortResultValid_ = false;
     return true;
 }
 
@@ -170,21 +163,6 @@ void DialogResult::EndCancelPairDialog(void)
 {
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
     cancelPairDialogInProgress_ = false;
-    pendingCancelPairAddress_.clear();
-}
-
-void DialogResult::AbortCancelPairDialog(const std::string &address, int32_t result)
-{
-    std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
-    if (!cancelPairDialogInProgress_ || pendingCancelPairAddress_ != address) {
-        return;
-    }
-    HILOGI("[DialogResult] abort cancel pair dialog, result: %{public}d", result);
-    abortResult_ = result;
-    abortResultValid_ = true;
-    isCancelPairDialogResultReceived_ = true;
-    cancelPairDialogResult_ = false;
-    cancelPairDialogConditionVariable_.notify_all();
 }
 
 bool DialogResult::GetIsDialogResultReceived(void)

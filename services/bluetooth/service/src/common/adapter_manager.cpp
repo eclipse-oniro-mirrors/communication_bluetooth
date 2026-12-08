@@ -910,7 +910,7 @@ int32_t AdapterManager::NotifyDialogResult(uint32_t dialogType, bool dialogResul
 
 int32_t AdapterManager::RequestCancelPairDialogResult(const RawAddress &device)
 {
-    if (!dialogResult_->BeginCancelPairDialog(device.GetAddress())) {
+    if (!dialogResult_->BeginCancelPairDialog()) {
         HILOGW("[ADAPTER_MANAGER]cancel pair dialog is already in progress");
         return BT_ERR_CANCEL_PAIR_BUSY;
     }
@@ -933,11 +933,6 @@ int32_t AdapterManager::RequestCancelPairDialogResult(const RawAddress &device)
 void AdapterManager::EndCancelPairDialog(void)
 {
     dialogResult_->EndCancelPairDialog();
-}
-
-void AdapterManager::AbortCancelPairDialog(const std::string &address, int32_t result)
-{
-    dialogResult_->AbortCancelPairDialog(address, result);
 }
 
 void AdapterManager::impl::ThirdpartyAppBeginOperateBluetoothSwitch(const std::string &callingName)
@@ -1522,11 +1517,6 @@ void AdapterManager::OnProfileServicesDisableComplete(const BTTransport transpor
 
 void AdapterManager::OnPairDevicesRemoved(const std::vector<RawAddress> &devices) const
 {
-    if (dialogResult_ != nullptr) {
-        for (const auto &device : devices) {
-            dialogResult_->AbortCancelPairDialog(device.GetAddress(), BT_ERR_UNPAIRED_DEVICE);
-        }
-    }
     DoInAdapterManagerThread([this, devices] {this->RemoveDeviceProfileConfig(devices);});
 }
 
