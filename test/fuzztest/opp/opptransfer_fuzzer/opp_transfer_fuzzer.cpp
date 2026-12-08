@@ -264,14 +264,16 @@ void DriveTransferParcel(const uint8_t *data, size_t size)
     FillTransferInfo(provider, writtenInfo);
     MessageParcel infoParcel;
     if (writtenInfo.Marshalling(infoParcel) && infoParcel.RewindRead(0)) {
-        Bluetooth::BluetoothIOppTransferInformation *parsedInfo = Bluetooth::BluetoothIOppTransferInformation::Unmarshalling(infoParcel);
+        Bluetooth::BluetoothIOppTransferInformation *parsedInfo =
+            Bluetooth::BluetoothIOppTransferInformation::Unmarshalling(infoParcel);
         delete parsedInfo;
     }
     Bluetooth::BluetoothIOppTransferFileHolder writtenHolder;
     FillFileHolder(provider, writtenHolder);
     MessageParcel holderParcel;
     if (writtenHolder.Marshalling(holderParcel) && holderParcel.RewindRead(0)) {
-        Bluetooth::BluetoothIOppTransferFileHolder *parsedHolder = Bluetooth::BluetoothIOppTransferFileHolder::Unmarshalling(holderParcel);
+        Bluetooth::BluetoothIOppTransferFileHolder *parsedHolder =
+            Bluetooth::BluetoothIOppTransferFileHolder::Unmarshalling(holderParcel);
         delete parsedHolder;
     }
 }

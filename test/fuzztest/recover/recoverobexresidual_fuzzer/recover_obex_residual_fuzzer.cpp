@@ -73,6 +73,9 @@ constexpr int FUZZ_ERR_TIMES_THRESHOLD = 10;
 constexpr int FUZZ_MAX_SOCKET_MODES = 3;
 constexpr int32_t FUZZ_MIN_LATENCY = -5;
 constexpr int32_t FUZZ_MAX_PSM = 0xFFFF;
+constexpr const char *FUZZ_LATENCY_JSON =
+    "[{\"latencyBase\":[{\"latencyMs\":10,\"deviceName\":\"dev\"},{\"latencyMs\":20,\"modelId\":\"model\"},"
+    "{\"latencyMs\":30,\"newModelId\":\"new\"}]}]";
 constexpr int FUZZ_PSM_CASE_STATIC = 1;
 constexpr int FUZZ_PSM_CASE_DYNAMIC = 2;
 constexpr int32_t FUZZ_STATIC_PSM = 1;
@@ -302,9 +305,7 @@ void DriveParseLatencyConfig(FuzzedDataProvider &provider)
     (void)manager.ParseLatencyConfig(array);
     cJSON_Delete(array);
 
-    cJSON *valid = cJSON_Parse(
-        "[{\"latencyBase\":[{\"latencyMs\":10,\"deviceName\":\"dev\"},{\"latencyMs\":20,\"modelId\":\"model\"},"
-        "{\"latencyMs\":30,\"newModelId\":\"new\"}]}]");
+    cJSON *valid = cJSON_Parse(FUZZ_LATENCY_JSON);
     if (valid != nullptr) {
         (void)manager.ParseLatencyConfig(valid);
         cJSON_Delete(valid);
