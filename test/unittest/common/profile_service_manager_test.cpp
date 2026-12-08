@@ -85,6 +85,7 @@ HWTEST_F(ProfileServiceManagerTest, profile_service_manager_test_002, TestSize.L
     HILOGI("profile_service_manager_test_002 enter");
     profileServiceManager.CreateClassicProfileServices();
     EXPECT_EQ(profileServiceManager.GetProfileServicesConnectState(), BTConnectState::DISCONNECTED);
+    EXPECT_NE(profileServiceManager.GetProfileService("HfpHfService"), nullptr);
     HILOGI("profile_service_manager_test_002 end");
 }
 
