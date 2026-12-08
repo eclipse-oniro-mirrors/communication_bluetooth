@@ -242,8 +242,6 @@ public:
     };
 
 private:
-    // 统一加锁读取当前激活设备地址，避免跨线程读写 activeAddress_ 产生数据竞争
-    std::string GetActiveAddress();
     // 按本耳机上播放的应用 uid 下发按键对应的控制命令；返回 false 表示需要调用方退化原有流程
     bool TrySendKeyEventByUid(uint8_t key, const std::string &macAddress);
     void RegisterAvSessionListener();
@@ -925,12 +923,6 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
     activeAddress_ = rawAddr.GetAddress();
 }
 
-std::string AvrcpMediaInterfaceImpl::impl::GetActiveAddress()
-{
-    std::lock_guard<std::mutex> lock(activeAddrLock_);
-    return activeAddress_;
-}
-
 bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std::string &macAddress)
 {
     // 只处理有对应播控命令的按键，其余按键退化到原有流程
@@ -1028,9 +1020,8 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
         lastPauseSessionId_ = avSessionController_->GetSessionId();
     }
     // 优先按本耳机上播放的应用 uid 下发控制命令，uid 为空或接口异常时退化到原有流程
-    std::string activeAddr = GetActiveAddress();
-    if (TrySendKeyEventByUid(key, activeAddr)) {
-        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddr));
+    if (TrySendKeyEventByUid(key, activeAddress_)) {
+        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
         return;
     }
     if (key == AVRC_ID_PLAY && avSessionController_->GetSessionId().compare(lastPauseSessionId_) != 0) {
@@ -1945,9 +1936,8 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
         return;
     }
     // 优先按本耳机上播放的应用 uid 下发控制命令，uid 为空或接口异常时退化到系统按键事件
-    std::string activeAddr = GetActiveAddress();
-    if (TrySendKeyEventByUid(key, activeAddr)) {
-        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddr));
+    if (TrySendKeyEventByUid(key, activeAddress_)) {
+        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
         return;
     }
     auto keyEvent = OHOS::MMI::KeyEvent::Create();
