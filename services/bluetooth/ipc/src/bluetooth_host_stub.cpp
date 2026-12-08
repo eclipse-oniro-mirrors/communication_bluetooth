@@ -207,11 +207,9 @@ BluetoothHostStub::BluetoothHostStub()
 BluetoothHostStub::~BluetoothHostStub()
 {}
 
-namespace {
-constexpr uint32_t REMOVE_PAIR_HICOLLIE_TIMEOUT_SECOND = 60;
+static constexpr uint32_t REMOVE_PAIR_HICOLLIE_TIMEOUT_SECOND = 60;
 static_assert(REMOVE_PAIR_HICOLLIE_TIMEOUT_SECOND > 30,
     "RemovePair watchdog must cover the 30s dialog wait");
-}  // namespace
 
 int32_t BluetoothHostStub::OnRemoteRequest(
     uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option)
