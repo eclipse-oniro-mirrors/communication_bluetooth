@@ -158,6 +158,18 @@ public:
         return -1;
     }
 
+    int RegisterConnectionObserver(const std::string &, const Uuid &,
+        std::shared_ptr<IBtClientSocketCallback>) override
+    {
+        return 0;
+    }
+
+    int UnregisterConnectionObserver(const std::string &, const Uuid &,
+        std::shared_ptr<IBtClientSocketCallback>) override
+    {
+        return 0;
+    }
+
     int Listen(const std::string &, const Uuid &, int, int, int channel) override
     {
         if (g_listenState.fail) {
