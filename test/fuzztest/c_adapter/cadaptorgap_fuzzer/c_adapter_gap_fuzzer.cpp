@@ -1,4 +1,4 @@
-/*
+/**
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 
 #include "c_adapter_fuzz_utils.h"
 #include "bluetooth_log.h"
@@ -128,17 +129,19 @@ void OpVlink(FuzzedDataProvider &provider)
 
 void RunGapOps(FuzzedDataProvider &provider)
 {
+    using OpHandler = std::function<void(FuzzedDataProvider &)>;
+    const std::array<OpHandler, OP_COUNT> ops = {
+        [](FuzzedDataProvider &) { OpRadioState(); },
+        [](FuzzedDataProvider &p) { OpLocalAddr(p); },
+        [](FuzzedDataProvider &p) { OpLocalName(p); },
+        [](FuzzedDataProvider &p) { OpScanMode(p); },
+        [](FuzzedDataProvider &p) { OpPairReply(p); },
+        [](FuzzedDataProvider &p) { OpFastScan(p); },
+        [](FuzzedDataProvider &p) { OpVlink(p); },
+    };
     int first = provider.ConsumeIntegralInRange<int>(0, OP_COUNT - 1);
     for (int i = 0; i < OPS_PER_INPUT; i++) {
-        switch ((first + i) % OP_COUNT) {
-            case 0: OpRadioState(); break;
-            case 1: OpLocalAddr(provider); break;
-            case 2: OpLocalName(provider); break;
-            case 3: OpScanMode(provider); break;
-            case 4: OpPairReply(provider); break;
-            case 5: OpFastScan(provider); break;
-            case 6: OpVlink(provider); break;
-        }
+        ops[(first + i) % OP_COUNT](provider);
     }
 }
 

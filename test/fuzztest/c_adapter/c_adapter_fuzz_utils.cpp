@@ -1,4 +1,4 @@
-/*
+/**
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -547,9 +547,10 @@ void InitAllCallbacks()
     g_scanCallbacks.lpDeviceInfoCb = OnLpDeviceInfo;
 }
 
-void FillBytes(FuzzedDataProvider &provider, unsigned char *dest, size_t maxLen, size_t &outLen)
+template <size_t N>
+void FillBytes(FuzzedDataProvider &provider, std::array<unsigned char, N> &dest, size_t &outLen)
 {
-    size_t len = provider.ConsumeIntegralInRange<size_t>(0, maxLen);
+    size_t len = provider.ConsumeIntegralInRange<size_t>(0, N);
     auto bytes = provider.ConsumeBytes<unsigned char>(len);
     outLen = bytes.size();
     for (size_t i = 0; i < outLen; i++) {
@@ -805,7 +806,7 @@ void FillFilterServiceData(FuzzedDataProvider &provider, ScanFilterStorage &stor
         return;
     }
     size_t dataLen = 0;
-    FillBytes(provider, storage.serviceDatas[index].data(), SCAN_DATA_LEN, dataLen);
+    FillBytes(provider, storage.serviceDatas[index], dataLen);
     filter.serviceData = storage.serviceDatas[index].data();
     filter.serviceDataLength = static_cast<unsigned int>(dataLen);
     if (!provider.ConsumeBool()) {
@@ -813,7 +814,7 @@ void FillFilterServiceData(FuzzedDataProvider &provider, ScanFilterStorage &stor
         return;
     }
     size_t maskLen = 0;
-    FillBytes(provider, storage.serviceDataMasks[index].data(), SCAN_DATA_LEN, maskLen);
+    FillBytes(provider, storage.serviceDataMasks[index], maskLen);
     filter.serviceDataMask = storage.serviceDataMasks[index].data();
 }
 
@@ -828,14 +829,14 @@ void FillFilterManufactureData(FuzzedDataProvider &provider, ScanFilterStorage &
         return;
     }
     size_t dataLen = 0;
-    FillBytes(provider, storage.manufactureDatas[index].data(), SCAN_DATA_LEN, dataLen);
+    FillBytes(provider, storage.manufactureDatas[index], dataLen);
     filter.manufactureData = storage.manufactureDatas[index].data();
     filter.manufactureDataLength = static_cast<unsigned int>(dataLen);
     if (!provider.ConsumeBool()) {
         filter.manufactureDataMask = nullptr;
     } else {
         size_t maskLen = 0;
-        FillBytes(provider, storage.manufactureDataMasks[index].data(), SCAN_DATA_LEN, maskLen);
+        FillBytes(provider, storage.manufactureDataMasks[index], maskLen);
         filter.manufactureDataMask = storage.manufactureDataMasks[index].data();
     }
     filter.manufactureId = provider.ConsumeIntegral<uint16_t>();
@@ -846,9 +847,11 @@ void FillScanFilters(FuzzedDataProvider &provider, ScanFilterStorage &storage)
     storage.count = provider.ConsumeIntegralInRange<uint32_t>(0, MAX_FILTER_COUNT);
     for (uint32_t i = 0; i < storage.count; i++) {
         BleScanNativeFilter &filter = storage.filters[i];
-        filter.address = provider.ConsumeBool() ?
-            const_cast<char *>(ADDRESS_POOL[i % ADDRESS_POOL_INDEX_MAX]) : nullptr;
-        filter.deviceName = provider.ConsumeBool() ? const_cast<char *>(FILTER_NAME) : nullptr;
+        std::copy(ADDRESS_POOL[i % ADDRESS_POOL_INDEX_MAX], ADDRESS_POOL[i % ADDRESS_POOL_INDEX_MAX] + ADDR_STRING_LEN,
+            storage.addresses[i].begin());
+        std::copy(FILTER_NAME, FILTER_NAME + FILTER_NAME_LEN, storage.name.begin());
+        filter.address = provider.ConsumeBool() ? storage.addresses[i].data() : nullptr;
+        filter.deviceName = provider.ConsumeBool() ? storage.name.data() : nullptr;
         FillFilterUuid(provider, storage, i, filter);
         FillFilterServiceData(provider, storage, i, filter);
         FillFilterManufactureData(provider, storage, i, filter);

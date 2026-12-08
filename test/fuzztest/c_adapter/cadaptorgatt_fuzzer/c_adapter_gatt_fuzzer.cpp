@@ -1,4 +1,4 @@
-/*
+/**
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include "c_adapter_fuzz_utils.h"
@@ -272,39 +273,26 @@ void FuzzRangingPower(FuzzedDataProvider &provider)
 
 void RunOps(FuzzedDataProvider &provider, StartedAdvs &started)
 {
+    using OpHandler = std::function<void(FuzzedDataProvider &)>;
+    const std::array<OpHandler, OP_COUNT> ops = {
+        [](FuzzedDataProvider &p) { FuzzStackInfo(p); },
+        [](FuzzedDataProvider &p) { FuzzLegacyGatt(p); },
+        [](FuzzedDataProvider &p) { FuzzRangingPower(p); },
+        [&started](FuzzedDataProvider &p) { FuzzStartAdvEx(p, started); },
+        [&started](FuzzedDataProvider &p) { FuzzStartAdvWithAddr(p, started); },
+        [](FuzzedDataProvider &p) { FuzzAdvData(p); },
+        [](FuzzedDataProvider &p) { FuzzAdvControl(p); },
+        [](FuzzedDataProvider &p) { FuzzLegacyScan(p); },
+        [](FuzzedDataProvider &p) { FuzzScanEx(p); },
+        [](FuzzedDataProvider &p) { FuzzLpDeviceParam(p); },
+        [](FuzzedDataProvider &p) { FuzzLpDeviceSync(p); },
+        [](FuzzedDataProvider &p) { FuzzLpSendData(p); },
+    };
     int first = provider.ConsumeIntegralInRange<int>(0, OP_COUNT - 1);
     for (int i = 0; i < OPS_PER_INPUT; i++) {
-        switch ((first + i) % OP_COUNT) {
-            case 0: FuzzStackInfo(provider); break;
-            case 1: FuzzLegacyGatt(provider); break;
-            case 2: FuzzRangingPower(provider); break;
-            case 3: FuzzStartAdvEx(provider, started); break;
-            case 4: FuzzStartAdvWithAddr(provider, started); break;
-            case 5: FuzzAdvData(provider); break;
-            case 6: FuzzAdvControl(provider); break;
-            case 7: FuzzLegacyScan(provider); break;
-            case 8: FuzzScanEx(provider); break;
-            case 9: FuzzLpDeviceParam(provider); break;
-            case 10: FuzzLpDeviceSync(provider); break;
-            default: FuzzLpSendData(provider); break;
-        }
+        ops[(first + i) % OP_COUNT](provider);
     }
 }
-
-}  // namespace CAdapterFuzz
-}  // namespace Bluetooth
-}  // namespace OHOS
-
-extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
-{
-    OHOS::Bluetooth::CAdapterFuzz::ExerciseAdvHelpersOnce();
-    OHOS::Bluetooth::CAdapterFuzz::Initialize(true);
-    return 0;
-}
-
-namespace OHOS {
-namespace Bluetooth {
-namespace CAdapterFuzz {
 
 bool FuzzCAdapterGatt(const uint8_t *data, size_t size)
 {
@@ -324,6 +312,13 @@ bool FuzzCAdapterGatt(const uint8_t *data, size_t size)
 }  // namespace CAdapterFuzz
 }  // namespace Bluetooth
 }  // namespace OHOS
+
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::Bluetooth::CAdapterFuzz::ExerciseAdvHelpersOnce();
+    OHOS::Bluetooth::CAdapterFuzz::Initialize(true);
+    return 0;
+}
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {

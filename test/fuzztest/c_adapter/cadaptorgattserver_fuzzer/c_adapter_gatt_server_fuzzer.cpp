@@ -1,4 +1,4 @@
-/*
+/**
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include "c_adapter_fuzz_utils.h"
@@ -206,20 +207,22 @@ void CleanupServer(int serverId)
 void RunServerOps(FuzzedDataProvider &provider)
 {
     int serverId = RegisterServer(provider);
+    using OpHandler = std::function<void(FuzzedDataProvider &)>;
+    const std::array<OpHandler, OP_COUNT> ops = {
+        [serverId](FuzzedDataProvider &p) { OpAddService(p, serverId); },
+        [serverId](FuzzedDataProvider &p) { OpAddCharacteristic(p, serverId); },
+        [serverId](FuzzedDataProvider &p) { OpAddDescriptor(p, serverId); },
+        [serverId](FuzzedDataProvider &p) { OpServiceControl(p, serverId); },
+        [serverId](FuzzedDataProvider &p) { OpSendResponse(p, serverId); },
+        [serverId](FuzzedDataProvider &p) { OpSendIndication(p, serverId); },
+        [serverId](FuzzedDataProvider &p) { OpConnectAndSecurity(p, serverId); },
+        [serverId](FuzzedDataProvider &p) { OpExtendedService(p, serverId); },
+        [](FuzzedDataProvider &p) { OpServiceControl(p, INVALID_SERVER_ID); },
+        [](FuzzedDataProvider &p) { OpAddService(p, INVALID_SERVER_ID); },
+    };
     int first = provider.ConsumeIntegralInRange<int>(0, OP_COUNT - 1);
     for (int i = 0; i < OPS_PER_INPUT; i++) {
-        switch ((first + i) % OP_COUNT) {
-            case 0: OpAddService(provider, serverId); break;
-            case 1: OpAddCharacteristic(provider, serverId); break;
-            case 2: OpAddDescriptor(provider, serverId); break;
-            case 3: OpServiceControl(provider, serverId); break;
-            case 4: OpSendResponse(provider, serverId); break;
-            case 5: OpSendIndication(provider, serverId); break;
-            case 6: OpConnectAndSecurity(provider, serverId); break;
-            case 7: OpExtendedService(provider, serverId); break;
-            case 8: OpServiceControl(provider, INVALID_SERVER_ID); break;
-            default: OpAddService(provider, INVALID_SERVER_ID); break;
-        }
+        ops[(first + i) % OP_COUNT](provider);
     }
     CleanupServer(serverId);
 }

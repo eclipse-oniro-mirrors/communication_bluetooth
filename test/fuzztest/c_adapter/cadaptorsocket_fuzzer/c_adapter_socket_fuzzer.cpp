@@ -1,4 +1,4 @@
-/*
+/**
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include "c_adapter_fuzz_utils.h"
@@ -260,20 +261,22 @@ void OpSppQueries(FuzzedDataProvider &provider)
 
 void RunSocketOps(FuzzedDataProvider &provider)
 {
+    using OpHandler = std::function<void(FuzzedDataProvider &)>;
+    const std::array<OpHandler, OP_COUNT> ops = {
+        [](FuzzedDataProvider &p) { OpServerCreate(p); },
+        [](FuzzedDataProvider &p) { OpServerCreateL2cap(p); },
+        [](FuzzedDataProvider &p) { OpConnect(p); },
+        [](FuzzedDataProvider &p) { OpConnectEx(p); },
+        [](FuzzedDataProvider &p) { OpSocketQueries(p); },
+        [](FuzzedDataProvider &p) { OpSocketIo(p); },
+        [](FuzzedDataProvider &p) { OpCocAndFastConnection(p); },
+        [](FuzzedDataProvider &p) { OpSppServer(p); },
+        [](FuzzedDataProvider &p) { OpSppConnect(p); },
+        [](FuzzedDataProvider &p) { OpSppQueries(p); },
+    };
     int first = provider.ConsumeIntegralInRange<int>(0, OP_COUNT - 1);
     for (int i = 0; i < OPS_PER_INPUT; i++) {
-        switch ((first + i) % OP_COUNT) {
-            case 0: OpServerCreate(provider); break;
-            case 1: OpServerCreateL2cap(provider); break;
-            case 2: OpConnect(provider); break;
-            case 3: OpConnectEx(provider); break;
-            case 4: OpSocketQueries(provider); break;
-            case 5: OpSocketIo(provider); break;
-            case 6: OpCocAndFastConnection(provider); break;
-            case 7: OpSppServer(provider); break;
-            case 8: OpSppConnect(provider); break;
-            case 9: OpSppQueries(provider); break;
-        }
+        ops[(first + i) % OP_COUNT](provider);
     }
 }
 

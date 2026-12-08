@@ -1,4 +1,4 @@
-/*
+/**
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -51,6 +51,7 @@ constexpr int MAX_ADV_DATA_LEN = 512;
 constexpr int MAX_FILTER_COUNT = 3;
 constexpr int MAX_ACTIVE_DEVICE_COUNT = 3;
 constexpr int MAX_SCAN_DATA_LEN = 64;
+constexpr int FILTER_NAME_LEN = 8;
 constexpr int MAX_CHARACTERISTIC_VALUE_LEN = 64;
 constexpr int MAX_SCAN_UUID_LEN = UUID_STRING_SIZE;
 constexpr int MAX_DURATION = 0xFFFF;
@@ -103,6 +104,8 @@ struct ScanFilterStorage {
     std::array<std::array<unsigned char, MAX_SCAN_DATA_LEN>, MAX_FILTER_COUNT> serviceDataMasks {};
     std::array<std::array<unsigned char, MAX_SCAN_DATA_LEN>, MAX_FILTER_COUNT> manufactureDatas {};
     std::array<std::array<unsigned char, MAX_SCAN_DATA_LEN>, MAX_FILTER_COUNT> manufactureDataMasks {};
+    std::array<std::array<char, ADDR_STRING_LEN>, MAX_FILTER_COUNT> addresses {};
+    std::array<char, FILTER_NAME_LEN> name {};
     uint32_t count = 0;
 };
 

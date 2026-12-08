@@ -1,4 +1,4 @@
-/*
+/**
  * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include "c_adapter_fuzz_utils.h"
@@ -186,20 +187,22 @@ void CleanupClient(int clientId)
 void RunClientOps(FuzzedDataProvider &provider)
 {
     int clientId = RegisterClient(provider);
+    using OpHandler = std::function<void(FuzzedDataProvider &)>;
+    const std::array<OpHandler, OP_COUNT> ops = {
+        [clientId](FuzzedDataProvider &p) { OpConnect(p, clientId); },
+        [clientId](FuzzedDataProvider &p) { OpPriorityAndFastest(p, clientId); },
+        [clientId](FuzzedDataProvider &p) { OpSearchAndGetService(p, clientId); },
+        [clientId](FuzzedDataProvider &p) { OpReadCharacteristic(p, clientId); },
+        [clientId](FuzzedDataProvider &p) { OpWriteCharacteristic(p, clientId); },
+        [clientId](FuzzedDataProvider &p) { OpDescriptor(p, clientId); },
+        [clientId](FuzzedDataProvider &p) { OpMtuAndNotify(p, clientId); },
+        [](FuzzedDataProvider &p) { OpSearchAndGetService(p, INVALID_CLIENT_ID); },
+        [](FuzzedDataProvider &p) { OpDescriptor(p, INVALID_CLIENT_ID); },
+        [](FuzzedDataProvider &p) { OpMtuAndNotify(p, INVALID_CLIENT_ID); },
+    };
     int first = provider.ConsumeIntegralInRange<int>(0, OP_COUNT - 1);
     for (int i = 0; i < OPS_PER_INPUT; i++) {
-        switch ((first + i) % OP_COUNT) {
-            case 0: OpConnect(provider, clientId); break;
-            case 1: OpPriorityAndFastest(provider, clientId); break;
-            case 2: OpSearchAndGetService(provider, clientId); break;
-            case 3: OpReadCharacteristic(provider, clientId); break;
-            case 4: OpWriteCharacteristic(provider, clientId); break;
-            case 5: OpDescriptor(provider, clientId); break;
-            case 6: OpMtuAndNotify(provider, clientId); break;
-            case 7: OpSearchAndGetService(provider, INVALID_CLIENT_ID); break;
-            case 8: OpDescriptor(provider, INVALID_CLIENT_ID); break;
-            default: OpMtuAndNotify(provider, INVALID_CLIENT_ID); break;
-        }
+        ops[(first + i) % OP_COUNT](provider);
     }
     CleanupClient(clientId);
 }
