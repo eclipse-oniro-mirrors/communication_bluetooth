@@ -67,6 +67,19 @@ void FillOwnAddr(FuzzedDataProvider &provider, AdvOwnAddrParams &ownAddr)
     ownAddr.addrType = BLE_ADDR_RANDOM;
 }
 
+struct StartedAdvs {
+    std::array<int32_t, MAX_BLE_ADV_NUM> ids {};
+    int32_t count = 0;
+
+    void Add(int32_t advId)
+    {
+        if (advId >= 0 && count < MAX_BLE_ADV_NUM) {
+            ids[count] = advId;
+            count++;
+        }
+    }
+};
+
 void FuzzStackInfo(FuzzedDataProvider &provider)
 {
     int initRet = InitBtStack();
@@ -110,7 +123,7 @@ void FuzzAdvControl(FuzzedDataProvider &provider)
     HILOGI("adv handle ret: %{public}d value: %{public}d change: %{public}d", handleRet, handle, changeRet);
 }
 
-void FuzzStartAdvEx(FuzzedDataProvider &provider)
+void FuzzStartAdvEx(FuzzedDataProvider &provider, StartedAdvs &started)
 {
     std::array<uint8_t, MAX_ADV_DATA_LEN> advStorage {};
     std::array<uint8_t, MAX_ADV_DATA_LEN> rspStorage {};
@@ -120,10 +133,13 @@ void FuzzStartAdvEx(FuzzedDataProvider &provider)
     FillAdvParams(provider, params);
     int advId = INVALID_ADV_ID;
     int ret = BleStartAdvEx(&advId, rawData, params);
+    if (ret == OHOS_BT_STATUS_SUCCESS) {
+        started.Add(advId);
+    }
     HILOGI("BleStartAdvEx ret: %{public}d advId: %{public}d", ret, advId);
 }
 
-void FuzzStartAdvWithAddr(FuzzedDataProvider &provider)
+void FuzzStartAdvWithAddr(FuzzedDataProvider &provider, StartedAdvs &started)
 {
     std::array<uint8_t, MAX_ADV_DATA_LEN> advStorage {};
     std::array<uint8_t, MAX_ADV_DATA_LEN> rspStorage {};
@@ -135,6 +151,9 @@ void FuzzStartAdvWithAddr(FuzzedDataProvider &provider)
     FillOwnAddr(provider, ownAddr);
     int advId = INVALID_ADV_ID;
     int ret = BleStartAdvWithAddr(&advId, &rawData, &params, &ownAddr);
+    if (ret == OHOS_BT_STATUS_SUCCESS) {
+        started.Add(advId);
+    }
     AdvOwnAddrParams invalidAddr = ownAddr;
     invalidAddr.addrType = static_cast<BleAddrType>(0);
     int invalidAdvId = INVALID_ADV_ID;
@@ -251,7 +270,7 @@ void FuzzRangingPower(FuzzedDataProvider &provider)
 
 }  // namespace
 
-void RunOps(FuzzedDataProvider &provider)
+void RunOps(FuzzedDataProvider &provider, StartedAdvs &started)
 {
     int first = provider.ConsumeIntegralInRange<int>(0, OP_COUNT - 1);
     for (int i = 0; i < OPS_PER_INPUT; i++) {
@@ -259,8 +278,8 @@ void RunOps(FuzzedDataProvider &provider)
             case 0: FuzzStackInfo(provider); break;
             case 1: FuzzLegacyGatt(provider); break;
             case 2: FuzzRangingPower(provider); break;
-            case 3: FuzzStartAdvEx(provider); break;
-            case 4: FuzzStartAdvWithAddr(provider); break;
+            case 3: FuzzStartAdvEx(provider, started); break;
+            case 4: FuzzStartAdvWithAddr(provider, started); break;
             case 5: FuzzAdvData(provider); break;
             case 6: FuzzAdvControl(provider); break;
             case 7: FuzzLegacyScan(provider); break;
@@ -294,8 +313,10 @@ bool FuzzCAdapterGatt(const uint8_t *data, size_t size)
     }
     FuzzedDataProvider provider(data, size);
     RegisterAllCallbacks();
-    RunOps(provider);
+    StartedAdvs started;
+    RunOps(provider, started);
     UnregisterAllCallbacks();
+    StopAdvIds(started.ids.data(), started.count);
     ClearAdvState();
     return true;
 }

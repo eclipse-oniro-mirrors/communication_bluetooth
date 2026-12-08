@@ -81,6 +81,7 @@ int32_t LastRegisteredServerId();
 void SetPartialAdvIdReport(bool partial);
 void ExerciseAdvHelpersOnce();
 void ClearAdvState();
+void StopAdvIds(const int32_t *ids, int32_t count);
 
 std::string MakeUuidString(FuzzedDataProvider &provider);
 std::string MakeInvalidUuidString(FuzzedDataProvider &provider);

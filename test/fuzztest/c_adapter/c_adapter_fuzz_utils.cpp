@@ -607,7 +607,7 @@ void Initialize(bool enableRadio)
     HILOGI("EnableBle ret: %{public}d EnableBt ret: %{public}d", bleRet, btRet);
     if (bleRet || btRet) {
         unsigned int remain = sleep(ENABLE_WAIT_SECONDS);
-    HILOGI("sleep remaining: %{public}u", remain);
+        HILOGI("sleep remaining: %{public}u", remain);
     }
 }
 
@@ -653,14 +653,8 @@ void SetPartialAdvIdReport(bool partial)
 
 void ExerciseAdvHelpersOnce()
 {
-    // Runs before the radio is enabled: no adv queue task can exist yet, which is the only
-    // state in which the unlocked adv-handle helpers are safe to call directly.
-    AdvOwnAddrParams ownAddr {};
-    const uint8_t rpaAddr[BD_ADDR_LEN] = {RPA_ADDR_TOP_NIBBLE_VALUE, 0x11, 0x22, 0x33, 0x44, 0x55};
-    for (size_t i = 0; i < BD_ADDR_LEN; i++) {
-        ownAddr.addr[i] = rpaAddr[i];
-    }
-    ownAddr.addrType = BLE_ADDR_RANDOM;
+    // At process start the advertiser queue has never been used, which is the only state in
+    // which the unlocked handle helpers are safe to call directly (the radio may already be on).
     InitAllCallbacks();
     int registerRet = BleGattRegisterCallbacks(&g_gattCallbacks);
     HILOGI("adv helpers register gatt callbacks ret: %{public}d", registerRet);
@@ -672,23 +666,28 @@ void ExerciseAdvHelpersOnce()
     CheckAdvIdInUse();
     int reused = CheckAndAllocateAdvHandle();
     SetPartialAdvIdReport(false);
-    bool timerRet = StartAdvAddrTimer(0, &ownAddr);
     ClearGlobalResource();
-    HILOGI("adv helpers allocated: %{public}d reused: %{public}d timer: %{public}d",
-        allocated, reused, timerRet);
+    HILOGI("adv helpers allocated: %{public}d reused: %{public}d", allocated, reused);
 }
 
 void ClearAdvState()
 {
-    for (int advId = 0; advId < MAX_BLE_ADV_NUM; advId++) {
-        int ret = BleStopAdv(advId);
-        HILOGD("cleanup BleStopAdv(%{public}d) ret: %{public}d", advId, ret);
-    }
-    // With the radio on, BleStopAdv only queues the stop. Clearing the callback table here
-    // would make the queued stop find a null callback and leave the advertisement running,
-    // so the table is only reset while the radio is off (no queue task can be in flight).
+    // With the radio on, the callback table must not be mass-cleared: a queued stop would
+    // find a null callback and leave the advertisement running. StopAdvIds() releases the
+    // ids this input actually started, and the table is only reset while the radio is off.
     if (!IsBleEnabled()) {
         ClearGlobalResource();
+    }
+}
+
+void StopAdvIds(const int32_t *ids, int32_t count)
+{
+    if (ids == nullptr) {
+        return;
+    }
+    for (int32_t i = 0; i < count; i++) {
+        int ret = BleStopAdv(ids[i]);
+        HILOGD("stop advId: %{public}d ret: %{public}d", ids[i], ret);
     }
 }
 
