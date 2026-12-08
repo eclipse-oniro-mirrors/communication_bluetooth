@@ -71,7 +71,6 @@ constexpr int FUZZ_DYNAMIC_PSM_BYTES = 4;
 constexpr int FUZZ_SHORT_PSM_BYTES = 2;
 constexpr int FUZZ_ERR_TIMES_THRESHOLD = 10;
 constexpr int FUZZ_MAX_SOCKET_MODES = 3;
-constexpr int FUZZ_POLL_SLOT_MIN = 0;
 constexpr int32_t FUZZ_MIN_LATENCY = -5;
 constexpr int32_t FUZZ_MAX_PSM = 0xFFFF;
 constexpr int FUZZ_PSM_CASE_STATIC = 1;
@@ -255,7 +254,7 @@ void DriveThreadPoll(FuzzedDataProvider &provider)
     }
     close(fds[1]);
     thread.AddPoll(fds[0], static_cast<int>(SocketType::TYPE_RFCOMM),
-        static_cast<unsigned int>(OBEX_SOCK_THREAD_FD_RD));
+        static_cast<int>(OBEX_SOCK_THREAD_FD_RD));
     struct pollfd pfds[MAX_POLL] = {};
     thread.PreparePollFds(pfds, MAX_POLL);
     short revents = static_cast<short>(provider.ConsumeBool() ? POLLOUT : (POLLERR | POLLHUP));
