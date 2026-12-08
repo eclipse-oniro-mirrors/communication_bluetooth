@@ -1217,7 +1217,6 @@ void ClassicAdapter::BondStateChangedInner(bt_status_t status, STACK::RawAddress
     std::shared_ptr<BluetoothDevice> remoteDevice = remoteDeviceProperties_->GetBluetoothDeviceFromMap(device);
     if (!remoteDevice) {
         HILOGE("device not exist");
-        AdapterManager::GetInstance()->OnPairDevicesRemoved({device});
         SendPairStatusChanged(ADAPTER_BREDR, device, PAIR_NONE, UNBOND_CAUSE_REMOTE_DEVICE_DOWN, UNBOND_MSG_NOT_EXIST);
         return;
     }
@@ -2602,7 +2601,6 @@ void ClassicAdapter::HandleBondStateBondNone(bt_status_t status, STACK::RawAddre
     }
     remoteDevice->SetPairedStatus(PAIR_NONE);
     ClearSavedDeviceInfo(bd_addr, device);
-    AdapterManager::GetInstance()->OnPairDevicesRemoved({device});
     SendPairStatusChanged(ADAPTER_BREDR, device, PAIR_NONE, PAIR_COMMON_BOND_CAUSE, causeMessage);
 }
 
