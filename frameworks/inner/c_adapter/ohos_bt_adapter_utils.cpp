@@ -22,7 +22,7 @@
 #include "bluetooth_log.h"
 #include "ohos_bt_def.h"
 #include "securec.h"
-#include <cstdlib>
+#include <charconv>
 #include "string"
 
 #ifdef __cplusplus
@@ -37,6 +37,9 @@ constexpr int HEADSET_SUPPORT_VLINK_PRODUCT_ID_MIN = 0x3500;
 constexpr int HEADSET_SUPPORT_VLINK_PRODUCT_ID_MAX = 0x48ff;
 constexpr int GLASSES_SUPPORT_VLINK_PRODUCT_ID_MIN = 0x1700;
 constexpr int GLASSES_SUPPORT_VLINK_PRODUCT_ID_MAX = 0x18ff;
+constexpr int HEX_BASE = 16;
+constexpr unsigned int HEX_CHARS_PER_BYTE = 2;
+constexpr unsigned int ADDRESS_CHARS_PER_BYTE = 3;
 
 void ConvertAddr(const unsigned char in[6], std::string &out)
 {
@@ -52,12 +55,16 @@ void ConvertAddr(const unsigned char in[6], std::string &out)
 void GetAddrFromString(std::string in, unsigned char out[6])
 {
     int j = 0;
-    for (unsigned int i = 0; i < in.length(); i++) {
-        if (in.at(i) != ':') {
-            out[j] = strtoul(in.substr(i, 2).c_str(), 0, 16); // 2，16 作为截取字符的开始位置或截取长度
-            i += 2; // for循环中每轮i值增加2
-            j++;
+    for (size_t i = 0; i + HEX_CHARS_PER_BYTE <= in.size() && j < OHOS_BD_ADDR_LEN;
+        i = i + ADDRESS_CHARS_PER_BYTE) {
+        uint8_t value = 0;
+        std::from_chars_result res =
+            std::from_chars(in.data() + i, in.data() + i + HEX_CHARS_PER_BYTE, value, HEX_BASE);
+        if (res.ec != std::errc{} || res.ptr != in.data() + i + HEX_CHARS_PER_BYTE) {
+            HILOGE("invalid hex char in bt address");
         }
+        out[j] = value;
+        j++;
     }
 }
 
