@@ -82,6 +82,9 @@ public:
         audioConnected.reset();
         audioDisconnecting.reset();
         HfpAgService::GetService()->bluetoothHfpInterface = nullptr;
+        stateMachine.current_ = nullptr;
+        stateMachine.preState_ = HFP_AG_STATE_DISCONNECTED;
+        stateMachine.SetTryReconnectHfp(false);
     }
 public:
     std::unique_ptr<HfpAgDisconnected> disconnectedState;
@@ -1143,6 +1146,56 @@ HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_SetTryReconnectHfp_0001, Tes
     EXPECT_FALSE(stateMachine.GetTryReconnectHfp());
 
     HILOGI("Hfp_Ag_Statemachine_SetTryReconnectHfp_0001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0004
+ * @tc.name: Dispatch
+ * @tc.desc: 断连态收到 CONNECTED 连接状态变更不得触发状态迁移
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0004, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0004 start");
+
+    const int preState = stateMachine.GetPreState();
+    HfpAgMessage stateChanged(HFP_AG_CONNECTION_STATE_CHANGED_EVT);
+    stateChanged.dev_ = address;
+    stateChanged.arg1_ = HFP_AG_STATE_CONNECTED;
+    EXPECT_TRUE(disconnectedState->Dispatch(stateChanged));
+    EXPECT_EQ(stateMachine.GetPreState(), preState);
+
+    HILOGI("Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0004 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0005
+ * @tc.name: Dispatch
+ * @tc.desc: 断连态满足重连条件时走 RETRY true 分支，并复位重连标志
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0005, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0005 start");
+
+    HfpAgInterfaceMock interface;
+    HfpAgService::GetService()->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, Connect(_)).WillRepeatedly(Return(BT_STATUS_FAIL));
+
+    std::shared_ptr<BluetoothDevice> bluetoothDevice =
+        RemoteDeviceProperties::GetInstance()->FindRemoteDevice(RawAddress(address));
+    ASSERT_NE(bluetoothDevice, nullptr);
+    bluetoothDevice->SetAclConnectState(1);
+    bluetoothDevice->SetPairedStatus(3);
+
+    stateMachine.preState_ = HFP_AG_STATE_DISCONNECTING;
+    stateMachine.SetTryReconnectHfp(true);
+
+    HfpAgMessage retry(HFP_AG_RETRY_CONNECT_EVT);
+    retry.dev_ = address;
+    EXPECT_TRUE(disconnectedState->Dispatch(retry));
+    EXPECT_FALSE(stateMachine.GetTryReconnectHfp());
+    HfpAgService::GetService()->ProcessRemoveStateMachine(address);
+
+    HILOGI("Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0005 end");
 }
 
 }  // namespace bluetooth
