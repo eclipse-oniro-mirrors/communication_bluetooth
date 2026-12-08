@@ -23,6 +23,7 @@
 #include "hfp_ag_service.h"
 #include "mock/hfp_ag_interface_mock.h"
 #include "profile_service_manager.h"
+#include "remote_device_properties.h"
 #include "thread_util.h"
 #include "btcommon/timer_manager.h"
 
@@ -419,6 +420,24 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_Connect_0001, T
     HILOGI("Hfp_Ag_Service_NonCallback_Connect_0001 end");
 }
 
+
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_CheckAndResumeSco_0001
+ * @tc.name: CheckAndResumeSco
+ * @tc.desc: 非单路 IDLE 通话不进入恢复流程；进入后 HFP 未使能则清空恢复设备
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_CheckAndResumeSco_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_CheckAndResumeSco_0001 start");
+    service_->SetResumeDevice(CALLBACK_TEST_ADDR);
+    service_->CheckAndResumeSco(0, 0, HFP_AG_CALL_STATE_IDLE);
+    EXPECT_EQ(service_->GetResumeDevice(), CALLBACK_TEST_ADDR);
+
+    service_->CheckAndResumeSco(1, 0, HFP_AG_CALL_STATE_IDLE);
+    EXPECT_EQ(service_->GetResumeDevice(), HfpAgService::NULL_ADDRESS);
+    HILOGI("Hfp_Ag_Service_NonCallback_CheckAndResumeSco_0001 end");
+}
 
 }  // namespace bluetooth
 }  // namespace OHOS
