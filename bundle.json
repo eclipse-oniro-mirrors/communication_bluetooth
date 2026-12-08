@@ -103,7 +103,6 @@
         "audio_framework",
         "av_session",
         "battery_manager",
-        "bluetooth_service",
         "bounds_checking_function",
         "bundle_framework",
         "cJSON",
