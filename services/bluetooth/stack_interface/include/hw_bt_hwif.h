@@ -351,8 +351,6 @@ typedef struct {
     void (*hwSetShareAudioStatus)(bool enable, const STACK::RawAddress &shareAddr,
         const STACK::RawAddress &activeAddr);
     bool (*hwBtifIsA2dpShareSupported)(const STACK::RawAddress &activeAddress);
-    void (*setBtFreezeApp)(int uid, bool isFreeze);
-    void (*clearBtFreezeApp)(int uid);
     bool (*hwBtifIsA2dpShortTimeShareSupported)(const STACK::RawAddress &activeAddress);
     bool (*hwBtifIsShareAudioTwsDdmSupport)(const STACK::RawAddress &shareAddr);
     void (*hwBtifTwsSetShareAudioState)(int state);
