@@ -19,9 +19,12 @@
 #include <string>
 
 #include "bluetooth_errorcode.h"
+#include "bluetooth_phone_state.h"
 #include "bluetooth_log.h"
+#include "call_statemachine.h"
 #include "hfp_ag_service.h"
 #include "mock/hfp_ag_interface_mock.h"
+#include "profile_config.h"
 #include "profile_service_manager.h"
 #include "remote_device_properties.h"
 #include "thread_util.h"
@@ -437,6 +440,72 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_CheckAndResumeS
     service_->CheckAndResumeSco(1, 0, HFP_AG_CALL_STATE_IDLE);
     EXPECT_EQ(service_->GetResumeDevice(), HfpAgService::NULL_ADDRESS);
     HILOGI("Hfp_Ag_Service_NonCallback_CheckAndResumeSco_0001 end");
+}
+
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_AtClccVirtual_0001
+ * @tc.name: AtClccCallback
+ * @tc.desc: 虚拟通话下 CLCC 请求同步返回两条 ClccResponse（通话项 + 0 号结束项）
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_AtClccVirtual_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_AtClccVirtual_0001 start");
+    ConnectToSlc();
+    InjectInterfaceMock();
+    service_->callStateMachine_ = std::make_unique<CallStateMachine>(CALLBACK_TEST_ADDR);
+    service_->isVirtualCallStarted_ = true;
+    service_->activeAddr_ = CALLBACK_TEST_ADDR;
+    EXPECT_CALL(interfaceMock_, ClccResponse(_, _, _, _, _, _, _, _)).Times(AtLeast(2));
+    service_->hfpAgServiceCallback_->AtClccCallback(&stackAddr_);
+    service_->isVirtualCallStarted_ = false;
+    service_->callStateMachine_ = nullptr;
+    HILOGI("Hfp_Ag_Service_NonCallback_AtClccVirtual_0001 end");
+}
+
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_ConnectStrategy_0002
+ * @tc.name: SetConnectStrategy
+ * @tc.desc: ProfileConfig 可加载时，允许策略可写入并读回（不改持久化为禁止，避免污染后续用例）
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_ConnectStrategy_0002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_ConnectStrategy_0002 start");
+    auto config = ProfileConfig::GetInstance();
+    ASSERT_NE(config, nullptr);
+    if (!config->Load()) {
+        GTEST_SKIP() << "profile config is not loadable on this device";
+    }
+    std::shared_ptr<BluetoothDevice> device =
+        RemoteDeviceProperties::GetInstance()->FindRemoteDevice(RawAddress(CALLBACK_TEST_ADDR));
+    ASSERT_NE(device, nullptr);
+    device->SetPairedStatus(3);
+
+    const int allowed = static_cast<int>(BTStrategyType::CONNECTION_ALLOWED);
+    (void)service_->SetConnectStrategy(RawAddress(CALLBACK_TEST_ADDR), allowed);
+    EXPECT_EQ(service_->GetConnectStrategy(RawAddress(CALLBACK_TEST_ADDR)), allowed);
+    HILOGI("Hfp_Ag_Service_NonCallback_ConnectStrategy_0002 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_PhoneStateChanged_0001
+ * @tc.name: PhoneStateChanged
+ * @tc.desc: 单路 IDLE 通话状态同步处理不崩溃，且不启动虚拟通话
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_PhoneStateChanged_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_PhoneStateChanged_0001 start");
+    ConnectToSlc();
+    Bluetooth::BluetoothPhoneState phoneState;
+    phoneState.SetActiveNum(1);
+    phoneState.SetHeldNum(0);
+    phoneState.SetCallState(HFP_AG_CALL_STATE_IDLE);
+    phoneState.SetNumber("");
+    service_->PhoneStateChanged(phoneState);
+    EXPECT_FALSE(service_->isVirtualCallStarted_);
+    EXPECT_EQ(service_->GetVirtualCallActiveNum(), 0);
+    HILOGI("Hfp_Ag_Service_NonCallback_PhoneStateChanged_0001 end");
 }
 
 }  // namespace bluetooth
