@@ -58,12 +58,16 @@ constexpr uint32_t UINT32_VECTOR_ITEM_MAX = 0xFF;
 constexpr uint32_t INT32_VALUE_POOL_SIZE = 5;
 constexpr uint32_t INT32_SUCCESS_WEIGHT = 2;
 constexpr size_t TRUNCATE_DIVISOR = 2;
+constexpr size_t BISECT_DIVISOR = 2;
+constexpr char NULL_DEVICE_PATH[] = "/dev/null";
+constexpr char ADDRESS_HEX_FORMAT[] = "%02X";
+constexpr char16_t FUZZ_EMPTY_DESCRIPTOR[] = u"ohos.ipc.FuzzEmptyRemote";
 constexpr int IPC_FUZZ_OK = 0;
 
 // Empty servant used where an interface argument or return needs a valid local IRemoteObject.
 class EmptyStub : public IPCObjectStub {
 public:
-    EmptyStub() : IPCObjectStub(u"ohos.ipc.FuzzEmptyRemote")
+    EmptyStub() : IPCObjectStub(FUZZ_EMPTY_DESCRIPTOR)
     {}
     ~EmptyStub() override = default;
     int OnRemoteRequest(uint32_t, MessageParcel &, MessageParcel &, MessageOption &) override
@@ -123,7 +127,7 @@ const ReplyEntry *FindEntry(IpcDomain domain, uint32_t code)
     size_t low = 0;
     size_t high = IPC_REPLY_TABLE_SIZE;
     while (low < high) {
-        size_t mid = (low + high) / 2;
+        size_t mid = (low + high) / BISECT_DIVISOR;
         const ReplyEntry &entry = IPC_REPLY_TABLE[mid];
         bool before = entry.domain < domain || (entry.domain == domain && entry.code < code);
         if (before) {
@@ -141,7 +145,7 @@ const ReplyEntry *FindEntry(IpcDomain domain, uint32_t code)
 
 int GetNullFd()
 {
-    static int nullFd = open("/dev/null", O_RDONLY);
+    static int nullFd = open(NULL_DEVICE_PATH, O_RDONLY);
     return nullFd;
 }
 
@@ -304,7 +308,7 @@ std::string ConsumeAddress(FuzzedDataProvider &provider)
     char buffer[ADDRESS_BYTE_COUNT * (ADDRESS_BYTE_WIDTH + 1)];
     int offset = 0;
     for (size_t i = 0; i < ADDRESS_BYTE_COUNT; ++i) {
-        offset += std::snprintf(buffer + offset, sizeof(buffer) - offset, "%02X", bytes[i]);
+        offset += std::snprintf(buffer + offset, sizeof(buffer) - offset, ADDRESS_HEX_FORMAT, bytes[i]);
         if (i + 1 < ADDRESS_BYTE_COUNT) {
             buffer[offset++] = ':';
         }
