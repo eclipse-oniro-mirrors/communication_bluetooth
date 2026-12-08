@@ -44,6 +44,16 @@ const std::string CALLBACK_TEST_ADDR = "22:33:44:55:66:77";
  * 注意：NOT_SWITCH_THREAD 下 PostTask 的 delay 参数被忽略，涉及定时器的
  * 用例必须直接调用对应的 TimeOut 方法，不能依赖延迟投递。
  */
+
+class CountingHfpAgObserver : public HfpAgServiceObserver {
+public:
+    void OnHfpStackChanged(const RawAddress &device, int action) override
+    {
+        stackChangedCount_++;
+    }
+    int stackChangedCount_ {0};
+};
+
 class HfpAgServiceCallbackCovTest : public testing::Test {
 public:
     static void SetUpTestCase()
@@ -270,5 +280,70 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_ConverterMapping_0
         HFP_AG_HF_VR_OPENED);
     HILOGI("Hfp_Ag_Service_Callback_ConverterMapping_0001 end");
 }
+
+/*
+ * @tc.number: Hfp_Ag_Service_Callback_AnswerCall_0001
+ * @tc.name: AnswerCallCallback
+ * @tc.desc: 接听回调通过观察者上报 HFP 栈变化
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_AnswerCall_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_Callback_AnswerCall_0001 start");
+    ConnectToSlc();
+    CountingHfpAgObserver observer;
+    service_->RegisterObserver(observer);
+    service_->hfpAgServiceCallback_->AnswerCallCallback(&stackAddr_);
+    EXPECT_GE(observer.stackChangedCount_, 1);
+    service_->DeregisterObserver(observer);
+    HILOGI("Hfp_Ag_Service_Callback_AnswerCall_0001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Service_Callback_VoiceRecognition_0001
+ * @tc.name: VoiceRecognitionCallback
+ * @tc.desc: VR 开启/关闭在非活跃设备上同步走错误应答
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_VoiceRecognition_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_Callback_VoiceRecognition_0001 start");
+    ConnectToSlc();
+    InjectInterfaceMock();
+    EXPECT_CALL(interfaceMock_, AtResponse(_, _, _)).Times(AtLeast(2));
+    service_->hfpAgServiceCallback_->VoiceRecognitionCallback(
+        ::bluetooth::headset::BTHF_VR_STATE_STARTED, &stackAddr_);
+    service_->hfpAgServiceCallback_->VoiceRecognitionCallback(
+        ::bluetooth::headset::BTHF_VR_STATE_STOPPED, &stackAddr_);
+    EXPECT_FALSE(service_->isVrOpened_);
+    HILOGI("Hfp_Ag_Service_Callback_VoiceRecognition_0001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Service_Callback_CoverageType_0001
+ * @tc.name: 覆盖型回调
+ * @tc.desc: 噪声抑制/WBS/BIEV/挂断/DTMF/BIA/BIND 无进程内 oracle，此处只保证事件同步处理不崩溃
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_CoverageType_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_Callback_CoverageType_0001 start");
+    ConnectToSlc();
+    InjectInterfaceMock();
+    service_->hfpAgServiceCallback_->NoiseReductionCallback(
+        ::bluetooth::headset::BTHF_NREC_START, &stackAddr_);
+    service_->hfpAgServiceCallback_->NoiseReductionCallback(
+        ::bluetooth::headset::BTHF_NREC_STOP, &stackAddr_);
+    service_->hfpAgServiceCallback_->WbsCallback(::bluetooth::headset::BTHF_WBS_NO, &stackAddr_);
+    service_->hfpAgServiceCallback_->WbsCallback(::bluetooth::headset::BTHF_WBS_YES, &stackAddr_);
+    service_->hfpAgServiceCallback_->WbsCallback(::bluetooth::headset::BTHF_WBS_SUPER, &stackAddr_);
+    service_->hfpAgServiceCallback_->AtBievCallback(
+        ::bluetooth::headset::BTHF_HF_IND_ENHANCED_DRIVER_SAFETY, 1, &stackAddr_);
+    service_->hfpAgServiceCallback_->HangupCallCallback(&stackAddr_);
+    service_->hfpAgServiceCallback_->DtmfCmdCallback('1', &stackAddr_);
+    service_->hfpAgServiceCallback_->AtBiaCallback(true, true, true, true, &stackAddr_);
+    char bindString[] = "1,1,2,3";
+    service_->hfpAgServiceCallback_->AtBindCallback(bindString, &stackAddr_);
+    EXPECT_EQ(service_->stateMachines_.count(CALLBACK_TEST_ADDR), 1u);
+    HILOGI("Hfp_Ag_Service_Callback_CoverageType_0001 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS
