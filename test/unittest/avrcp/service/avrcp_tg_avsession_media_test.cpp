@@ -444,7 +444,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToS
 
 /**
  * @tc.name: AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001
- * @tc.desc: only collect uids of running or paused renderers on split devices outputting to the specified bluetooth device
+ * @tc.desc: only collect uids of running/paused renderers on split devices
  * @tc.type: FUNC
  */
 HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001, TestSize.Level1)
