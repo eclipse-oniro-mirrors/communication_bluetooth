@@ -345,5 +345,46 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_CoverageType_0001,
     HILOGI("Hfp_Ag_Service_Callback_CoverageType_0001 end");
 }
 
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_ShutDownDone_0001
+ * @tc.name: ShutDownDone
+ * @tc.desc: 全部断开时清理状态机与标志；仍有连接时提前返回保留状态机
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_ShutDownDone_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_ShutDownDone_0001 start");
+    ConnectToSlc();
+    ASSERT_EQ(GetStateMachineState(), HFP_AG_STATE_CONNECTED);
+    service_->isStarted_ = true;
+    service_->isShuttingDown_ = true;
+    service_->ShutDownDone(false);
+    EXPECT_EQ(GetStateMachineState(), HFP_AG_STATE_CONNECTED);
+    EXPECT_TRUE(service_->isStarted_);
+
+    service_->ShutDownDone(true);
+    EXPECT_TRUE(service_->stateMachines_.empty());
+    EXPECT_FALSE(service_->isStarted_);
+    EXPECT_FALSE(service_->isShuttingDown_);
+    HILOGI("Hfp_Ag_Service_NonCallback_ShutDownDone_0001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Service_NonCallback_ScoStateChanged_0001
+ * @tc.name: ScoStateChanged
+ * @tc.desc: SCO 断开允许再次连接，SCO 连接中禁止
+ */
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_ScoStateChanged_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Service_NonCallback_ScoStateChanged_0001 start");
+    ConnectToSlc();
+    service_->ScoStateChanged(CALLBACK_TEST_ADDR, HFP_AG_AUDIO_STATE_DISCONNECTED);
+    EXPECT_TRUE(service_->isAllowConnectSco_);
+
+    service_->ScoStateChanged(CALLBACK_TEST_ADDR, HFP_AG_AUDIO_STATE_CONNECTING);
+    EXPECT_FALSE(service_->isAllowConnectSco_);
+    HILOGI("Hfp_Ag_Service_NonCallback_ScoStateChanged_0001 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS
