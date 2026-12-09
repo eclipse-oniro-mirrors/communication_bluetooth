@@ -200,6 +200,8 @@ const std::map<uint32_t, BluetoothHostStub::BluetoothHostStubFuncPerm> Bluetooth
         CHECK_PERM(false, {}, MULTI_PERM(ACCESS_BLUETOOTH, MANAGE_BLUETOOTH)))},
     {STUB_FUNC(GET_BLE_MAC_BY_BR_MAC, GetBleMacByBrMacInner,
         CHECK_PERM(true, {}, MULTI_PERM(ACCESS_BLUETOOTH, MANAGE_BLUETOOTH)))},
+    // Snoop capture is intentionally two-layer: ACCESS_BLUETOOTH gates normal Bluetooth
+    // callers here; the sensitive account privilege check is enforced in the service.
     {STUB_FUNC(BT_START_SNOOP_CAPTURE, StartSnoopCaptureInner,
         CHECK_PERM(false, {}, MULTI_PERM(ACCESS_BLUETOOTH)))},
     {STUB_FUNC(BT_STOP_SNOOP_CAPTURE, StopSnoopCaptureInner,
@@ -2026,12 +2028,24 @@ int32_t BluetoothHostStub::StartSnoopCaptureInner(MessageParcel &data, MessagePa
         if (fd >= 0) {
             close(fd);
         }
+        if (ret == BT_NO_ERROR) {
+            int32_t rollbackRet = StopSnoopCapture();
+            if (rollbackRet != BT_NO_ERROR) {
+                HILOGE("rollback snoop capture failed, ret=%{public}d", rollbackRet);
+            }
+        }
         return BT_ERR_INTERNAL_ERROR;
     }
     if (ret == BT_NO_ERROR) {
         if (!reply.WriteFileDescriptor(fd)) {
             HILOGE("reply write file descriptor failed.");
-            close(fd);
+            if (fd >= 0) {
+                close(fd);
+            }
+            int32_t rollbackRet = StopSnoopCapture();
+            if (rollbackRet != BT_NO_ERROR) {
+                HILOGE("rollback snoop capture failed, ret=%{public}d", rollbackRet);
+            }
             return BT_ERR_INTERNAL_ERROR;
         }
     }

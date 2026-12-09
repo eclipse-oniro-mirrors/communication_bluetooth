@@ -98,6 +98,7 @@ class HciSnoopManagerTest : public testing::Test {
 public:
     static void SetUpTestSuite(void)
     {
+        g_snoopHwif.size = sizeof(bthwif_interface_t);
         g_snoopHwif.hwStartSnoopStreamCapture = FakeStartSnoopStreamCapture;
         g_snoopHwif.hwStopSnoopStreamCapture = FakeStopSnoopStreamCapture;
         g_snoopHwif.hwIsSnoopStreamCaptureActive = FakeIsSnoopStreamCaptureActive;
@@ -326,6 +327,27 @@ HWTEST_F(HciSnoopManagerTest, HwInterface_001, TestSize.Level1)
     EXPECT_EQ(g_stopInvocations, 1);
     EXPECT_FALSE(BluetoothHwInterface::GetInstance()->HwIsSnoopStreamCaptureActive());
     close(fds[0]);
+}
+
+/**
+ * @tc.name: HwInterface_002
+ * @tc.desc: Reject old vendor layout and a session without the query hook.
+ * @tc.type: FUNC
+ */
+HWTEST_F(HciSnoopManagerTest, HwInterface_002, TestSize.Level1)
+{
+    HILOGI("HwInterface_002 enter");
+    g_legacyHwif.size = sizeof(bthwif_interface_t) - 1;
+    BluetoothHwInterface::GetInstance()->SetBtHwInterface(&g_legacyHwif);
+    EXPECT_EQ(BluetoothHwInterface::GetInstance()->HwStartSnoopStreamCapture(0),
+        Bluetooth::BT_ERR_INTERNAL_ERROR);
+    EXPECT_FALSE(BluetoothHwInterface::GetInstance()->HwIsSnoopStreamCaptureActive());
+
+    g_snoopHwif.hwIsSnoopStreamCaptureActive = nullptr;
+    BluetoothHwInterface::GetInstance()->SetBtHwInterface(&g_snoopHwif);
+    EXPECT_EQ(BluetoothHwInterface::GetInstance()->HwStartSnoopStreamCapture(0),
+        Bluetooth::BT_ERR_INTERNAL_ERROR);
+    g_snoopHwif.hwIsSnoopStreamCaptureActive = FakeIsSnoopStreamCaptureActive;
 }
 
 /**

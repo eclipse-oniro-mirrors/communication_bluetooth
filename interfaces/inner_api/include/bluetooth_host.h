@@ -1079,7 +1079,9 @@ public:
      * The HCI packets are encapsulated in btsnoop format by the stack and written to the
      * returned descriptor in real time. Only one session is allowed at a time.
      *
-     * @param[out] fd Socket descriptor of the real-time btsnoop stream.
+     * @param[out] fd Socket descriptor of the real-time btsnoop stream. The descriptor is
+     *                duplicated for the caller; the caller owns it and must close it after use.
+     *                When the session stops, reads on it return EOF.
      * @return Returns {@link BT_NO_ERROR} if the operation is successfully;
      *         returns an error code defined in {@link BtErrCode} otherwise.
      * @since 26
@@ -1087,7 +1089,10 @@ public:
     int StartSnoopCapture(int &fd);
 
     /**
-     * @brief Stops the HCI snoop capture session and releases the descriptor.
+     * @brief Stops the HCI snoop capture session.
+     *
+     * The stream reaches EOF when the session stops. The descriptor returned by
+     * {@link StartSnoopCapture} is still owned by the caller and must be closed by the caller.
      *
      * @return Returns {@link BT_NO_ERROR} if the operation is successfully;
      *         returns an error code defined in {@link BtErrCode} otherwise.

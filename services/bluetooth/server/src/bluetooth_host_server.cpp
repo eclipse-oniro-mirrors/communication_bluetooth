@@ -19,6 +19,7 @@
 #include "bluetooth_host_server.h"
 
 #include <algorithm>
+#include <unistd.h>
 
 #include "file_ex.h"
 #include "hisysevent.h"
@@ -365,9 +366,12 @@ private:
         if (state == BTStateID::STATE_TURN_OFF) {
             // All ongoing pairings are aborted when bluetooth is turned off; drop the initiator
             // ledger so that a stale record can never authorize cancelling a later pairing.
-            std::lock_guard<std::mutex> lock(impl_->pairRecordMutex_);
-            impl_->pairingInitiatorMap_.Clear();
+            {
+                std::lock_guard<std::mutex> lock(impl_->pairRecordMutex_);
+                impl_->pairingInitiatorMap_.Clear();
+            }
 #ifdef BLUETOOTH_SNOOP_CAPTURE
+            // Keep the snoop cleanup outside the pairing ledger lock.
             HciSnoopManager::GetInstance()->OnAdapterDisabled();
 #endif
         }
@@ -3004,16 +3008,41 @@ int32_t BluetoothHostServer::StartSnoopCapture(int &fd)
     HILOGE("snoop capture is not supported on this product");
     return BT_ERR_API_NOT_SUPPORT;
 #else
-    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(IPCSkeleton::GetCallingPid())) {
-        HILOGE("caller has no privilege to start snoop capture");
+    int32_t callerUid = IPCSkeleton::GetCallingAppUid();
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(callerPid)) {
+        HILOGE("caller has no privilege to start snoop capture, pid=%{public}d", callerPid);
         return BT_ERR_ACCESS_DENIED;
     }
+    // Start requires exact STATE_ON; half states (TURNING_*, BLE_ON, BLE_OWNER_MODE)
+    // are not ready for a full HCI capture and return 2900003.
     if (!IsBtEnabled()) {
-        HILOGE("adapter is not fully on, reject start snoop capture");
+        int32_t state = static_cast<int32_t>(BluetoothState::STATE_OFF);
+        GetBtState(state);
+        HILOGE("adapter is not fully on, reject start snoop capture, state=%{public}d", state);
         return BT_ERR_INVALID_STATE;
     }
-    return HciSnoopManager::GetInstance()->StartCapture(fd, IPCSkeleton::GetCallingUid(),
-        IPCSkeleton::GetCallingPid());
+    int32_t ret = HciSnoopManager::GetInstance()->StartCapture(fd, callerUid, callerPid);
+    if (ret != BT_NO_ERROR) {
+        return ret;
+    }
+    // Close the start/cleanup race: OnAdapterDisabled may have run before the session was
+    // created. Re-check after the session exists and roll it back if the adapter is down.
+    if (!IsBtEnabled()) {
+        int32_t state = static_cast<int32_t>(BluetoothState::STATE_OFF);
+        GetBtState(state);
+        HILOGE("adapter turned off during snoop start, roll back session, state=%{public}d", state);
+        int32_t rollbackRet = HciSnoopManager::GetInstance()->StopCapture(callerUid, callerPid);
+        if (rollbackRet != BT_NO_ERROR) {
+            HILOGE("rollback snoop capture failed, ret=%{public}d", rollbackRet);
+        }
+        if (fd >= 0) {
+            close(fd);
+            fd = -1;
+        }
+        return BT_ERR_INVALID_STATE;
+    }
+    return BT_NO_ERROR;
 #endif
 }
 
@@ -3023,19 +3052,21 @@ int32_t BluetoothHostServer::StopSnoopCapture()
     HILOGE("snoop capture is not supported on this product");
     return BT_ERR_API_NOT_SUPPORT;
 #else
-    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(IPCSkeleton::GetCallingPid())) {
-        HILOGE("caller has no privilege to stop snoop capture");
+    int32_t callerUid = IPCSkeleton::GetCallingAppUid();
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(callerPid)) {
+        HILOGE("caller has no privilege to stop snoop capture, pid=%{public}d", callerPid);
         return BT_ERR_ACCESS_DENIED;
     }
-    // Reject only when bluetooth is fully off; TURNING_OFF must still let the owner release.
+    // Both start and stop require the adapter to be fully on. Any other state
+    // (OFF, TURNING_*, BLE_ON, BLE_OWNER_MODE) returns 2900003.
     int32_t state = static_cast<int32_t>(BluetoothState::STATE_OFF);
     GetBtState(state);
-    if (state == static_cast<int32_t>(BluetoothState::STATE_OFF)) {
-        HILOGE("bluetooth is off, cannot stop snoop capture");
+    if (!IsBtEnabled()) {
+        HILOGE("adapter is not fully on, reject stop snoop capture, state=%{public}d", state);
         return BT_ERR_INVALID_STATE;
     }
-    return HciSnoopManager::GetInstance()->StopCapture(IPCSkeleton::GetCallingUid(),
-        IPCSkeleton::GetCallingPid());
+    return HciSnoopManager::GetInstance()->StopCapture(callerUid, callerPid);
 #endif
 }
 }  // namespace Bluetooth
