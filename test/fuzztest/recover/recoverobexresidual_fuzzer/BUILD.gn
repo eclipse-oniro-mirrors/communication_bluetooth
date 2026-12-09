@@ -31,6 +31,7 @@ ohos_fuzztest("RecoverObexResidualFuzzTest") {
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
     "-Wno-non-c-typedef-for-linkage",
+    "-Dprivate=public",
   ]
   include_dirs = [
     "$BT_SERVICE_DIR/src",

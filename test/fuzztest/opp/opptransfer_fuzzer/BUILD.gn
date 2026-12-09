@@ -34,6 +34,7 @@ ohos_fuzztest("OppTransferFuzzTest") {
     "-Wno-non-c-typedef-for-linkage",
     "-Wno-pessimizing-move",
     "-Wno-error=pessimizing-move",
+    "-Dprivate=public",
   ]
   include_dirs = [
     "$PART_DIR/ipc/include",

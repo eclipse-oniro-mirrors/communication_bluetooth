@@ -35,9 +35,6 @@
 #include "parcel.h"
 #include "../../obex/obex_fuzz_utils.h"
 
-#undef private
-#define private public
-
 #include "bluetooth_opp_transfer_information.h"
 #include "bt_chr_transaction_manager.h"
 #include "obex_def.h"

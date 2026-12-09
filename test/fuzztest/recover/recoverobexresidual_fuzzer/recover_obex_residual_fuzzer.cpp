@@ -49,9 +49,6 @@
 #include "obex_socket_observer.h"
 #include "raw_address.h"
 
-#undef private
-#define private public
-
 #include "av_sync_config_info.h"
 #include "av_sync_manager.h"
 #include "bluetooth_hw_interface.h"
@@ -204,7 +201,7 @@ void EnsureFakeSocketService()
     if (registered) {
         return;
     }
-    ClassFactory::RegisterClass(PROFILE_NAME_SPP, []() -> void * { return new FuzzSocketService(); });
+    ClassFactory::RegisterClass(PROFILE_NAME_SPP, []() -> void* { return new FuzzSocketService(); });
     ProfileServiceManager::GetInstance()->SetProfileService(ADAPTER_BREDR, PROFILE_NAME_SPP);
     registered = true;
 }
