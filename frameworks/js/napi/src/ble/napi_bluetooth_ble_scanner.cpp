@@ -71,6 +71,8 @@ napi_value NapiBleScanner::BleScannerConstructor(napi_env env, napi_callback_inf
 
 napi_value NapiBleScanner::CreateBleScanner(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".CreateBleScanner", validErrCodes);
     HILOGI("enter");
     napi_value result;
     napi_value constructor = nullptr;

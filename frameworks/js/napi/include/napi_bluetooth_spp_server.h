@@ -25,11 +25,13 @@ struct SppListenCallbackInfo : public AsyncCallbackInfo {
     std::shared_ptr<ServerSocket> server_ = nullptr;
     std::string name_ = "";
     std::shared_ptr<SppOption> sppOption_;
+    std::shared_ptr<NapiHaEventUtils> haUtils_ = nullptr;
 };
 
 struct SppAcceptCallbackInfo : public AsyncCallbackInfo {
     std::shared_ptr<ServerSocket> server_ = nullptr;
     std::shared_ptr<ClientSocket> client_ = nullptr;
+    std::shared_ptr<NapiHaEventUtils> haUtils_ = nullptr;
 };
 
 void DefineSppFunctions(napi_env env, napi_value exports);

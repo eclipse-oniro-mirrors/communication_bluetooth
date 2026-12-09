@@ -115,6 +115,8 @@ napi_value NapiAccess::DisableBluetooth(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::GetState(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetState", validErrCodes);
     HILOGD("enter");
     int32_t state = static_cast<int>(BluetoothHost::GetDefaultHost().GetBluetoothState());
     napi_value result = nullptr;
@@ -298,6 +300,8 @@ napi_value NapiAccess::GetPersistentDeviceIds(napi_env env, napi_callback_info i
 
 napi_value NapiAccess::isValidRandomDeviceId(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".isValidRandomDeviceId", validErrCodes);
     std::string deviceId = "";
     auto status = CheckDeviceAddressParam(env, info, deviceId);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
