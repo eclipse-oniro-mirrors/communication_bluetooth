@@ -155,8 +155,6 @@ bool HciSnoopManager::ReconcileSessionLocked(void)
         return false;
     }
 
-    // Bluetooth and bluedroid are merged together, so a session that started successfully
-    // always has the active-query hook. A false here is authoritative: the stack stopped.
     if (BluetoothHwInterface::GetInstance()->HwIsSnoopStreamCaptureActive()) {
         return true;
     }
