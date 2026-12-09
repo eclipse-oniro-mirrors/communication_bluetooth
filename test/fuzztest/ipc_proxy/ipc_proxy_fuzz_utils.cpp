@@ -18,7 +18,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-#include <cstdio>
+#include <cstdint>
 #include <vector>
 
 #include "bluetooth_a2dp_a2dpCodecInfo.h"
@@ -60,7 +60,9 @@ constexpr uint32_t INT32_SUCCESS_WEIGHT = 2;
 constexpr size_t TRUNCATE_DIVISOR = 2;
 constexpr size_t BISECT_DIVISOR = 2;
 constexpr char NULL_DEVICE_PATH[] = "/dev/null";
-constexpr char ADDRESS_HEX_FORMAT[] = "%02X";
+constexpr char HEX_DIGIT_POOL[] = "0123456789ABCDEF";
+constexpr uint8_t HEX_NIBBLE_SHIFT = 4;
+constexpr uint8_t HEX_NIBBLE_MASK = 0x0F;
 constexpr char16_t FUZZ_EMPTY_DESCRIPTOR[] = u"ohos.ipc.FuzzEmptyRemote";
 constexpr int IPC_FUZZ_OK = 0;
 
@@ -121,14 +123,14 @@ private:
     uint32_t state_;
 };
 
-const ReplyEntry *FindEntry(IpcDomain domain, uint32_t code)
+const ReplyEntry *FindInPart(const ReplyEntry *entries, size_t size, IpcDomain domain, uint32_t code)
 {
-    // IPC_REPLY_TABLE is generated sorted by (domain, code); binary search keeps the 426 proxy calls cheap.
+    // Every table part is generated sorted by (domain, code); binary search keeps the 426 proxy calls cheap.
     size_t low = 0;
-    size_t high = IPC_REPLY_TABLE_SIZE;
+    size_t high = size;
     while (low < high) {
         size_t mid = (low + high) / BISECT_DIVISOR;
-        const ReplyEntry &entry = IPC_REPLY_TABLE[mid];
+        const ReplyEntry &entry = entries[mid];
         bool before = entry.domain < domain || (entry.domain == domain && entry.code < code);
         if (before) {
             low = mid + 1;
@@ -136,9 +138,20 @@ const ReplyEntry *FindEntry(IpcDomain domain, uint32_t code)
             high = mid;
         }
     }
-    if (low < IPC_REPLY_TABLE_SIZE && IPC_REPLY_TABLE[low].domain == domain &&
-        IPC_REPLY_TABLE[low].code == code) {
-        return &IPC_REPLY_TABLE[low];
+    if (low < size && entries[low].domain == domain && entries[low].code == code) {
+        return &entries[low];
+    }
+    return nullptr;
+}
+
+const ReplyEntry *FindEntry(IpcDomain domain, uint32_t code)
+{
+    for (size_t i = 0; i < IPC_REPLY_TABLE_PARTS_COUNT; ++i) {
+        const ReplyEntry *entry = FindInPart(IPC_REPLY_TABLE_PARTS[i].entries,
+            IPC_REPLY_TABLE_PARTS[i].size, domain, code);
+        if (entry != nullptr) {
+            return entry;
+        }
     }
     return nullptr;
 }
@@ -308,7 +321,8 @@ std::string ConsumeAddress(FuzzedDataProvider &provider)
     char buffer[ADDRESS_BYTE_COUNT * (ADDRESS_BYTE_WIDTH + 1)];
     int offset = 0;
     for (size_t i = 0; i < ADDRESS_BYTE_COUNT; ++i) {
-        offset += std::snprintf(buffer + offset, sizeof(buffer) - offset, ADDRESS_HEX_FORMAT, bytes[i]);
+        buffer[offset++] = HEX_DIGIT_POOL[(bytes[i] >> HEX_NIBBLE_SHIFT) & HEX_NIBBLE_MASK];
+        buffer[offset++] = HEX_DIGIT_POOL[bytes[i] & HEX_NIBBLE_MASK];
         if (i + 1 < ADDRESS_BYTE_COUNT) {
             buffer[offset++] = ':';
         }
