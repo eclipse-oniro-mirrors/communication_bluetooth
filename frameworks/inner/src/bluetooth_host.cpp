@@ -1577,14 +1577,16 @@ int BluetoothHost::GetBleMacByBrMac(const std::string &brMac, std::string &bleMa
 int BluetoothHost::StartSnoopCapture(int &fd)
 {
     sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
-    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "proxy is nullptr");
+    // IsBrEnabled() also treats a null proxy as "off"; keep the API result
+    // consistent and treat an unavailable service as Bluetooth not fully on.
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INVALID_STATE, "proxy is nullptr");
     return proxy->StartSnoopCapture(fd);
 }
 
 int BluetoothHost::StopSnoopCapture()
 {
     sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
-    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "proxy is nullptr");
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INVALID_STATE, "proxy is nullptr");
     return proxy->StopSnoopCapture();
 }
 } // namespace Bluetooth
