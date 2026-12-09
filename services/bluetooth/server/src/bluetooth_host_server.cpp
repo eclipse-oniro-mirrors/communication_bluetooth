@@ -1930,10 +1930,7 @@ int32_t BluetoothHostServer::RemovePair(int32_t transport, const sptr<BluetoothR
         return BT_ERR_INTERNAL_ERROR;
     }
     HILOGI("addr:%{public}s, transport:%{public}d", GET_ENCRYPT_ADDR(*device), transport);
-    RawAddress realAddr;
-    if (!BluetoothDeviceManager::GetInstance()->ConvertToRealAddress(*device, realAddr)) {
-        return BT_ERR_INTERNAL_ERROR;
-    }
+    RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(*device);
     bool isSystemHap = PermissionManager::IsSystemHap();
     int32_t permissionRet = CheckRemovePairPermission(isSystemHap, PermissionManager::GetApiVersion());
     if (permissionRet != BT_NO_ERROR) {

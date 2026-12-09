@@ -1213,7 +1213,9 @@ int32_t BluetoothHost::GetPairedDevices(int transport, std::vector<BluetoothRemo
 int32_t BluetoothHost::RemovePair(const BluetoothRemoteDevice &device)
 {
     HILOGI("device: %{public}s", GET_ENCRYPT_ADDR(device));
-    CHECK_AND_RETURN_LOG_RET(device.IsValidBluetoothRemoteDevice(), BT_ERR_INTERNAL_ERROR, "Invalid remote device.");
+    CHECK_AND_RETURN_LOG_RET(IS_BT_ENABLED(), BT_ERR_INVALID_STATE, "bluetooth is off.");
+    CHECK_AND_RETURN_LOG_RET(device.IsValidBluetoothRemoteDevice(), BT_ERR_INVALID_PARAM,
+        "Invalid remote device.");
 
     sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
     CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_UNAVAILABLE_PROXY, "proxy is nullptr");
