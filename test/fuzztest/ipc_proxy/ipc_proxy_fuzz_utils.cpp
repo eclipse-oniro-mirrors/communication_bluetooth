@@ -51,7 +51,7 @@ const char *const ADDRESS_POOL[ADDRESS_POOL_SIZE] = {
 };
 constexpr size_t STRING_POOL_SIZE = 4;
 const char *const STRING_POOL[STRING_POOL_SIZE] = {
-    "", "1.2.3.4", "com.ohos.bluetooth", "0123456789ABCDEF",
+    "", "fuzz-host", "com.ohos.bluetooth", "0123456789ABCDEF",
 };
 constexpr size_t VECTOR_MAX_LEN = 8;
 constexpr uint32_t UINT32_VECTOR_ITEM_MAX = 0xFF;
