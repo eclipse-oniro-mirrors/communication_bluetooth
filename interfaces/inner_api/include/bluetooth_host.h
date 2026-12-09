@@ -1094,6 +1094,11 @@ public:
      * The stream reaches EOF when the session stops. The descriptor returned by
      * {@link StartSnoopCapture} is still owned by the caller and must be closed by the caller.
      *
+     * Stop is accepted only while Bluetooth is fully on (STATE_ON). If it is not fully
+     * on, this returns BT_ERR_INVALID_STATE (2900003); the session has already been
+     * reclaimed by the service. The caller should use EOF on its descriptor as the
+     * completion/cleanup signal instead of relying on this return code.
+     *
      * @return Returns {@link BT_NO_ERROR} if the operation is successfully;
      *         returns an error code defined in {@link BtErrCode} otherwise.
      * @since 26
