@@ -34,7 +34,6 @@
 #include "bt_chr_ue_manager.h"
 #include "bt_chr_hci_process_data.h"
 #include "bt_chr_dft_exception.h"
-#include "bt_chr_airtime.h"
 #include "hisysevent.h"
 #include "interface_adapter_ble.h"
 #include "interface_adapter_manager.h"
@@ -1054,7 +1053,6 @@ int BluetoothBleCentralManagerServer::StartScan(int32_t scannerId, const Bluetoo
     int32_t stateCheckRet = bluetooth::CheckBleHalfStateForCaller();
     CHECK_AND_RETURN_LOG_RET(stateCheckRet == BT_NO_ERROR, stateCheckRet, "ble half state not allowed");
     CHECK_AND_RETURN_LOG_RET(scannerId != BLE_SCAN_INVALID_ID, BT_ERR_INTERNAL_ERROR, "Invalid scannerId");
-    BtChr2g4BleScanPkgNameSet(callingName);
     BleScanSettingsImpl settingsImpl;
     SetScanSettingsInfo(settingsImpl, settings);
     if (settings.GetScanMode() == SCAN_MODE_LOW_LATENCY) {

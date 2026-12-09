@@ -134,9 +134,11 @@ ohos_unittest("btchr_airtime_test") {
   sources = [
     "bt_chr_airtime_test.cpp",
     "$PART_DIR/btchr/src/bt_chr_airtime.cpp",
+    "$PART_DIR/btchr/src/bt_chr_util.cpp",
   ]
 
   configs = [ ":module_private_config" ]
+  defines = [ "BLUETOOTH_CAR_POLICY_FEATURE" ]
   include_dirs = [
     "$PART_DIR/btchr/include",
     "$PART_DIR/common/include",

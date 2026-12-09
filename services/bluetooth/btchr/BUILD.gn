@@ -116,6 +116,10 @@ ohos_shared_library("btchr") {
     ]
   }
 
+  if (bluetooth_car_policy_feature_switch) {
+    defines += [ "BLUETOOTH_CAR_POLICY_FEATURE" ]
+  }
+
   if (defined(global_parts_info) && defined(global_parts_info.powermgr_battery_manager)) {
     external_deps += [
       "battery_manager:batterysrv_client",

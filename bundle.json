@@ -93,7 +93,8 @@
     "rom": "",
     "ram": "",
     "hisysevent_config": [
-      "//foundation/communication/bluetooth/hisysevent_ue.yaml"
+      "//foundation/communication/bluetooth/hisysevent_ue.yaml",
+      "//foundation/communication/bluetooth/hisysevent_car_ue.yaml"
     ],
     "deps": {
       "components": [

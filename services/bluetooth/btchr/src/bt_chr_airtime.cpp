@@ -19,6 +19,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <ctime>
 #include <limits>
 #include <map>
@@ -35,9 +36,92 @@ namespace OHOS {
 namespace bluetooth {
 
 namespace {
+struct A2dpAirtimeRecord {
+    uint32_t sessionId {};
+    int64_t startTs {0};
+    int64_t activeTs {0};
+    int64_t stopTs {0};
+    int64_t failTs {0};
+    int32_t codecIndex {-1};
+    int32_t bitrateBps {0};
+    int32_t status {0};
+    int32_t failScene {0};
+    int32_t role {0};
+};
+
+struct ScoAirtimeRecord {
+    uint32_t sessionId {};
+    int64_t startTs {0};
+    int64_t activeTs {0};
+    int64_t stopTs {0};
+    int64_t failTs {0};
+    int32_t scoCodec {0};
+    int32_t pktType {0};
+    int32_t tScoUs {0};
+    int32_t hciStatus {0};
+    int32_t failScene {0};
+};
+
+struct HidAirtimeRecord {
+    uint32_t sessionId {};
+    int64_t startTs {0};
+    int64_t activeTs {0};
+    int64_t stopTs {0};
+    int64_t failTs {0};
+    int64_t activeSteadyMs {0};
+    int32_t reportCount {0};
+    int64_t reportBytes {0};
+    int32_t notifCount {0};
+    int32_t status {0};
+    int32_t failScene {0};
+    bool isLe {false};
+};
+
+struct SocketAirtimeRecord {
+    uint32_t sessionId {};
+    std::string addr;
+    int64_t startTs {0};
+    int64_t activeTs {0};
+    int64_t stopTs {0};
+    int64_t failTs {0};
+    int32_t channel {0};
+    int32_t serviceType {0};
+    int64_t activeSteadyMs {0};
+    int64_t txBytes {0};
+    int64_t rxBytes {0};
+    int32_t status {0};
+    int32_t failScene {0};
+};
+
+struct GattAirtimeRecord {
+    uint32_t sessionId {};
+    int64_t startTs {0};
+    int64_t activeTs {0};
+    int64_t stopTs {0};
+    int64_t failTs {0};
+    std::string pkgName;
+    int64_t activeSteadyMs {0};
+    int64_t txBytes {0};
+    int64_t rxBytes {0};
+    int32_t status {0};
+    int32_t failScene {0};
+};
+
+struct AdvAirtimeRecord {
+    uint32_t sessionId {};
+    int64_t startTs {0};
+    int64_t activeTs {0};
+    int64_t stopTs {0};
+    int64_t failTs {0};
+    std::string pkgName;
+    int32_t advIntervalSlot {0};
+    int32_t advType {0};
+    int32_t payloadLenB {0};
+    int32_t failScene {0};
+};
+
 std::map<std::string, uint16_t> g_bleConnIntervalMap;
 std::map<std::string, std::string> g_gattPkgMap;
-std::string g_scanPkgName;
 std::map<int32_t, std::string> g_advPkgMap;
 std::map<std::string, A2dpAirtimeRecord> g_a2dpMap;
 std::map<std::string, std::pair<int32_t, int32_t>> g_a2dpLastCodec;
@@ -45,10 +129,7 @@ std::map<std::string, ScoAirtimeRecord> g_scoMap;
 std::map<std::string, HidAirtimeRecord> g_hidMap;
 std::map<int32_t, SocketAirtimeRecord> g_socketMap;
 std::map<std::string, GattAirtimeRecord> g_gattMap;
-// 扫描侧只有一条配置记录，不支持多实例并发
-ScanAirtimeRecord g_scanRecord;
 std::map<int32_t, AdvAirtimeRecord> g_advMap;
-std::map<int32_t, DiscAirtimeRecord> g_discMap;
 std::mutex g_bleIntervalMutex;
 std::mutex g_airtimeMutex;
 
@@ -56,7 +137,7 @@ using SteadyClock = std::chrono::steady_clock;
 
 // 时间换算
 constexpr int64_t MS_PER_SEC = 1000;
-constexpr int64_t NS_PER_MS = 1000000;
+constexpr std::size_t MAX_PKG_NAME_CACHE = 64;
 
 std::atomic_uint32_t g_airtimeSessionId {0};
 
@@ -73,19 +154,17 @@ uint32_t AllocSessionId()
 
 int64_t NowBoottimeMs()
 {
-    struct timespec ts = {};
-    if (clock_gettime(CLOCK_BOOTTIME, &ts) != 0) {
-        return 0;
-    }
-    return static_cast<int64_t>(ts.tv_sec) * MS_PER_SEC + ts.tv_nsec / NS_PER_MS;
+    return static_cast<int64_t>(GetNowTimeMs());
 }
 
 int32_t ClampToInt32(int64_t value)
 {
     if (value > std::numeric_limits<int32_t>::max()) {
+        HILOGW("[BtChrUe2g4] clamp overflow, value=%{public}lld", static_cast<long long>(value));
         return std::numeric_limits<int32_t>::max();
     }
     if (value < std::numeric_limits<int32_t>::min()) {
+        HILOGW("[BtChrUe2g4] clamp underflow, value=%{public}lld", static_cast<long long>(value));
         return std::numeric_limits<int32_t>::min();
     }
     return static_cast<int32_t>(value);
@@ -141,6 +220,18 @@ void AppendPkg(std::vector<BtChrEventParam> &params, const std::string &pkgName)
     }
 }
 
+// UE 上报开关：仅车机产品实际组装并上报，其他产品在报表入口处直接返回
+#ifdef BLUETOOTH_CAR_POLICY_FEATURE
+constexpr bool AIRTIME_UE_ENABLED = true;
+#else
+constexpr bool AIRTIME_UE_ENABLED = false;
+#endif
+
+void WriteAirtimeUeEvent(const std::string &eventName, std::vector<BtChrEventParam> &params)
+{
+    BtChrCarUeEventWrite(eventName, params);
+}
+
 constexpr int32_t ACL_PKT_TYPE_UNKNOWN = 0;
 constexpr int32_t RETRY_Q10_NO_RETRANS = 1024;
 constexpr int32_t RETRY_X100_NO_RETRANS = 100;
@@ -151,11 +242,10 @@ constexpr int32_t CODEC_INDEX_UNKNOWN_UINT16 = 0xFFFF;
 constexpr int32_t BITS_PER_BYTE = 8;
 constexpr int64_t MIN_ELAPSED_MS = 1;
 constexpr int32_t SCO_T_TSCO_DEFAULT_TS = 7500;
-constexpr int32_t SCO_FAIL_SCENE_PEER_DISCONNECT = 7;
+constexpr int32_t SCO_FAIL_SCENE_CONN_FAIL = 1;
 constexpr int32_t HID_FAIL_SCENE_CONN_FAIL = 1;
 constexpr int32_t SOCKET_FAIL_SCENE_CONN_FAIL = 1;
 constexpr int32_t GATT_FAIL_SCENE_CONN_OPEN = 1;
-constexpr int32_t SCAN_FAIL_STAT_ENABLE_FAIL = 1;
 
 int32_t GetBleConnInterval(const std::string &addr)
 {
@@ -183,9 +273,33 @@ std::string GetAdvPkgName(int32_t advertiserId)
     auto it = g_advPkgMap.find(advertiserId);
     return it == g_advPkgMap.end() ? "" : it->second;
 }
+
+// 调用者需持有 g_airtimeMutex
+void TrimInactiveGattPkgCache()
+{
+    for (auto it = g_gattPkgMap.begin(); it != g_gattPkgMap.end();) {
+        if (g_gattMap.find(it->first) == g_gattMap.end()) {
+            it = g_gattPkgMap.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+// 调用者需持有 g_airtimeMutex
+void TrimInactiveAdvPkgCache()
+{
+    for (auto it = g_advPkgMap.begin(); it != g_advPkgMap.end();) {
+        if (g_advMap.find(it->first) == g_advMap.end()) {
+            it = g_advPkgMap.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
 }  // namespace
 
-void BtChr2g4BleConnInterval(const std::string &addr, uint16_t interval)
+void BtChrUe2g4BleConnInterval(const std::string &addr, uint16_t interval)
 {
     if (addr.empty() || interval == 0) {
         return;
@@ -195,30 +309,38 @@ void BtChr2g4BleConnInterval(const std::string &addr, uint16_t interval)
 }
 
 // BLE 业务包名缓存
-void BtChr2g4BleGattPkgNameSet(const std::string &addr, const std::string &pkgName)
+void BtChrUe2g4BleGattPkgNameSet(const std::string &addr, const std::string &pkgName)
 {
     if (addr.empty() || pkgName.empty()) {
         return;
     }
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
+    bool isNewAddr = g_gattPkgMap.find(addr) == g_gattPkgMap.end();
+    if (isNewAddr && g_gattPkgMap.size() >= MAX_PKG_NAME_CACHE) {
+        TrimInactiveGattPkgCache();
+        if (g_gattPkgMap.size() >= MAX_PKG_NAME_CACHE) {
+            HILOGW("[BtChrUe2g4] gatt pkg cache full of active sessions, skip addr=%{public}s",
+                GET_ENCRYPT_ADDR(addr));
+            return;
+        }
+    }
     g_gattPkgMap[addr] = pkgName;
 }
 
-void BtChr2g4BleScanPkgNameSet(const std::string &pkgName)
+void BtChrUe2g4BleAdvPkgNameSet(int advertiserId, const std::string &pkgName)
 {
     if (pkgName.empty()) {
         return;
     }
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
-    g_scanPkgName = pkgName;
-}
-
-void BtChr2g4BleAdvPkgNameSet(int advertiserId, const std::string &pkgName)
-{
-    if (pkgName.empty()) {
-        return;
+    bool isNewId = g_advPkgMap.find(advertiserId) == g_advPkgMap.end();
+    if (isNewId && g_advPkgMap.size() >= MAX_PKG_NAME_CACHE) {
+        TrimInactiveAdvPkgCache();
+        if (g_advPkgMap.size() >= MAX_PKG_NAME_CACHE) {
+            HILOGW("[BtChrUe2g4] adv pkg cache full of active sessions, skip advId=%{public}d", advertiserId);
+            return;
+        }
     }
-    std::lock_guard<std::mutex> lock(g_airtimeMutex);
     g_advPkgMap[advertiserId] = pkgName;
 }
 
@@ -227,19 +349,21 @@ void BtChr2g4BleAdvPkgNameSet(int advertiserId, const std::string &pkgName)
 static bool TakeA2dpAirtimeRecord(const std::string &addr, A2dpAirtimeRecord &rec)
 {
     auto it = g_a2dpMap.find(addr);
-    if (it == g_a2dpMap.end() || it->second.reported) {
+    if (it == g_a2dpMap.end()) {
         return false;
     }
     rec = it->second;
-    rec.reported = true;
     g_a2dpMap.erase(it);
     return true;
 }
 
 // 锁外上报，避免持锁跨进程写事件
-static void ReportA2dpAirtime(const std::string &addr, const A2dpAirtimeRecord &rec)
+static void ReportA2dpUeAirtime(const std::string &addr, const A2dpAirtimeRecord &rec)
 {
-    HILOGI("[BtChr2g4] a2dp airtime report addr=%{public}s role=%{public}d failScene=%{public}d",
+    if (!AIRTIME_UE_ENABLED) {
+        return;
+    }
+    HILOGI("[BtChrUe2g4] a2dp airtime report addr=%{public}s role=%{public}d failScene=%{public}d",
         GET_ENCRYPT_ADDR(addr), rec.role, rec.failScene);
     std::vector<BtChrEventParam> params;
     AppendInt(params, "SESSION_ID", static_cast<int32_t>(rec.sessionId));
@@ -250,7 +374,7 @@ static void ReportA2dpAirtime(const std::string &addr, const A2dpAirtimeRecord &
     AppendInt(params, "CODEC_INDEX", rec.codecIndex);
     int32_t bitrateBps = rec.bitrateBps;
     if (bitrateBps < 0 || (bitrateBps > 0 && (rec.codecIndex < 0 || bitrateBps > A2DP_BITRATE_MAX_BPS))) {
-        HILOGW("[BtChr2g4] a2dp airtime invalid bitrate %{public}d codec %{public}d, reset to 0",
+        HILOGW("[BtChrUe2g4] a2dp airtime invalid bitrate %{public}d codec %{public}d, reset to 0",
             bitrateBps, rec.codecIndex);
         bitrateBps = 0;
     }
@@ -260,10 +384,10 @@ static void ReportA2dpAirtime(const std::string &addr, const A2dpAirtimeRecord &
     AppendInt(params, "STATUS", rec.status);
     AppendInt(params, "FAIL_SCENE", rec.failScene);
     AppendInt(params, "ROLE", rec.role);
-    BtChrUeEventWrite(CHR_UE_BT_2G4_A2DP_AIRTIME, params);
+    WriteAirtimeUeEvent(CHR_UE_BT_2G4_A2DP_AIRTIME, params);
 }
 
-void BtChr2g4A2dpStart(const std::string &addr)
+void BtChrUe2g4A2dpStart(const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     A2dpAirtimeRecord &rec = g_a2dpMap[addr];
@@ -277,7 +401,7 @@ void BtChr2g4A2dpStart(const std::string &addr)
     }
 }
 
-void BtChr2g4A2dpActive(const std::string &addr, int codecIndex, int bitrateBps, int role)
+void BtChrUe2g4A2dpActive(const std::string &addr, int codecIndex, int bitrateBps, int role)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     A2dpAirtimeRecord &rec = g_a2dpMap[addr];
@@ -305,7 +429,7 @@ void BtChr2g4A2dpActive(const std::string &addr, int codecIndex, int bitrateBps,
     }
 }
 
-void BtChr2g4A2dpSinkCodec(const std::string &addr, int codecIndex, int bitrateBps)
+void BtChrUe2g4A2dpSinkCodec(const std::string &addr, int codecIndex, int bitrateBps)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     if (codecIndex >= 0 && codecIndex != CODEC_INDEX_UNKNOWN_UINT16) {
@@ -324,7 +448,7 @@ void BtChr2g4A2dpSinkCodec(const std::string &addr, int codecIndex, int bitrateB
     }
 }
 
-void BtChr2g4A2dpStop(const std::string &addr)
+void BtChrUe2g4A2dpStop(const std::string &addr)
 {
     A2dpAirtimeRecord rec;
     {
@@ -334,10 +458,10 @@ void BtChr2g4A2dpStop(const std::string &addr)
         }
     }
     rec.stopTs = NowBoottimeMs();
-    ReportA2dpAirtime(addr, rec);
+    ReportA2dpUeAirtime(addr, rec);
 }
 
-void BtChr2g4A2dpFail(const std::string &addr, int status, int failScene)
+void BtChrUe2g4A2dpFail(const std::string &addr, int status, int failScene)
 {
     A2dpAirtimeRecord rec;
     bool hasRecord = false;
@@ -345,11 +469,7 @@ void BtChr2g4A2dpFail(const std::string &addr, int status, int failScene)
         std::lock_guard<std::mutex> lock(g_airtimeMutex);
         auto it = g_a2dpMap.find(addr);
         if (it != g_a2dpMap.end()) {
-            if (it->second.reported) {
-                return;
-            }
             rec = it->second;
-            rec.reported = true;
             g_a2dpMap.erase(it);
             hasRecord = true;
         }
@@ -361,7 +481,7 @@ void BtChr2g4A2dpFail(const std::string &addr, int status, int failScene)
     rec.failTs = NowBoottimeMs();
     rec.status = status;
     rec.failScene = failScene;
-    ReportA2dpAirtime(addr, rec);
+    ReportA2dpUeAirtime(addr, rec);
 }
 
 // SCO
@@ -369,19 +489,21 @@ void BtChr2g4A2dpFail(const std::string &addr, int status, int failScene)
 static bool TakeScoAirtimeRecord(const std::string &addr, ScoAirtimeRecord &rec)
 {
     auto it = g_scoMap.find(addr);
-    if (it == g_scoMap.end() || it->second.reported) {
+    if (it == g_scoMap.end()) {
         return false;
     }
     rec = it->second;
-    rec.reported = true;
     g_scoMap.erase(it);
     return true;
 }
 
 // 锁外上报，避免持锁跨进程写事件
-static void ReportScoAirtime(const std::string &addr, const ScoAirtimeRecord &rec)
+static void ReportScoUeAirtime(const std::string &addr, const ScoAirtimeRecord &rec)
 {
-    HILOGI("[BtChr2g4] sco airtime report addr=%{public}s failScene=%{public}d",
+    if (!AIRTIME_UE_ENABLED) {
+        return;
+    }
+    HILOGI("[BtChrUe2g4] sco airtime report addr=%{public}s failScene=%{public}d",
         GET_ENCRYPT_ADDR(addr), rec.failScene);
     std::vector<BtChrEventParam> params;
     AppendInt(params, "SESSION_ID", static_cast<int32_t>(rec.sessionId));
@@ -395,10 +517,10 @@ static void ReportScoAirtime(const std::string &addr, const ScoAirtimeRecord &re
     AppendInt(params, "RETRY_FACTOR_Q10", RETRY_Q10_NO_RETRANS);
     AppendInt(params, "HCI_STATUS", rec.hciStatus);
     AppendInt(params, "FAIL_SCENE", rec.failScene);
-    BtChrUeEventWrite(CHR_UE_BT_2G4_SCO_AIRTIME, params);
+    WriteAirtimeUeEvent(CHR_UE_BT_2G4_SCO_AIRTIME, params);
 }
 
-void BtChr2g4ScoStart(const std::string &addr)
+void BtChrUe2g4ScoStart(const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     ScoAirtimeRecord &rec = g_scoMap[addr];
@@ -407,7 +529,7 @@ void BtChr2g4ScoStart(const std::string &addr)
     rec.startTs = NowBoottimeMs();
 }
 
-void BtChr2g4ScoActive(const std::string &addr, int codec, int pktType, int tScoUs)
+void BtChrUe2g4ScoActive(const std::string &addr, int codec, int pktType, int tScoUs)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     ScoAirtimeRecord &rec = g_scoMap[addr];
@@ -429,7 +551,7 @@ void BtChr2g4ScoActive(const std::string &addr, int codec, int pktType, int tSco
     }
 }
 
-void BtChr2g4ScoStop(const std::string &addr, int hciStatus, int failScene)
+void BtChrUe2g4ScoStop(const std::string &addr, int hciStatus, int failScene)
 {
     ScoAirtimeRecord rec;
     {
@@ -445,14 +567,14 @@ void BtChr2g4ScoStop(const std::string &addr, int hciStatus, int failScene)
         rec.failTs = rec.stopTs;
         rec.failScene = failScene;
     } else if (rec.activeTs == 0) {
-        // 从未激活且调用方未给归因，按对端断开失败上报
+        // 从未激活且调用方未给归因，按连接失败上报
         rec.failTs = rec.stopTs;
-        rec.failScene = SCO_FAIL_SCENE_PEER_DISCONNECT;
+        rec.failScene = SCO_FAIL_SCENE_CONN_FAIL;
     }
-    ReportScoAirtime(addr, rec);
+    ReportScoUeAirtime(addr, rec);
 }
 
-void BtChr2g4ScoFail(const std::string &addr, int hciStatus, int failScene)
+void BtChrUe2g4ScoFail(const std::string &addr, int hciStatus, int failScene)
 {
     ScoAirtimeRecord rec;
     bool hasRecord = false;
@@ -460,11 +582,7 @@ void BtChr2g4ScoFail(const std::string &addr, int hciStatus, int failScene)
         std::lock_guard<std::mutex> lock(g_airtimeMutex);
         auto it = g_scoMap.find(addr);
         if (it != g_scoMap.end()) {
-            if (it->second.reported) {
-                return;
-            }
             rec = it->second;
-            rec.reported = true;
             g_scoMap.erase(it);
             hasRecord = true;
         }
@@ -476,7 +594,7 @@ void BtChr2g4ScoFail(const std::string &addr, int hciStatus, int failScene)
     rec.failTs = NowBoottimeMs();
     rec.hciStatus = hciStatus;
     rec.failScene = failScene;
-    ReportScoAirtime(addr, rec);
+    ReportScoUeAirtime(addr, rec);
 }
 
 // HID (BR + BLE HOGP)
@@ -510,20 +628,22 @@ int32_t HidReportSize(const HidAirtimeRecord &rec)
 bool TakeHidAirtimeRecord(const std::string &addr, bool isLe, HidAirtimeRecord &rec)
 {
     auto it = g_hidMap.find(addr);
-    if (it == g_hidMap.end() || it->second.isLe != isLe || it->second.reported) {
+    if (it == g_hidMap.end() || it->second.isLe != isLe) {
         return false;
     }
     rec = it->second;
-    rec.reported = true;
     g_hidMap.erase(it);
     return true;
 }
 }
 
 // 锁外上报，避免持锁跨进程写事件
-static void ReportHidAirtime(const std::string &event, const std::string &addr, const HidAirtimeRecord &rec)
+static void ReportHidUeAirtime(const std::string &event, const std::string &addr, const HidAirtimeRecord &rec)
 {
-    HILOGI("[BtChr2g4] hid airtime report event=%{public}s addr=%{public}s le=%{public}d failScene=%{public}d",
+    if (!AIRTIME_UE_ENABLED) {
+        return;
+    }
+    HILOGI("[BtChrUe2g4] hid airtime report event=%{public}s addr=%{public}s le=%{public}d failScene=%{public}d",
         event.c_str(), GET_ENCRYPT_ADDR(addr), static_cast<int>(rec.isLe), rec.failScene);
     std::vector<BtChrEventParam> params;
     AppendInt(params, "SESSION_ID", static_cast<int32_t>(rec.sessionId));
@@ -532,11 +652,7 @@ static void ReportHidAirtime(const std::string &event, const std::string &addr, 
     AppendTs(params, "STOP_TS", TsStr(rec.stopTs));
     AppendTs(params, "FAIL_TS", TsStr(rec.failTs));
     if (rec.isLe) {
-        int32_t interval = GetBleConnInterval(addr);
-        if (interval <= 0) {
-            interval = rec.connInterval;
-        }
-        AppendInt(params, "CONN_INTERVAL", interval);
+        AppendInt(params, "CONN_INTERVAL", GetBleConnInterval(addr));
         AppendInt(params, "REPORT_RATE_HZ", HidReportRate(rec));
         AppendInt(params, "REPORT_SIZE_B", HidReportSize(rec));
         AppendInt(params, "NOTIF_COUNT", rec.notifCount);
@@ -549,13 +665,13 @@ static void ReportHidAirtime(const std::string &event, const std::string &addr, 
     }
     AppendInt(params, "STATUS", rec.status);
     AppendInt(params, "FAIL_SCENE", rec.failScene);
-    BtChrUeEventWrite(event, params);
+    WriteAirtimeUeEvent(event, params);
     if (rec.isLe) {
         ClearBleConnInterval(addr);
     }
 }
 
-void BtChr2g4BrHidStart(const std::string &addr)
+void BtChrUe2g4BrHidStart(const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     HidAirtimeRecord &rec = g_hidMap[addr];
@@ -565,7 +681,7 @@ void BtChr2g4BrHidStart(const std::string &addr)
     rec.isLe = false;
 }
 
-void BtChr2g4BrHidActive(const std::string &addr)
+void BtChrUe2g4BrHidActive(const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     HidAirtimeRecord &rec = g_hidMap[addr];
@@ -573,6 +689,8 @@ void BtChr2g4BrHidActive(const std::string &addr)
         rec.sessionId = AllocSessionId();
         rec.startTs = NowBoottimeMs();
         rec.isLe = false;
+    } else if (rec.isLe) {
+        return;
     }
     if (rec.activeTs == 0) {
         rec.activeTs = NowBoottimeMs();
@@ -580,7 +698,7 @@ void BtChr2g4BrHidActive(const std::string &addr)
     }
 }
 
-void BtChr2g4BrHidReportData(const std::string &addr, int len)
+void BtChrUe2g4BrHidReportData(const std::string &addr, int len)
 {
     if (len <= 0) {
         return;
@@ -592,7 +710,7 @@ void BtChr2g4BrHidReportData(const std::string &addr, int len)
     }
 }
 
-void BtChr2g4BrHidStop(const std::string &addr, int status)
+void BtChrUe2g4BrHidStop(const std::string &addr, int status)
 {
     HidAirtimeRecord rec;
     {
@@ -607,10 +725,10 @@ void BtChr2g4BrHidStop(const std::string &addr, int status)
         rec.failTs = rec.stopTs;
         rec.failScene = HID_FAIL_SCENE_CONN_FAIL;
     }
-    ReportHidAirtime(CHR_UE_BT_2G4_BR_HID_AIRTIME, addr, rec);
+    ReportHidUeAirtime(CHR_UE_BT_2G4_BR_HID_AIRTIME, addr, rec);
 }
 
-void BtChr2g4BrHidFail(const std::string &addr, int status)
+void BtChrUe2g4BrHidFail(const std::string &addr, int status)
 {
     HidAirtimeRecord rec;
     {
@@ -622,10 +740,10 @@ void BtChr2g4BrHidFail(const std::string &addr, int status)
     rec.failTs = NowBoottimeMs();
     rec.status = status;
     rec.failScene = HID_FAIL_SCENE_CONN_FAIL;
-    ReportHidAirtime(CHR_UE_BT_2G4_BR_HID_AIRTIME, addr, rec);
+    ReportHidUeAirtime(CHR_UE_BT_2G4_BR_HID_AIRTIME, addr, rec);
 }
 
-void BtChr2g4BleHogpStart(const std::string &addr)
+void BtChrUe2g4BleHogpStart(const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     HidAirtimeRecord &rec = g_hidMap[addr];
@@ -635,7 +753,7 @@ void BtChr2g4BleHogpStart(const std::string &addr)
     rec.isLe = true;
 }
 
-void BtChr2g4BleHogpActive(const std::string &addr)
+void BtChrUe2g4BleHogpActive(const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     HidAirtimeRecord &rec = g_hidMap[addr];
@@ -643,15 +761,16 @@ void BtChr2g4BleHogpActive(const std::string &addr)
         rec.sessionId = AllocSessionId();
         rec.startTs = NowBoottimeMs();
         rec.isLe = true;
+    } else if (!rec.isLe) {
+        return;
     }
-    rec.isLe = true;
     if (rec.activeTs == 0) {
         rec.activeTs = NowBoottimeMs();
         rec.activeSteadyMs = NowSteadyMs();
     }
 }
 
-void BtChr2g4BleHogpReportData(const std::string &addr, int len)
+void BtChrUe2g4BleHogpReportData(const std::string &addr, int len)
 {
     if (len <= 0) {
         return;
@@ -663,7 +782,7 @@ void BtChr2g4BleHogpReportData(const std::string &addr, int len)
     }
 }
 
-void BtChr2g4BleHogpStop(const std::string &addr, int status)
+void BtChrUe2g4BleHogpStop(const std::string &addr, int status)
 {
     HidAirtimeRecord rec;
     {
@@ -678,10 +797,10 @@ void BtChr2g4BleHogpStop(const std::string &addr, int status)
         rec.failTs = rec.stopTs;
         rec.failScene = HID_FAIL_SCENE_CONN_FAIL;
     }
-    ReportHidAirtime(CHR_UE_BT_2G4_BLE_HOGP_AIRTIME, addr, rec);
+    ReportHidUeAirtime(CHR_UE_BT_2G4_BLE_HOGP_AIRTIME, addr, rec);
 }
 
-void BtChr2g4BleHogpFail(const std::string &addr, int status)
+void BtChrUe2g4BleHogpFail(const std::string &addr, int status)
 {
     HidAirtimeRecord rec;
     {
@@ -693,12 +812,15 @@ void BtChr2g4BleHogpFail(const std::string &addr, int status)
     rec.failTs = NowBoottimeMs();
     rec.status = status;
     rec.failScene = HID_FAIL_SCENE_CONN_FAIL;
-    ReportHidAirtime(CHR_UE_BT_2G4_BLE_HOGP_AIRTIME, addr, rec);
+    ReportHidUeAirtime(CHR_UE_BT_2G4_BLE_HOGP_AIRTIME, addr, rec);
 }
 
 // BR socket
-static void ReportSocketAirtime(const SocketAirtimeRecord &rec)
+static void ReportSocketUeAirtime(const SocketAirtimeRecord &rec)
 {
+    if (!AIRTIME_UE_ENABLED) {
+        return;
+    }
     int32_t payloadBps = 0;
     if (rec.activeSteadyMs > 0 && (rec.txBytes + rec.rxBytes) > 0) {
         int64_t elapsedMs = NowSteadyMs() - rec.activeSteadyMs;
@@ -707,7 +829,7 @@ static void ReportSocketAirtime(const SocketAirtimeRecord &rec)
         }
         payloadBps = ClampToInt32((rec.rxBytes + rec.txBytes) * BITS_PER_BYTE * MS_PER_SEC / elapsedMs);
     }
-    HILOGI("[BtChr2g4] socket airtime report addr=%{public}s ch=%{public}d svc=%{public}d failScene=%{public}d",
+    HILOGI("[BtChrUe2g4] socket airtime report addr=%{public}s ch=%{public}d svc=%{public}d failScene=%{public}d",
         GET_ENCRYPT_ADDR(rec.addr), rec.channel, rec.serviceType, rec.failScene);
     std::vector<BtChrEventParam> params;
     AppendInt(params, "SESSION_ID", static_cast<int32_t>(rec.sessionId));
@@ -723,10 +845,10 @@ static void ReportSocketAirtime(const SocketAirtimeRecord &rec)
     AppendInt(params, "STATUS", rec.status);
     AppendInt(params, "FAIL_SCENE", rec.failScene);
     AppendInt(params, "SERVICE_TYPE", rec.serviceType);
-    BtChrUeEventWrite(CHR_UE_BT_2G4_BR_SOCKET_AIRTIME, params);
+    WriteAirtimeUeEvent(CHR_UE_BT_2G4_BR_SOCKET_AIRTIME, params);
 }
 
-void BtChr2g4BrSocketStart(int32_t handle, const std::string &addr, int channel, int serviceType)
+void BtChrUe2g4BrSocketStart(int32_t handle, const std::string &addr, int channel, int serviceType)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     SocketAirtimeRecord &rec = g_socketMap[handle];
@@ -738,7 +860,7 @@ void BtChr2g4BrSocketStart(int32_t handle, const std::string &addr, int channel,
     rec.serviceType = serviceType;
 }
 
-void BtChr2g4BrSocketActive(int32_t handle, const std::string &addr)
+void BtChrUe2g4BrSocketActive(int32_t handle, const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     auto it = g_socketMap.find(handle);
@@ -754,7 +876,7 @@ void BtChr2g4BrSocketActive(int32_t handle, const std::string &addr)
     }
 }
 
-void BtChr2g4BrSocketData(int32_t handle, int len)
+void BtChrUe2g4BrSocketData(int32_t handle, int len)
 {
     if (len <= 0) {
         return;
@@ -767,7 +889,7 @@ void BtChr2g4BrSocketData(int32_t handle, int len)
     }
 }
 
-void BtChr2g4BrSocketStop(int32_t handle, int status)
+void BtChrUe2g4BrSocketStop(int32_t handle, int status)
 {
     SocketAirtimeRecord rec;
     {
@@ -786,24 +908,21 @@ void BtChr2g4BrSocketStop(int32_t handle, int status)
         rec.failTs = rec.stopTs;
         rec.failScene = SOCKET_FAIL_SCENE_CONN_FAIL;
     }
-    ReportSocketAirtime(rec);
+    ReportSocketUeAirtime(rec);
 }
 
-void BtChr2g4BrSocketFail(const std::string &addr, int status, int failScene)
+void BtChrUe2g4BrSocketFail(int32_t handle, const std::string &addr, int status, int failScene)
 {
     SocketAirtimeRecord rec;
     bool hasRecord = false;
     {
         std::lock_guard<std::mutex> lock(g_airtimeMutex);
-        // 失败入口按地址命中既有会话，避免同一次失败被 Stop/Fail 重复上报
-        for (auto it = g_socketMap.begin(); it != g_socketMap.end(); ++it) {
-            if (it->second.addr != addr) {
-                continue;
-            }
+        // 按句柄命中既有会话，避免同址多会话时按地址误取归属
+        auto it = g_socketMap.find(handle);
+        if (it != g_socketMap.end()) {
             rec = it->second;
             g_socketMap.erase(it);
             hasRecord = true;
-            break;
         }
     }
     if (!hasRecord) {
@@ -814,7 +933,7 @@ void BtChr2g4BrSocketFail(const std::string &addr, int status, int failScene)
     rec.failTs = NowBoottimeMs();
     rec.status = status;
     rec.failScene = failScene;
-    ReportSocketAirtime(rec);
+    ReportSocketUeAirtime(rec);
 }
 
 // BLE GATT
@@ -822,11 +941,10 @@ void BtChr2g4BrSocketFail(const std::string &addr, int status, int failScene)
 static bool TakeGattAirtimeRecord(const std::string &addr, GattAirtimeRecord &rec)
 {
     auto it = g_gattMap.find(addr);
-    if (it == g_gattMap.end() || it->second.reported) {
+    if (it == g_gattMap.end()) {
         return false;
     }
     rec = it->second;
-    rec.reported = true;
     g_gattMap.erase(it);
     if (rec.pkgName.empty()) {
         rec.pkgName = GetGattPkgName(addr);
@@ -836,8 +954,11 @@ static bool TakeGattAirtimeRecord(const std::string &addr, GattAirtimeRecord &re
 }
 
 // 锁外上报，避免持锁跨进程写事件
-static void ReportGattAirtime(const std::string &addr, const GattAirtimeRecord &rec)
+static void ReportGattUeAirtime(const std::string &addr, const GattAirtimeRecord &rec)
 {
+    if (!AIRTIME_UE_ENABLED) {
+        return;
+    }
     int32_t payloadBps = 0;
     if (rec.activeSteadyMs > 0 && (rec.txBytes + rec.rxBytes) > 0) {
         int64_t elapsedMs = NowSteadyMs() - rec.activeSteadyMs;
@@ -846,7 +967,7 @@ static void ReportGattAirtime(const std::string &addr, const GattAirtimeRecord &
         }
         payloadBps = ClampToInt32((rec.txBytes + rec.rxBytes) * BITS_PER_BYTE * MS_PER_SEC / elapsedMs);
     }
-    HILOGI("[BtChr2g4] gatt airtime report addr=%{public}s payloadBps=%{public}d failScene=%{public}d",
+    HILOGI("[BtChrUe2g4] gatt airtime report addr=%{public}s payloadBps=%{public}d failScene=%{public}d",
         GET_ENCRYPT_ADDR(addr), payloadBps, rec.failScene);
     std::vector<BtChrEventParam> params;
     AppendInt(params, "SESSION_ID", static_cast<int32_t>(rec.sessionId));
@@ -854,11 +975,7 @@ static void ReportGattAirtime(const std::string &addr, const GattAirtimeRecord &
     AppendTs(params, "ACTIVE_TS", TsStr(rec.activeTs));
     AppendTs(params, "STOP_TS", TsStr(rec.stopTs));
     AppendTs(params, "FAIL_TS", TsStr(rec.failTs));
-    int32_t interval = GetBleConnInterval(addr);
-    if (interval <= 0) {
-        interval = rec.connInterval;
-    }
-    AppendInt(params, "CONN_INTERVAL", interval);
+    AppendInt(params, "CONN_INTERVAL", GetBleConnInterval(addr));
     AppendInt(params, "PHY", PHY_UNKNOWN);
     AppendInt(params, "TX_BYTES", ClampToInt32(rec.txBytes));
     AppendInt(params, "RX_BYTES", ClampToInt32(rec.rxBytes));
@@ -867,10 +984,10 @@ static void ReportGattAirtime(const std::string &addr, const GattAirtimeRecord &
     AppendInt(params, "STATUS", rec.status);
     AppendPkg(params, rec.pkgName);
     AppendInt(params, "FAIL_SCENE", rec.failScene);
-    BtChrUeEventWrite(CHR_UE_BT_2G4_BLE_GATT_AIRTIME, params);
+    WriteAirtimeUeEvent(CHR_UE_BT_2G4_BLE_GATT_AIRTIME, params);
 }
 
-void BtChr2g4BleGattStart(const std::string &addr, const std::string &pkgName)
+void BtChrUe2g4BleGattStart(const std::string &addr, const std::string &pkgName)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     GattAirtimeRecord &rec = g_gattMap[addr];
@@ -882,7 +999,7 @@ void BtChr2g4BleGattStart(const std::string &addr, const std::string &pkgName)
     }
 }
 
-void BtChr2g4BleGattActive(const std::string &addr)
+void BtChrUe2g4BleGattActive(const std::string &addr)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     GattAirtimeRecord &rec = g_gattMap[addr];
@@ -896,7 +1013,7 @@ void BtChr2g4BleGattActive(const std::string &addr)
     }
 }
 
-void BtChr2g4BleGattTx(const std::string &addr, int len)
+void BtChrUe2g4BleGattTx(const std::string &addr, int len)
 {
     if (len <= 0) {
         return;
@@ -909,7 +1026,7 @@ void BtChr2g4BleGattTx(const std::string &addr, int len)
     }
 }
 
-void BtChr2g4BleGattRx(const std::string &addr, int len)
+void BtChrUe2g4BleGattRx(const std::string &addr, int len)
 {
     if (len <= 0) {
         return;
@@ -922,7 +1039,7 @@ void BtChr2g4BleGattRx(const std::string &addr, int len)
     }
 }
 
-void BtChr2g4BleGattStop(const std::string &addr, int status)
+void BtChrUe2g4BleGattStop(const std::string &addr, int status)
 {
     GattAirtimeRecord rec;
     {
@@ -938,22 +1055,18 @@ void BtChr2g4BleGattStop(const std::string &addr, int status)
         rec.failTs = rec.stopTs;
         rec.failScene = GATT_FAIL_SCENE_CONN_OPEN;
     }
-    ReportGattAirtime(addr, rec);
+    ReportGattUeAirtime(addr, rec);
     ClearBleConnInterval(addr);
 }
 
-void BtChr2g4BleGattFail(const std::string &addr, int status, int failScene)
+void BtChrUe2g4BleGattFail(const std::string &addr, int status, int failScene)
 {
     GattAirtimeRecord rec;
     {
         std::lock_guard<std::mutex> lock(g_airtimeMutex);
         auto it = g_gattMap.find(addr);
         if (it != g_gattMap.end()) {
-            if (it->second.reported) {
-                return;
-            }
             rec = it->second;
-            rec.reported = true;
             g_gattMap.erase(it);
         } else {
             rec.sessionId = AllocSessionId();
@@ -966,120 +1079,8 @@ void BtChr2g4BleGattFail(const std::string &addr, int status, int failScene)
     rec.failTs = NowBoottimeMs();
     rec.status = status;
     rec.failScene = failScene;
-    ReportGattAirtime(addr, rec);
+    ReportGattUeAirtime(addr, rec);
     ClearBleConnInterval(addr);
-}
-
-namespace {
-// BLE scan
-// 调用者需持有 g_airtimeMutex
-static bool TakeScanAirtimeRecord(ScanAirtimeRecord &rec)
-{
-    if (g_scanRecord.reported || g_scanRecord.startTs == 0) {
-        // 早退同样复位，避免上一轮的 STOP/ACTIVE/FAIL 时刻残留到下一轮
-        g_scanRecord = ScanAirtimeRecord();
-        g_scanPkgName.clear();
-        return false;
-    }
-    rec = g_scanRecord;
-    g_scanRecord = ScanAirtimeRecord();
-    g_scanPkgName.clear();
-    return true;
-}
-
-// 锁外上报，避免持锁跨进程写事件
-static void ReportScanAirtime(const ScanAirtimeRecord &rec)
-{
-    HILOGI("[BtChr2g4] ble scan airtime report window=%{public}d interv=%{public}d failStat=%{public}d",
-        rec.scanWindowSlot, rec.scanIntervalSlot, rec.failStat);
-    std::vector<BtChrEventParam> params;
-    AppendTs(params, "START_TS", TsStr(rec.startTs));
-    AppendTs(params, "ACTIVE_TS", TsStr(rec.activeTs));
-    AppendTs(params, "STOP_TS", TsStr(rec.stopTs));
-    AppendTs(params, "FAIL_TS", TsStr(rec.failTs));
-    AppendInt(params, "SCAN_WINDOW", rec.scanWindowSlot);
-    AppendInt(params, "SCAN_INTERVAL", rec.scanIntervalSlot);
-    AppendInt(params, "SCAN_TYPE", rec.scanType);
-    AppendInt(params, "PHY", PHY_UNKNOWN);
-    if (rec.failStat > 0) {
-        AppendInt(params, "FAIL_STAT", rec.failStat);
-    }
-    AppendPkg(params, rec.pkgName);
-    BtChrUeEventWrite(CHR_UE_BT_2G4_BLE_SCAN_AIRTIME, params);
-}
-}
-
-void BtChr2g4BleScanParams(int scanWindowSlot, int scanIntervalSlot, int scanType, const std::string &pkgName)
-{
-    std::lock_guard<std::mutex> lock(g_airtimeMutex);
-    if (g_scanRecord.startTs == 0) {
-        g_scanRecord.startTs = NowBoottimeMs();
-        g_scanRecord.reported = false;
-    }
-    g_scanRecord.scanWindowSlot = scanWindowSlot;
-    g_scanRecord.scanIntervalSlot = scanIntervalSlot;
-    g_scanRecord.scanType = scanType;
-    if (!pkgName.empty()) {
-        g_scanRecord.pkgName = pkgName;
-    } else if (g_scanRecord.pkgName.empty()) {
-        g_scanRecord.pkgName = g_scanPkgName;
-    }
-}
-
-void BtChr2g4BleScanEnable(bool success, const std::string &pkgName)
-{
-    ScanAirtimeRecord rec;
-    bool needReport = false;
-    {
-        std::lock_guard<std::mutex> lock(g_airtimeMutex);
-        if (g_scanRecord.startTs == 0) {
-            g_scanRecord.startTs = NowBoottimeMs();
-            g_scanRecord.reported = false;
-        }
-        if (success) {
-            // ACTIVE_TS 记录首次使能成功时间
-            if (g_scanRecord.activeTs == 0) {
-                g_scanRecord.activeTs = NowBoottimeMs();
-            }
-            if (g_scanRecord.pkgName.empty()) {
-                g_scanRecord.pkgName = !pkgName.empty() ? pkgName : g_scanPkgName;
-            }
-        } else {
-            g_scanRecord.failTs = NowBoottimeMs();
-            g_scanRecord.failStat = SCAN_FAIL_STAT_ENABLE_FAIL;
-            needReport = TakeScanAirtimeRecord(rec);
-        }
-    }
-    if (needReport) {
-        ReportScanAirtime(rec);
-    }
-}
-
-void BtChr2g4BleScanDisable()
-{
-    ScanAirtimeRecord rec;
-    bool needReport = false;
-    {
-        std::lock_guard<std::mutex> lock(g_airtimeMutex);
-        g_scanRecord.stopTs = NowBoottimeMs();
-        needReport = TakeScanAirtimeRecord(rec);
-    }
-    if (needReport) {
-        ReportScanAirtime(rec);
-    }
-}
-
-void BtChr2g4BleScanFlush()
-{
-    ScanAirtimeRecord rec;
-    bool needReport = false;
-    {
-        std::lock_guard<std::mutex> lock(g_airtimeMutex);
-        needReport = TakeScanAirtimeRecord(rec);
-    }
-    if (needReport) {
-        ReportScanAirtime(rec);
-    }
 }
 
 // BLE advertise
@@ -1087,20 +1088,22 @@ void BtChr2g4BleScanFlush()
 static bool TakeAdvAirtimeRecord(int32_t advertiserId, AdvAirtimeRecord &rec)
 {
     auto it = g_advMap.find(advertiserId);
-    if (it == g_advMap.end() || it->second.reported) {
+    if (it == g_advMap.end()) {
         return false;
     }
     rec = it->second;
-    rec.reported = true;
     g_advMap.erase(it);
     g_advPkgMap.erase(advertiserId);
     return true;
 }
 
 // 锁外上报，避免持锁跨进程写事件
-static void ReportAdvAirtime(int32_t advertiserId, const AdvAirtimeRecord &rec)
+static void ReportAdvUeAirtime(int32_t advertiserId, const AdvAirtimeRecord &rec)
 {
-    HILOGI("[BtChr2g4] ble adv airtime report advId=%{public}d failScene=%{public}d",
+    if (!AIRTIME_UE_ENABLED) {
+        return;
+    }
+    HILOGI("[BtChrUe2g4] ble adv airtime report advId=%{public}d failScene=%{public}d",
         advertiserId, rec.failScene);
     std::vector<BtChrEventParam> params;
     AppendInt(params, "SESSION_ID", static_cast<int32_t>(rec.sessionId));
@@ -1113,10 +1116,10 @@ static void ReportAdvAirtime(int32_t advertiserId, const AdvAirtimeRecord &rec)
     AppendInt(params, "PAYLOAD_LEN_B", rec.payloadLenB);
     AppendPkg(params, rec.pkgName);
     AppendInt(params, "PHY", PHY_UNKNOWN);
-    BtChrUeEventWrite(CHR_UE_BT_2G4_BLE_ADV_AIRTIME, params);
+    WriteAirtimeUeEvent(CHR_UE_BT_2G4_BLE_ADV_AIRTIME, params);
 }
 
-void BtChr2g4BleAdvStart(int advertiserId, int advIntervalSlot, int advType,
+void BtChrUe2g4BleAdvStart(int advertiserId, int advIntervalSlot, int advType,
     int payloadLenB, const std::string &pkgName)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
@@ -1134,7 +1137,7 @@ void BtChr2g4BleAdvStart(int advertiserId, int advIntervalSlot, int advType,
     }
 }
 
-void BtChr2g4BleAdvActive(int advertiserId)
+void BtChrUe2g4BleAdvActive(int advertiserId)
 {
     std::lock_guard<std::mutex> lock(g_airtimeMutex);
     AdvAirtimeRecord &rec = g_advMap[advertiserId];
@@ -1148,7 +1151,7 @@ void BtChr2g4BleAdvActive(int advertiserId)
     }
 }
 
-void BtChr2g4BleAdvStop(int advertiserId)
+void BtChrUe2g4BleAdvStop(int advertiserId)
 {
     AdvAirtimeRecord rec;
     {
@@ -1158,10 +1161,10 @@ void BtChr2g4BleAdvStop(int advertiserId)
         }
     }
     rec.stopTs = NowBoottimeMs();
-    ReportAdvAirtime(advertiserId, rec);
+    ReportAdvUeAirtime(advertiserId, rec);
 }
 
-void BtChr2g4BleAdvFail(int advertiserId, int failScene)
+void BtChrUe2g4BleAdvFail(int advertiserId, int failScene)
 {
     AdvAirtimeRecord rec;
     {
@@ -1172,147 +1175,7 @@ void BtChr2g4BleAdvFail(int advertiserId, int failScene)
     }
     rec.failTs = NowBoottimeMs();
     rec.failScene = failScene;
-    ReportAdvAirtime(advertiserId, rec);
-}
-
-namespace {
-constexpr int32_t DISC_TYPE_INQUIRY = 1;
-constexpr int32_t DISC_TYPE_PAGE = 2;
-constexpr int32_t DISC_TYPE_INQUIRY_SCAN = 3;
-constexpr int32_t DISC_TYPE_PAGE_SCAN = 4;
-
-// 调用者需持有 g_airtimeMutex
-bool TakeDiscAirtimeRecord(int procedureType, DiscAirtimeRecord &rec)
-{
-    auto it = g_discMap.find(procedureType);
-    if (it == g_discMap.end() || it->second.reported || it->second.startTs == 0) {
-        return false;
-    }
-    rec = it->second;
-    rec.reported = true;
-    g_discMap.erase(it);
-    return true;
-}
-
-// 锁外上报，避免持锁跨进程写事件
-void ReportDiscAirtime(int procedureType, const DiscAirtimeRecord &rec)
-{
-    HILOGI("[BtChr2g4] classic discovery airtime report type=%{public}d failReason=%{public}d",
-        procedureType, rec.failReason);
-    std::vector<BtChrEventParam> params;
-    AppendInt(params, "PROCEDURE_TYPE", procedureType);
-    AppendTs(params, "START_TS", TsStr(rec.startTs));
-    AppendTs(params, "ACTIVE_TS", TsStr(rec.activeTs));
-    AppendTs(params, "FAIL_TS", TsStr(rec.failTs));
-    AppendTs(params, "STOP_TS", TsStr(rec.stopTs));
-    AppendInt(params, "SCAN_WINDOW_SLOTS", rec.scanWindowSlots);
-    AppendInt(params, "SCAN_INTERVAL_SLOTS", rec.scanIntervalSlots);
-    if (rec.failReason > 0) {
-        AppendInt(params, "FAIL_REASON", rec.failReason);
-    }
-    BtChrUeEventWrite(CHR_UE_BT_2G4_CLASSIC_DISCOVERY_AIRTIME, params);
-}
-}
-
-void BtChr2g4DiscStart(int procedureType, int scanWindowSlots, int scanIntervalSlots)
-{
-    switch (procedureType) {
-        case DISC_TYPE_INQUIRY:
-        case DISC_TYPE_PAGE:
-        case DISC_TYPE_INQUIRY_SCAN:
-        case DISC_TYPE_PAGE_SCAN:
-            break;
-        default:
-            return;
-    }
-    DiscAirtimeRecord pending;
-    bool needReport = false;
-    {
-        std::lock_guard<std::mutex> lock(g_airtimeMutex);
-        auto it = g_discMap.find(procedureType);
-        if (it != g_discMap.end()) {
-            DiscAirtimeRecord &old = it->second;
-            if (old.stopTs != 0 || old.failTs != 0) {
-                if (old.stopTs == 0) {
-                    old.stopTs = NowBoottimeMs();
-                }
-            } else if (old.scanWindowSlots == scanWindowSlots &&
-                old.scanIntervalSlots == scanIntervalSlots) {
-                return;
-            }
-            if (!old.reported && old.startTs != 0) {
-                pending = old;
-                pending.reported = true;
-                needReport = true;
-            }
-            g_discMap.erase(it);
-        }
-
-        DiscAirtimeRecord &rec = g_discMap[procedureType];
-        rec = DiscAirtimeRecord();
-        rec.startTs = NowBoottimeMs();
-        rec.scanWindowSlots = scanWindowSlots;
-        rec.scanIntervalSlots = scanIntervalSlots;
-    }
-    if (needReport) {
-        ReportDiscAirtime(procedureType, pending);
-    }
-}
-
-void BtChr2g4DiscActive(int procedureType)
-{
-    if (procedureType < DISC_TYPE_INQUIRY || procedureType > DISC_TYPE_PAGE_SCAN) {
-        return;
-    }
-    std::lock_guard<std::mutex> lock(g_airtimeMutex);
-    DiscAirtimeRecord &rec = g_discMap[procedureType];
-    if (rec.startTs == 0) {
-        rec.startTs = NowBoottimeMs();
-    }
-    if (rec.activeTs == 0) {
-        rec.activeTs = NowBoottimeMs();
-    }
-}
-
-void BtChr2g4DiscStop(int procedureType, int failReason)
-{
-    DiscAirtimeRecord rec;
-    {
-        std::lock_guard<std::mutex> lock(g_airtimeMutex);
-        if (!TakeDiscAirtimeRecord(procedureType, rec)) {
-            return;
-        }
-    }
-    if (failReason > 0) {
-        rec.failTs = NowBoottimeMs();
-        rec.failReason = failReason;
-    } else {
-        rec.stopTs = NowBoottimeMs();
-    }
-    ReportDiscAirtime(procedureType, rec);
-}
-
-void BtChr2g4DiscFlushAll()
-{
-    std::vector<std::pair<int32_t, DiscAirtimeRecord>> pending;
-    {
-        std::lock_guard<std::mutex> lock(g_airtimeMutex);
-        pending.reserve(g_discMap.size());
-        for (auto it = g_discMap.begin(); it != g_discMap.end(); ++it) {
-            if (it->second.reported || it->second.startTs == 0) {
-                continue;
-            }
-            DiscAirtimeRecord rec = it->second;
-            rec.reported = true;
-            pending.emplace_back(it->first, rec);
-        }
-        for (const auto &entry : pending) {
-            g_discMap.erase(entry.first);
-        }
-    }
-    for (const auto &entry : pending) {
-        ReportDiscAirtime(entry.first, entry.second);
-    }
+    ReportAdvUeAirtime(advertiserId, rec);
 }
 
 }  // namespace bluetooth

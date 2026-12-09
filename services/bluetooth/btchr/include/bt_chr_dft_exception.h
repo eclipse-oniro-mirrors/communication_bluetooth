@@ -226,6 +226,7 @@ enum PbapPceSyncFailReason {
     PBAP_PCE_SYNC_FAIL_OBEX_ERR = 1,
     PBAP_PCE_SYNC_FAIL_DISCONNECT,
     PBAP_PCE_SYNC_FAIL_DB_TIMEOUT,
+    PBAP_PCE_SYNC_FAIL_LOCAL_SESSION,
 };
 
 // 953070020 contacts_syn_status_record

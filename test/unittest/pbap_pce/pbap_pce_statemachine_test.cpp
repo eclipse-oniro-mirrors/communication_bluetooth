@@ -522,5 +522,80 @@ HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ReportContactsSynUeEvent
     g_pbapPceStmStateMachine_->ClearConnectFailed();
     HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00100 end");
 }
+
+/**
+ * @tc.number: Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00200
+ * @tc.name: ReportContactsSynUeEvent
+ * @tc.desc: Verify a failed sync is reported with its fail reason after the connection succeeds.
+ */
+HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00200, TestSize.Level1)
+{
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00200 start");
+    g_pbapPceStmStateMachine_->RecordContactsConnecting();
+    g_pbapPceStmStateMachine_->MarkChrConnConnected();
+    g_pbapPceStmStateMachine_->MarkChrSyncStart();
+    g_pbapPceStmStateMachine_->MarkChrSyncFinish(true, PBAP_PCE_SYNC_FAIL_OBEX_ERR);
+
+    g_pbapPceStmStateMachine_->ReportContactsSynUeEvent(false, PBAP_PCE_CONN_FAIL_NONE);
+    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncStartTime_, 0);
+    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncEndTime_, 0);
+    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncStarted_);
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00200 end");
+}
+
+/**
+ * @tc.number: Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00300
+ * @tc.name: ReportContactsSynUeEvent
+ * @tc.desc: Verify a connection failure without sync start is reported without sync fields.
+ */
+HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00300, TestSize.Level1)
+{
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00300 start");
+    g_pbapPceStmStateMachine_->RecordContactsConnecting();
+    g_pbapPceStmStateMachine_->SetConnectFailReason(PBAP_PCE_CONN_FAIL_TRANSPORT);
+    g_pbapPceStmStateMachine_->MarkConnectFailed();
+
+    g_pbapPceStmStateMachine_->ReportContactsSynUeEvent(true,
+        g_pbapPceStmStateMachine_->GetConnectFailReason());
+    EXPECT_EQ(g_pbapPceStmStateMachine_->chrConnConnectingTime_, 0);
+    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncStarted_);
+    g_pbapPceStmStateMachine_->ClearConnectFailed();
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00300 end");
+}
+
+/**
+ * @tc.number: Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00400
+ * @tc.name: ReportContactsSynUeEvent
+ * @tc.desc: Verify a failed sync without a valid fail reason falls back to the OBEX error reason.
+ */
+HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00400, TestSize.Level1)
+{
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00400 start");
+    g_pbapPceStmStateMachine_->RecordContactsConnecting();
+    g_pbapPceStmStateMachine_->MarkChrSyncStart();
+    g_pbapPceStmStateMachine_->MarkChrSyncFinish(true, PBAP_PCE_SYNC_FAIL_NONE);
+
+    g_pbapPceStmStateMachine_->ReportContactsSynUeEvent(false, PBAP_PCE_CONN_FAIL_NONE);
+    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncStartTime_, 0);
+    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncStarted_);
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00400 end");
+}
+
+/**
+ * @tc.number: Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00500
+ * @tc.name: ReportContactsSynUeEvent
+ * @tc.desc: Verify a sync started but not finished is reported as a disconnect failure.
+ */
+HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00500, TestSize.Level1)
+{
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00500 start");
+    g_pbapPceStmStateMachine_->RecordContactsConnecting();
+    g_pbapPceStmStateMachine_->MarkChrSyncStart();
+
+    g_pbapPceStmStateMachine_->ReportContactsSynUeEvent(false, PBAP_PCE_CONN_FAIL_NONE);
+    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncStartTime_, 0);
+    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncStarted_);
+    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00500 end");
+}
 }  // namespace bluetooth
 }  // namespace OHOS

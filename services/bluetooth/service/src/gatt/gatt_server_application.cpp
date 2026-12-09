@@ -765,14 +765,18 @@ void GattServerApplication::ConnUpdatedCallback(int connId, uint16_t interval, u
     }
 }
 
+void GattServerApplication::ReportGattServerConnectingUe(const RawAddress &addr)
+{
+    std::string callingName = PermissionManager::GetCallingName(tokenId_);
+    BtChrUeManager::GetInstance()->WriteCommonUe(CHR_UE_BLE_SERVER_CONN, addr.GetAddress(), serverIf_, callingName);
+    BtChrUe2g4BleGattPkgNameSet(addr.GetAddress(), callingName);
+}
+
 void GattServerApplication::Connect(const RawAddress &addr, bool isDirect)
 {
     HILOGI("serverIf: %{public}d, addr: %{public}s", serverIf_, GET_ENCRYPT_ADDR(addr));
     if (btIfGattServer_) {
-        // 按应用 tokenId 反查包名，避免在 GATT 工作线程取到错误的调用方身份
-        std::string callingName = PermissionManager::GetCallingName(tokenId_);
-        BtChrUeManager::GetInstance()->WriteCommonUe(CHR_UE_BLE_SERVER_CONN, addr.GetAddress(), serverIf_, callingName);
-        BtChr2g4BleGattPkgNameSet(addr.GetAddress(), callingName);
+        ReportGattServerConnectingUe(addr);
         int ret = btIfGattServer_->connect(serverIf_, ServiceUtil::AddrToStack(addr), isDirect, GATT_TRANSPORT_LE);
         CHECK_AND_RETURN_LOG(ret == BT_STATUS_SUCCESS, "failed, ret: %{public}d", ret);
     }

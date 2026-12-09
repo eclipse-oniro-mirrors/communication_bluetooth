@@ -20,21 +20,18 @@
 #include <cstdint>
 #include <ctime>
 #include <sys/time.h>
+#include <utility>
 #include <vector>
 #include "bt_def.h"
-#include "bt_chr_base.h"
-#include "bt_chr_subevent_manager.h"
 #include "bt_chr_dft_exception.h"
+#include "bt_chr_ue_manager.h"
 #include "pbap_pce_app_params.h"
 #include "pbap_pce_service_impl.h"
 #include "power_manager.h"
-#include "securec.h"
-#include "thread_util.h"
 
 namespace {
 constexpr int64_t CHR_MS_PER_SEC = 1000;
 constexpr int64_t CHR_NS_PER_MS = 1000000;
-constexpr int64_t CHR_US_PER_MS = 1000;
 
 int64_t NowBoottimeMs()
 {
@@ -46,36 +43,6 @@ int64_t NowBoottimeMs()
     return static_cast<int64_t>(ts.tv_sec) * CHR_MS_PER_SEC + ts.tv_nsec / CHR_NS_PER_MS;
 }
 
-std::string ChrTS(int64_t bootMs)
-{
-    if (bootMs <= 0) {
-        return "";
-    }
-    struct timeval tv = {};
-    if (gettimeofday(&tv, nullptr) != 0) {
-        return "";
-    }
-    int64_t wallMs = bootMs + static_cast<int64_t>(tv.tv_sec) * CHR_MS_PER_SEC +
-        tv.tv_usec / CHR_US_PER_MS - NowBoottimeMs();
-    if (wallMs < 0) {
-        return "";
-    }
-    time_t sec = static_cast<time_t>(wallMs / CHR_MS_PER_SEC);
-    struct tm localTime = {};
-    if (localtime_r(&sec, &localTime) == nullptr) {
-        return "";
-    }
-    char timeBuf[24] = {};
-    if (strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", &localTime) == 0) {
-        return "";
-    }
-    char result[32] = {};
-    int32_t ms = static_cast<int32_t>(wallMs % CHR_MS_PER_SEC);
-    if (snprintf_s(result, sizeof(result), sizeof(result) - 1, "%s.%03d", timeBuf, ms) < 0) {
-        return "";
-    }
-    return result;
-}
 }  // namespace
 
 // 合并为单文件后，各状态日志格式串加状态名前缀，便于按状态过滤
@@ -375,32 +342,12 @@ void PbapPceStateMachine::ReportContactsSynUeEvent(bool connectFailed, int conne
         "syncStarted=%{public}d syncFailed=%{public}d", __PRETTY_FUNCTION__,
         GetEncryptAddr(device_.GetAddress()).c_str(), static_cast<int>(connectFailed),
         connectFailReason, static_cast<int>(chrSyncStarted_), static_cast<int>(chrSyncFailed_));
-    std::vector<BtChrEventParam> params;
-    params.emplace_back("PBAPCLIENTCONNECTING", ChrTS(chrConnConnectingTime_));
-    params.emplace_back("PBAPCLIENTCONNECTED", ChrTS(chrConnConnectedTime_));
-    params.emplace_back("SYNCSTARTTIME", ChrTS(chrSyncStartTime_));
-    params.emplace_back("SYNCENDTIME", ChrTS(chrSyncEndTime_));
-    params.emplace_back("PBAPCLIENTDISCONNECTED", ChrTS(NowBoottimeMs()));
-    params.emplace_back("CONNRESULT", static_cast<int32_t>(connectFailed ?
-        PBAP_PCE_CHR_RESULT_FAIL : PBAP_PCE_CHR_RESULT_SUCCESS));
-    params.emplace_back("CONNFAILREASON", static_cast<int32_t>(connectFailed ?
-        connectFailReason : PBAP_PCE_CONN_FAIL_NONE));
-    if (chrSyncStarted_) {
-        bool syncOk = !chrSyncFailed_ && chrSyncEndTime_ > 0;
-        if (syncOk) {
-            params.emplace_back("SYNCRESULT", static_cast<int32_t>(PBAP_PCE_CHR_RESULT_SUCCESS));
-            params.emplace_back("SYNCFAILREASON", static_cast<int32_t>(PBAP_PCE_SYNC_FAIL_NONE));
-        } else {
-            int failReason = chrSyncFailed_ ? chrSyncFailReason_ : PBAP_PCE_SYNC_FAIL_DISCONNECT;
-            if (failReason <= 0) {
-                failReason = PBAP_PCE_SYNC_FAIL_OBEX_ERR;
-            }
-            params.emplace_back("SYNCRESULT", static_cast<int32_t>(PBAP_PCE_CHR_RESULT_FAIL));
-            params.emplace_back("SYNCFAILREASON", static_cast<int32_t>(failReason));
-        }
-    }
-    params.emplace_back("BTCOMMON", BtChrGetBtCommonJsonStr(device_.GetAddress()));
-    BtChrUeEventWrite(CHR_UE_CONTACTS_SYN_STATUS_RECORD, params);
+#ifdef BLUETOOTH_CAR_POLICY_FEATURE
+    OHOS::bluetooth::BtChrUeManager::GetInstance()->WriteContactsSynStatusRecordCarUe(
+        connectFailed, connectFailReason, chrConnConnectingTime_, chrConnConnectedTime_,
+        chrSyncStartTime_, chrSyncEndTime_, NowBoottimeMs(), chrSyncStarted_, chrSyncFailed_,
+        chrSyncFailReason_, device_.GetAddress());
+#endif
     chrConnConnectingTime_ = 0;
     chrConnConnectedTime_ = 0;
     chrSyncStartTime_ = 0;
