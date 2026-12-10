@@ -49,6 +49,45 @@ HciSnoopManager *HciSnoopManager::GetInstance(void)
     return &instance;
 }
 
+HciSnoopManager::HciSnoopManager() = default;
+
+HciSnoopManager::~HciSnoopManager() = default;
+
+bool HciSnoopManager::EnsureStateObserverRegisteredLocked(void)
+{
+    if (stateObserverRegistered_) {
+        return true;
+    }
+    IAdapterManager *adapterManager = IAdapterManager::GetInstance();
+    if (adapterManager == nullptr) {
+        HILOGE("adapter manager is nullptr, snoop cleanup observer not registered");
+        return false;
+    }
+    if (!adapterManager->RegisterStateObserver(*this)) {
+        HILOGE("register adapter state observer for snoop cleanup failed");
+        return false;
+    }
+    stateObserverRegistered_ = true;
+    HILOGI("adapter state observer registered for snoop cleanup");
+    return true;
+}
+
+void HciSnoopManager::OnStateChange(const BTTransport transport, const BTStateID state)
+{
+    if (transport != BTTransport::ADAPTER_BREDR || state != BTStateID::STATE_TURN_OFF) {
+        return;
+    }
+    HILOGI("BR/EDR turned off, release snoop capture session");
+    OnAdapterDisabled();
+}
+
+void HciSnoopManager::OnBluetoothStateChanged(int state)
+{
+    // Cleanup is driven by OnStateChange(BREDR, STATE_TURN_OFF); this switch callback
+    // duplicates that transition, so keep the interface override as a no-op.
+    (void)state;
+}
+
 bool HciSnoopManager::IsCallerPrivileged(int32_t pid)
 {
 #ifdef BLUETOOTH_OS_ACCOUNT
@@ -72,6 +111,10 @@ bool HciSnoopManager::IsCallerPrivileged(int32_t pid)
 int32_t HciSnoopManager::StartCapture(int &appFd, int32_t ownerUid, int32_t ownerPid)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    if (!EnsureStateObserverRegisteredLocked()) {
+        HILOGE("snoop cleanup observer is unavailable, reject start");
+        return Bluetooth::BT_ERR_INTERNAL_ERROR;
+    }
     // The stack can stop the stream on its own; do not let a stale local session
     // reject a new start with 2900020 forever.
     if (ReconcileSessionLocked()) {

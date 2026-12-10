@@ -19,6 +19,8 @@
 #include <cstdint>
 #include <mutex>
 
+#include "interface_adapter_manager.h"
+
 namespace OHOS {
 namespace bluetooth {
 /**
@@ -41,8 +43,11 @@ namespace bluetooth {
  * Descriptor ownership: the stack gets a dup() and closes its copy on stop; this class
  * keeps the original and closes it too, which delivers EOF and lets the session be torn
  * down even when the stack fails to stop.
+ *
+ * Adapter state: this class observes BR/EDR turn-off and releases the session itself,
+ * so the server does not need a snoop-specific cleanup hook.
  */
-class HciSnoopManager final {
+class HciSnoopManager final : public IAdapterStateObserver {
 public:
     static HciSnoopManager *GetInstance(void);
 
@@ -99,11 +104,18 @@ public:
      */
     bool IsCallerPrivileged(int32_t pid);
 
+    // IAdapterStateObserver: release the session when BR/EDR turns off.
+    void OnStateChange(const BTTransport transport, const BTStateID state) override;
+    void OnBluetoothStateChanged(int state) override;
+
 private:
-    HciSnoopManager() = default;
-    ~HciSnoopManager() = default;
+    HciSnoopManager();
+    ~HciSnoopManager() override;
     HciSnoopManager(const HciSnoopManager &) = delete;
     HciSnoopManager &operator=(const HciSnoopManager &) = delete;
+
+    // Registers this object with IAdapterManager once, after the adapter manager exists.
+    bool EnsureStateObserverRegisteredLocked(void);
 
     // Stops the stack capture and closes the retained stack end (callers hold mutex_).
     void CloseSessionLocked(void);
@@ -117,6 +129,7 @@ private:
     bool ReconcileSessionLocked(void);
 
     mutable std::mutex mutex_ {};
+    bool stateObserverRegistered_ = false;
     bool active_ = false;
     int32_t ownerUid_ = -1;
     int32_t ownerPid_ = -1;
