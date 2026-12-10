@@ -293,7 +293,10 @@ void BluetoothAudioManager::ResumePlayIfNeeded(const std::string &addr, int acti
         return;
     }
 
-    bool isNoNeedResume = BluetoothAudioFrameworkAdapter::IsMusicActive(StreamType::STREAM_MUSIC) &&
+    // 本耳机上存在暂停中的分流流时，说明本次暂停由按 uid 方案执行，跳过全局音乐活跃拦截以便恢复
+    bool hasPausedSplitMedia = BluetoothAudioFrameworkAdapter::IsPausedSplitMediaOnDevice(addr);
+    bool isNoNeedResume = !hasPausedSplitMedia &&
+                          BluetoothAudioFrameworkAdapter::IsMusicActive(StreamType::STREAM_MUSIC) &&
                           currentTime > pauseRecord.pauseTime_ &&
                           currentTime - pauseRecord.pauseTime_ > DOUBLE_REMOVE_CHECK_TIME;
     if (isNoNeedResume) {

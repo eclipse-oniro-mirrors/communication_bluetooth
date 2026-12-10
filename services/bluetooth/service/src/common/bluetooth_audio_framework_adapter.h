@@ -34,6 +34,7 @@
 #include "audio_system_client_policy_manager.h"
 #include "raw_address.h"
 #include "audio_stream_manager.h"
+#include "audio_stream_client_policy.h"
 #endif
 
 namespace OHOS {
@@ -459,6 +460,8 @@ public:
     int32_t SetMusicMuteWhenA2dpRelease();
     int32_t SetMusicUnmute();
     static bool IsMusicActive(StreamType streamType);
+    // 本耳机上是否存在处于暂停状态的分流流
+    static bool IsPausedSplitMediaOnDevice(const std::string &addr);
     static int32_t BtSetDeviceAbsVolumeSupported(std::string macAddr, bool supported, int32_t volume = VOLUME_MIN);
     static int32_t BtSetA2dpDeviceVolume(std::string macAddr, int32_t storedVolume, bool supported);
     static BtDeviceType BtGetActiveOutputDevice();

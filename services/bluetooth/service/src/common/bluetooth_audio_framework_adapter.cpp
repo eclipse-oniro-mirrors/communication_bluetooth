@@ -27,7 +27,10 @@
 #include "interface_profile_manager.h"
 #include "interface_profile_a2dp_src.h"
 #include "log.h"
+#include <algorithm>
+#include <cctype>
 #include <memory>
+#include <vector>
 #include "hfp_ag_defines.h"
 #include "hfp_hf_defines.h"
 #include "hfp_ag_system_interface.h"
@@ -47,6 +50,15 @@ namespace bluetooth {
 const char *const EMPTY_ADDRESS = "00:00:00:00:00:00";
 const char *const NULL_ADDRESS = "";
 const int32_t RENDERER_MAX_COUNT = 1000;
+namespace {
+bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
+{
+    return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(),
+        [](unsigned char left, unsigned char right) {
+            return std::tolower(left) == std::tolower(right);
+        });
+}
+} // namespace
 std::atomic<bool> BluetoothAudioFrameworkAdapter::BluetoothAdaptiveSpatialRenderingEnabledChangeListener::
     adaptiveSwitchStatus_ = false;
 BluetoothAudioFrameworkAdapter &BluetoothAudioFrameworkAdapter::GetInstance()
@@ -908,6 +920,38 @@ bool BluetoothAudioFrameworkAdapter::IsMusicActive(StreamType streamType)
 #else
     return false;
 #endif
+}
+
+bool BluetoothAudioFrameworkAdapter::IsPausedSplitMediaOnDevice(const std::string &addr)
+{
+    HITRACE_METER(BT_TRACE_TAG);
+#ifdef AUDIO_FRAMEWORK
+    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
+    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRendererChangeInfos(rendererInfos);
+    if (ret != 0) {
+        HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
+        return false;
+    }
+    for (const auto &info : rendererInfos) {
+        if (info == nullptr) {
+            continue;
+        }
+        if (info->outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
+            continue;
+        }
+        if (!info->outputDeviceInfo.isSplitDevice_) {
+            continue;
+        }
+        if (!IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, addr)) {
+            continue;
+        }
+        if (info->rendererState != AudioStandard::RendererState::RENDERER_PAUSED) {
+            continue;
+        }
+        return true;
+    }
+#endif
+    return false;
 }
 
 int32_t BluetoothAudioFrameworkAdapter::BtSetDeviceAbsVolumeSupported(

@@ -134,6 +134,7 @@ ohos_unittest("btfw_avrcp_tg_serv_avsession_media_test") {
     "ability_base:configuration",
     "ability_runtime:wantagent_innerkits",
     "audio_framework:audio_policy_manager",
+    "audio_framework:audio_client",
     "av_session:avsession_client",
     "av_session:avsession_common",
     "input:libmmi-client",
