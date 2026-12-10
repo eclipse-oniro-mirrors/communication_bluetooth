@@ -16,6 +16,7 @@
 #ifndef NAPI_ASYNC_CALLBACK_H
 #define NAPI_ASYNC_CALLBACK_H
 
+#include <atomic>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -28,6 +29,24 @@ namespace Bluetooth {
 class NapiCallback;
 class NapiPromise;
 class NapiNativeObject;
+
+class NapiEnvValidity {
+public:
+    static std::shared_ptr<NapiEnvValidity> GetOrCreate(napi_env env);
+
+    bool IsValid(void) const
+    {
+        return isValid_.load();
+    }
+
+    void Invalidate(void)
+    {
+        isValid_.store(false);
+    }
+
+private:
+    std::atomic<bool> isValid_ = true;
+};
 
 struct NapiAsyncCallback {
     enum class Type {
@@ -55,13 +74,9 @@ public:
     napi_env GetNapiEnv(void);
     bool Equal(napi_env env, napi_value &callback) const;
     std::string ToLogString(void) const;
-    void SetNapiEnvValidity(bool isValid)
-    {
-        isValid_ = isValid;
-    }
     bool IsValidNapiEnv(void) const
     {
-        return isValid_;
+        return envValidity_ != nullptr && envValidity_->IsValid();
     }
 
 private:
@@ -73,9 +88,7 @@ private:
     napi_env env_;
     napi_ref callbackRef_;
     int id_;
-    /*************************** env_cleanup_hook ********************************/
-    bool isValid_ = true;
-    /*************************** env_cleanup_hook ********************************/
+    std::shared_ptr<NapiEnvValidity> envValidity_ = nullptr;
 };
 
 class NapiPromise {
@@ -87,13 +100,9 @@ public:
     void Resolve(napi_value resolution);
     void Reject(napi_value rejection);
     napi_value GetPromise(void) const;
-    void SetNapiEnvValidity(bool isValid)
-    {
-        isValid_ = isValid;
-    }
     bool IsValidNapiEnv(void) const
     {
-        return isValid_;
+        return envValidity_ != nullptr && envValidity_->IsValid();
     }
 
 private:
@@ -101,7 +110,7 @@ private:
     napi_value promise_;
     napi_deferred deferred_;
     bool isResolvedOrRejected_ = false;
-    bool isValid_ = true;
+    std::shared_ptr<NapiEnvValidity> envValidity_ = nullptr;
 };
 
 class NapiHandleScope {

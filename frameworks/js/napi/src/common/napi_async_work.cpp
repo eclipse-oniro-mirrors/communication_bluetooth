@@ -89,6 +89,8 @@ void NapiAsyncWork::Info::Complete(void)
         HILOGE("napiAsyncWork is nullptr");
         return;
     }
+    // Release func_ on the JS thread, so the objects captured by it are destroyed on this thread.
+    napiAsyncWork->func_ = nullptr;
 
     // need wait callback
     if (needCallback && (errCode == BT_NO_ERROR)) {
@@ -170,6 +172,7 @@ void NapiAsyncWork::Run(void)
         static_cast<void *>(info), &info->asyncWork);
     if (status != napi_ok) {
         HILOGE("napi_create_async_work failed, status(%{public}d)", status);
+        func_ = nullptr;
         delete info;
         return;
     }
@@ -185,6 +188,7 @@ void NapiAsyncWork::Run(void)
     if (status != napi_ok) {
         HILOGE("napi_queue_async_work failed, status(%{public}d)", status);
         napi_delete_async_work(env_, info->asyncWork);
+        func_ = nullptr;
         delete info;
         return;
     }
