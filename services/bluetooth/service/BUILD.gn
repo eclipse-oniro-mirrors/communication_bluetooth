@@ -540,7 +540,6 @@ if (bluetooth_audio_framwwork) {
     "audio_framework:audio_policy_manager",
     "audio_framework:audio_engine_manager",
     "audio_framework:audio_foundation",
-    "audio_framework:audio_client",
   ]
 }
 
