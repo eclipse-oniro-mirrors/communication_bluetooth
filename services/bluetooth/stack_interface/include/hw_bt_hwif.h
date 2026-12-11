@@ -416,6 +416,17 @@ typedef struct {
        bring up the per-peer A2DP source HAL. */
     void (*notifyA2dpPeerHdiReady)(const RawAddress &bdAddr);
 #endif
+    /* HCI snoop live streaming (bt-hci-sniffing).
+       The service creates a socketpair and hands one end over as streamFd; the stack
+       encapsulates HCI packets in btsnoop format and writes them into streamFd in real
+       time (file header included, written as soon as the capture starts). The service
+       keeps the other end for the application and closes it to signal EOF.
+       NOTE: appended at the end of the member list, so the vendor library must be
+       rebuilt against this header (struct layout changed). Callers must null-check:
+       an older vendor library leaves these NULL. */
+    int (*hwStartSnoopStreamCapture)(int streamFd);
+    void (*hwStopSnoopStreamCapture)(void);
+    bool (*hwIsSnoopStreamCaptureActive)(void);
     /** Reserved for future use. Must be NULL **/
     void* reservedProc[32 - 31];  // total fuction is 32,now used 31,reserved 32-31
 } bthwif_interface_t;

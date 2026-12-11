@@ -20,6 +20,7 @@
 #include "hal_util.h"
 #include "bluetooth_hw_interface.h"
 #include "log.h"
+#include "bluetooth_errorcode.h"
 #include "common_util.h"
 #include "bt_hwif.h"
 #include "gavdp/a2dp_service.h"
@@ -292,6 +293,49 @@ const bthwif_interface_t* BluetoothHwInterface::GetBtHwInterface(void)
 void BluetoothHwInterface::SetBtHwInterface(const bthwif_interface_t* interface)
 {
     bthwInterface_ = interface;
+}
+
+int32_t BluetoothHwInterface::HwStartSnoopStreamCapture(int streamFd)
+{
+    const bthwif_interface_t *bthwif = GetBtHwInterface();
+    if (bthwif == nullptr || bthwif->size < sizeof(bthwif_interface_t)) {
+        HILOGE("hwStartSnoopStreamCapture is unavailable: vendor interface is too old");
+        return Bluetooth::BT_ERR_INTERNAL_ERROR;
+    }
+    // A session started without the query/stop hooks cannot be stopped reliably.
+    if (bthwif->hwStartSnoopStreamCapture == nullptr ||
+        bthwif->hwStopSnoopStreamCapture == nullptr ||
+        bthwif->hwIsSnoopStreamCaptureActive == nullptr) {
+        HILOGE("hwStartSnoopStreamCapture is not provided by the vendor library");
+        return Bluetooth::BT_ERR_INTERNAL_ERROR;
+    }
+    return bthwif->hwStartSnoopStreamCapture(streamFd);
+}
+
+void BluetoothHwInterface::HwStopSnoopStreamCapture(void)
+{
+    const bthwif_interface_t *bthwif = GetBtHwInterface();
+    if (bthwif == nullptr || bthwif->size < sizeof(bthwif_interface_t)) {
+        HILOGE("hwStopSnoopStreamCapture is unavailable: vendor interface is too old");
+        return;
+    }
+    if (bthwif->hwStopSnoopStreamCapture == nullptr) {
+        HILOGE("hwStopSnoopStreamCapture is not provided by the vendor library");
+        return;
+    }
+    bthwif->hwStopSnoopStreamCapture();
+}
+
+bool BluetoothHwInterface::HwIsSnoopStreamCaptureActive(void)
+{
+    const bthwif_interface_t *bthwif = GetBtHwInterface();
+    if (bthwif == nullptr || bthwif->size < sizeof(bthwif_interface_t)) {
+        return false;
+    }
+    if (bthwif->hwIsSnoopStreamCaptureActive == nullptr) {
+        return false;
+    }
+    return bthwif->hwIsSnoopStreamCaptureActive();
 }
 
 void HwSensorhubResetCb(uint32_t state)

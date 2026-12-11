@@ -107,6 +107,41 @@ config("workspace_manager_test_config") {
   ]
 }
 
+config("hci_snoop_manager_test_config") {
+  visibility = [ ":*" ]
+  cflags = [
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-Wno-non-c-typedef-for-linkage",
+    "-Wno-unused-const-variable",
+    "-Wno-deprecated-builtins",
+    "-Wno-defaulted-function-deleted",
+    "-Woverloaded-virtual",
+  ]
+  if (target_cpu == "arm") {
+    cflags += [ "-DBINDER_IPC_32BIT" ]
+  }
+  include_dirs = [
+    "$PART_DIR/common",
+    "$PART_DIR/common/include",
+    "$PART_DIR/stack_interface/include",
+    "$BT_SERVICE_DIR/include",
+    "$BT_SERVICE_DIR/src",
+    "$BT_SERVICE_DIR/src/base",
+    "$BT_SERVICE_DIR/src/common",
+    "$BT_SERVICE_DIR/src/util",
+    "$BT_SERVICE_DIR/src/permission",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/include",
+    "$FRAMWORK_DIR/bluetooth/interfaces/inner_api/include",
+  ]
+  defines = [
+    "BTFW_LOG_TAG = \"bluetooth_test\"",
+    "BTFW_LOG_DOMAIN = 0xD000103",
+    "private = public",
+    "protected = public",
+  ]
+}
+
 ohos_unittest("btfw_power_state_machine_unit_test") {
   module_out_path = module_output_path
   sources = [ "power_state_machine_test.cpp" ]
@@ -567,6 +602,48 @@ if (bluetooth_pc_ability_enhance) {
       "samgr:samgr_proxy",
       "hisysevent:libhisysevent",
     ]
+
+    if (bluetooth_ffrt_enable) {
+      external_deps += [ "ffrt:libffrt" ]
+    }
+  }
+
+  ohos_unittest("btfw_hci_snoop_manager_test") {
+    module_out_path = module_output_path
+    sources = [ "hci_snoop_manager_test.cpp" ]
+
+    sanitize = {
+      cfi = true  # Enable/disable control flow integrity detection
+      cfi_cross_dso = true  # Cross-SO CFI Checks
+      debug = false
+    }
+    configs = [
+      ":hci_snoop_manager_test_config",
+      "${bluetooth_unittest_utils_path}:unittest_utils_config",
+    ]
+
+    deps = [
+      "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+      "//foundation/communication/bluetooth/frameworks/inner:btframework",
+      "${bluetooth_unittest_utils_path}:unittest_utils_static",
+      "$PART_DIR/service:btservice_static",
+      "$PART_DIR/stack_interface:stack_interface",
+    ]
+
+    external_deps = [
+      "c_utils:utils",
+      "hilog:libhilog",
+      "ipc:ipc_single",
+      "googletest:gmock_main",
+      "googletest:gtest_main",
+      "resource_management:global_resmgr",
+      "bounds_checking_function:libsec_shared",
+      "libxml2:libxml2",
+    ]
+
+    if (bluetooth_os_account) {
+      external_deps += [ "os_account:authorization_innerkits" ]
+    }
 
     if (bluetooth_ffrt_enable) {
       external_deps += [ "ffrt:libffrt" ]
@@ -1660,7 +1737,10 @@ group("unittest") {
   }
 
   if (bluetooth_pc_ability_enhance) {
-    deps += [ ":btfw_bluetooth_workspace_manager_test" ]
+    deps += [
+      ":btfw_bluetooth_workspace_manager_test",
+      ":btfw_hci_snoop_manager_test",
+    ]
   }
 
   if (bluetooth_comm_protocol_resource_manager) {

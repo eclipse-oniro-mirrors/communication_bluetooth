@@ -38,6 +38,8 @@ static std::map<int32_t, std::string> napiErrMsgMap {
     { BtErrCode::BT_ERR_PERMISSION_FAILED, "Permission denied." },
     { BtErrCode::BT_ERR_SYSTEM_PERMISSION_FAILED, "Non-system applications are not allowed to use system APIs."},
     { BtErrCode::BT_ERR_PROHIBITED_BY_EDM, "Bluetooth is prohibited by EDM."},
+    { BtErrCode::BT_ERR_ACCESS_DENIED,
+        "Access denied due to user access control policy." },
     { BtErrCode::BT_ERR_INVALID_PARAM, "Invalid parameter." },
     { BtErrCode::BT_ERR_API_NOT_SUPPORT, "Capability is not supported." },
     { BtErrCode::BT_ERR_GATT_READ_NOT_PERMITTED, "Gatt read forbiden." },
@@ -79,6 +81,9 @@ static std::map<int32_t, std::string> napiErrMsgMap {
     { BtErrCode::BT_ERR_HID_APP_HAS_BEEN_REGISTERED, "Any HID application has been registered."},
     { BtErrCode::BT_ERR_HID_APP_NOT_REGISTER, "HID application does not register."},
     { BtErrCode::BT_ERR_HID_DEVICE_NOT_CONNECTED, "HID device not connected."},
+    { BtErrCode::BT_ERR_SNOOP_SESSION_IN_PROGRESS, "Another snoop capture session is in progress."},
+    { BtErrCode::BT_ERR_SNOOP_INITIATED_BY_ANOTHER,
+        "The snoop capture session is initiated by another application."},
 };
 
 static std::map<int32_t, int32_t> innerToBusinessErrCodeMap {

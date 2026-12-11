@@ -356,6 +356,8 @@ enum BluetoothHostInterfaceCode {
     SET_BT_CHANNEL_SCAN,
     GET_BR_ADDRESS_BY_BLE_ADDRESS,
     GET_BLE_MAC_BY_BR_MAC,
+    BT_START_SNOOP_CAPTURE,
+    BT_STOP_SNOOP_CAPTURE,
     // The last code, if you want to add a new code, please add it before this
     BT_HOST_BUTT
 };

@@ -49,6 +49,8 @@ public:
     static napi_value DeletePersistentDeviceId(napi_env env, napi_callback_info info);
     static napi_value GetPersistentDeviceIds(napi_env env, napi_callback_info info);
     static napi_value isValidRandomDeviceId(napi_env env, napi_callback_info info);
+    static napi_value StartSnoopCapture(napi_env env, napi_callback_info info);
+    static napi_value StopSnoopCapture(napi_env env, napi_callback_info info);
     struct NotifyDialogResultParams {
         uint32_t dialogType;
         bool dialogResult;
