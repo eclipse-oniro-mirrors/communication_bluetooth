@@ -109,6 +109,7 @@ taihe_shared_library("bluetoothBle_taihe_native") {
     "runtime_core:ani_helpers",
     "samgr:samgr_proxy",
   ]
+  branch_protector_ret = "pac_ret"  # Enable PAC CFI
   sanitize = {
     cfi = true  # Enable/disable control flow integrity detection
     boundary_sanitize = true  # Enable boundary san detection
