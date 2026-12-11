@@ -456,10 +456,9 @@ bool BluetoothAudioManager::IsWearDeviceActiveNow(const std::string &addr)
         return true;
     }
     RawAddress originAddr = service->GetActiveSinkDevice();
-    // 戴上瞬间视频等外放可能使音频输出不在蓝牙，A2DP 活跃设备也可能被音频策略清空；
-    // 本耳机存在活跃（播放或暂停）的分流流时，说明该设备上仍有媒体流，仍视为可恢复，避免戴上被拦截。
+    // 分流场景，音频将设备从连接列表清除，非激活设备，需要额外判断分流。
     return (addr == originAddr.GetAddress() && IsAudioOutputToBluetooth()) ||
-           BluetoothAudioFrameworkAdapter::IsActiveSplitMediaOnDevice(addr);
+        BluetoothAudioFrameworkAdapter::IsActiveSplitMediaOnDevice(addr);
 #endif
 }
 

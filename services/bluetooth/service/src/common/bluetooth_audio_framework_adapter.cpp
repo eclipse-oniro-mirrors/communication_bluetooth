@@ -50,15 +50,14 @@ namespace bluetooth {
 const char *const EMPTY_ADDRESS = "00:00:00:00:00:00";
 const char *const NULL_ADDRESS = "";
 const int32_t RENDERER_MAX_COUNT = 1000;
-namespace {
-bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
+static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
 {
     return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(),
         [](unsigned char left, unsigned char right) {
             return std::tolower(left) == std::tolower(right);
         });
 }
-} // namespace
+
 std::atomic<bool> BluetoothAudioFrameworkAdapter::BluetoothAdaptiveSpatialRenderingEnabledChangeListener::
     adaptiveSwitchStatus_ = false;
 BluetoothAudioFrameworkAdapter &BluetoothAudioFrameworkAdapter::GetInstance()
