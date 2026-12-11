@@ -150,10 +150,16 @@ void GattServerServiceTest::TearDown()
 {
     EXPECT_CALL(gBtgattServerInterfaceMock, UnregisterServer(_))
         .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    if (gattService_ != nullptr) {
+        if (appId_ >= 0) {
+            gattService_->DeregisterApplication(appId_);
+        }
+        gattService_->Disable();
+    }
     UnRegisterGattServerInterfaceMock();
 
-    // delete GattServerService
-    delete gattService_;
+    // The service instance is owned by ProfileServiceManager; deleting it here would
+    // leave a dangling pointer in the singleton and crash during process teardown.
     gattService_ = nullptr;
     appId_ = -1;
     callback_ = nullptr;

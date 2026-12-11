@@ -197,15 +197,11 @@ group("unittest") {
 
   deps = []
 
-  if (is_phone_product) {
+  if (is_phone_product && bluetooth_hearingaid_feature_switch) {
     deps += [
-    ":btfw_hearingaid_unit_test",
-    ]
-    if (bluetooth_hearingaid_feature_switch) {
-      deps += [
+      ":btfw_hearingaid_unit_test",
       ":btfw_hearingaid_server_unit_test",
       ":btfw_hearingaid_service_unit_test",
-      ]
-    }
+    ]
   }
 }
