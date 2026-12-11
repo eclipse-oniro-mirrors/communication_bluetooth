@@ -462,6 +462,8 @@ public:
     static bool IsMusicActive(StreamType streamType);
     // 本耳机上是否存在处于暂停状态的分流流
     static bool IsPausedSplitMediaOnDevice(const std::string &addr);
+    // 本耳机上是否存在活跃（播放或暂停）的分流流
+    static bool IsActiveSplitMediaOnDevice(const std::string &addr);
     static int32_t BtSetDeviceAbsVolumeSupported(std::string macAddr, bool supported, int32_t volume = VOLUME_MIN);
     static int32_t BtSetA2dpDeviceVolume(std::string macAddr, int32_t storedVolume, bool supported);
     static BtDeviceType BtGetActiveOutputDevice();

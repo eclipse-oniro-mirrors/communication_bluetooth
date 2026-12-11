@@ -954,6 +954,39 @@ bool BluetoothAudioFrameworkAdapter::IsPausedSplitMediaOnDevice(const std::strin
     return false;
 }
 
+bool BluetoothAudioFrameworkAdapter::IsActiveSplitMediaOnDevice(const std::string &addr)
+{
+    HITRACE_METER(BT_TRACE_TAG);
+#ifdef AUDIO_FRAMEWORK
+    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
+    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRendererChangeInfos(rendererInfos);
+    if (ret != 0) {
+        HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
+        return false;
+    }
+    for (const auto &info : rendererInfos) {
+        if (info == nullptr) {
+            continue;
+        }
+        if (info->outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
+            continue;
+        }
+        if (!info->outputDeviceInfo.isSplitDevice_) {
+            continue;
+        }
+        if (!IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, addr)) {
+            continue;
+        }
+        if (info->rendererState != AudioStandard::RendererState::RENDERER_RUNNING &&
+            info->rendererState != AudioStandard::RendererState::RENDERER_PAUSED) {
+            continue;
+        }
+        return true;
+    }
+#endif
+    return false;
+}
+
 int32_t BluetoothAudioFrameworkAdapter::BtSetDeviceAbsVolumeSupported(
     std::string macAddr, bool supported, int32_t volume)
 {
