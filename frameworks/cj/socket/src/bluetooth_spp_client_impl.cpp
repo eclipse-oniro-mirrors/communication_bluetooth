@@ -30,6 +30,7 @@
 namespace OHOS {
 namespace Bluetooth {
 std::map<int, std::shared_ptr<SppClientImpl>> SppClientImpl::clientMap;
+std::mutex SppClientImpl::clientMapMutex_;
 int SppClientImpl::count = 0;
 const int SOCKET_BUFFER_SIZE = 1024;
 constexpr uint32_t L2CAP_SOCKET_BUFFER_SIZE = 65535;
@@ -47,6 +48,7 @@ int32_t SppClientImpl::SppConnect(std::string deviceId, SppOption sppOption, int
         return -1;
     }
     std::shared_ptr<SppClientImpl> client = std::make_shared<SppClientImpl>();
+    std::lock_guard<std::mutex> lock(clientMapMutex_);
     client->device_ = device_;
     client->id_ = SppClientImpl::count++;
     client->client_ = client_;
@@ -61,9 +63,15 @@ int32_t SppClientImpl::SppCloseClientSocket(int32_t socket)
     std::shared_ptr<SppClientImpl> client = nullptr;
     bool isOK = false;
 
-    if (clientMap[socket]) {
-        client = clientMap[socket];
-    } else {
+    {
+        std::lock_guard<std::mutex> lock(clientMapMutex_);
+        auto it = clientMap.find(socket);
+        if (it != clientMap.end() && it->second != nullptr) {
+            client = it->second;
+            clientMap.erase(it);
+        }
+    }
+    if (client == nullptr) {
         HILOGE("invalid socket.");
         return BT_ERR_INVALID_PARAM;
     }
@@ -72,7 +80,6 @@ int32_t SppClientImpl::SppCloseClientSocket(int32_t socket)
         client->client_->Close();
         isOK = true;
     }
-    clientMap.erase(socket);
     return isOK ? 0 : BT_ERR_INVALID_PARAM;
 }
 
@@ -85,7 +92,14 @@ int32_t SppClientImpl::SppWrite(int32_t clientSocket, CArrUI8 data)
         HILOGE("socket refuse because of Refuse Policy");
         return BT_ERR_INVALID_PARAM;
     }
-    auto client = clientMap[clientSocket];
+    std::shared_ptr<SppClientImpl> client = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(clientMapMutex_);
+        auto it = clientMap.find(clientSocket);
+        if (it != clientMap.end()) {
+            client = it->second;
+        }
+    }
     if (client == nullptr) {
         HILOGE("client is nullptr.");
         return BT_ERR_INVALID_PARAM;
@@ -115,7 +129,14 @@ int32_t SppClientImpl::On(std::string type, int32_t clientSocket, int64_t cbId)
     HILOGD("enter");
     std::shared_ptr<CjBluetoothCallbackInfo> callbackInfo = std::make_shared<BufferCallbackInfo>();
     callbackInfo->callback_ = cbId;
-    std::shared_ptr<SppClientImpl> client = SppClientImpl::clientMap[clientSocket];
+    std::shared_ptr<SppClientImpl> client = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(SppClientImpl::clientMapMutex_);
+        auto it = SppClientImpl::clientMap.find(clientSocket);
+        if (it != SppClientImpl::clientMap.end()) {
+            client = it->second;
+        }
+    }
     if (client == nullptr) {
         HILOGE("client is nullptr.");
         return BT_ERR_INVALID_PARAM;
@@ -126,7 +147,7 @@ int32_t SppClientImpl::On(std::string type, int32_t clientSocket, int64_t cbId)
             static_cast<int>(expected));
         return BT_ERR_INVALID_PARAM;
     }
-    client->callbackInfos_[type] = callbackInfo;
+    client->SetCallbackInfo(type, callbackInfo);
     client->thread_ = std::make_shared<std::thread>(SppClientImpl::SppRead, clientSocket);
     client->thread_->detach();
     return 0;
@@ -135,12 +156,19 @@ int32_t SppClientImpl::On(std::string type, int32_t clientSocket, int64_t cbId)
 int32_t SppClientImpl::Off(std::string type, int32_t clientSocket, int64_t cbId)
 {
     HILOGD("enter");
-    std::shared_ptr<SppClientImpl> client = SppClientImpl::clientMap[clientSocket];
+    std::shared_ptr<SppClientImpl> client = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(SppClientImpl::clientMapMutex_);
+        auto it = SppClientImpl::clientMap.find(clientSocket);
+        if (it != SppClientImpl::clientMap.end()) {
+            client = it->second;
+        }
+    }
     if (client == nullptr) {
         HILOGE("client is nullptr.");
         return BT_ERR_INVALID_PARAM;
     }
-    client->callbackInfos_[type] = nullptr;
+    client->SetCallbackInfo(type, nullptr);
     // Only a subscribed reader returns to IDLE here; a one-shot read in flight
     // keeps its critical section until the read finishes.
     SppReadState expected = SppReadState::SUBSCRIBED;
@@ -168,25 +196,28 @@ private:
 
 bool AcquireReadClient(int32_t clientSocket, std::shared_ptr<SppClientImpl> &client, int32_t *errCode)
 {
-    auto it = SppClientImpl::clientMap.find(clientSocket);
-    if (it == SppClientImpl::clientMap.end() || it->second == nullptr) {
-        HILOGE("client is nullptr.");
-        *errCode = BT_ERR_INVALID_PARAM;
-        return false;
+    {
+        std::lock_guard<std::mutex> lock(SppClientImpl::clientMapMutex_);
+        auto it = SppClientImpl::clientMap.find(clientSocket);
+        if (it == SppClientImpl::clientMap.end() || it->second == nullptr) {
+            HILOGE("client is nullptr.");
+            *errCode = BT_ERR_INVALID_PARAM;
+            return false;
+        }
+        client = it->second;
     }
-    if (it->second->client_ == nullptr) {
+    if (client->client_ == nullptr) {
         HILOGE("client_ is nullptr.");
         *errCode = BT_ERR_INVALID_PARAM;
         return false;
     }
     SppReadState expected = SppReadState::IDLE;
-    if (!it->second->readState_.compare_exchange_strong(expected, SppReadState::ONESHOT)) {
+    if (!client->readState_.compare_exchange_strong(expected, SppReadState::ONESHOT)) {
         HILOGE("client read state is %{public}d, wait for the previous read to finish.",
             static_cast<int>(expected));
         *errCode = BT_ERR_INVALID_PARAM;
         return false;
     }
-    client = it->second;
     return true;
 }
 
@@ -225,13 +256,16 @@ bool DispatchReadCallback(const std::shared_ptr<SppClientImpl> &client, const ui
         HILOGE("invalid read size, ret = %{public}d", ret);
         return false;
     }
-    if (client->readState_.load() != SppReadState::SUBSCRIBED ||
-        !client->callbackInfos_[REGISTER_SPP_READ_TYPE]) {
+    if (client->readState_.load() != SppReadState::SUBSCRIBED) {
         HILOGE("failed");
         return false;
     }
-    std::shared_ptr<BufferCallbackInfo> callbackInfo =
-        std::static_pointer_cast<BufferCallbackInfo>(client->callbackInfos_[REGISTER_SPP_READ_TYPE]);
+    std::shared_ptr<CjBluetoothCallbackInfo> info = client->GetCallbackInfo(REGISTER_SPP_READ_TYPE);
+    if (info == nullptr) {
+        HILOGE("failed");
+        return false;
+    }
+    std::shared_ptr<BufferCallbackInfo> callbackInfo = std::static_pointer_cast<BufferCallbackInfo>(info);
     if (callbackInfo == nullptr) {
         HILOGE("callbackInfo nullptr");
         return false;
@@ -293,10 +327,16 @@ uint8_t* SppClientImpl::SppReadOnce(int32_t clientSocket, int64_t* size, int32_t
 
 void SppClientImpl::SppRead(int id)
 {
-    auto it = clientMap.find(id);
-    auto client = (it == clientMap.end()) ? nullptr : it->second;
+    std::shared_ptr<SppClientImpl> client = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(clientMapMutex_);
+        auto it = clientMap.find(id);
+        if (it != clientMap.end()) {
+            client = it->second;
+        }
+    }
     if (client == nullptr || client->readState_.load() != SppReadState::SUBSCRIBED ||
-        client->callbackInfos_[REGISTER_SPP_READ_TYPE] == nullptr) {
+        client->GetCallbackInfo(REGISTER_SPP_READ_TYPE) == nullptr) {
         HILOGE("thread start failed.");
         return;
     }
@@ -322,7 +362,14 @@ void SppClientImpl::SppRead(int id)
 std::string SppClientImpl::GetDeviceId(int32_t clientSocket, int32_t* errCode)
 {
     HILOGD("enter");
-    auto client = clientMap[clientSocket];
+    std::shared_ptr<SppClientImpl> client = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(clientMapMutex_);
+        auto it = clientMap.find(clientSocket);
+        if (it != clientMap.end()) {
+            client = it->second;
+        }
+    }
     if (client == nullptr) {
         *errCode = BT_ERR_INVALID_PARAM;
         return std::string();
