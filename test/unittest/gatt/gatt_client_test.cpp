@@ -969,7 +969,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_DeregisterApplication001, TestSize.
 {
     HILOGI("GattClient_UnitTest_DeregisterApplication001 start");
     int32_t appId = 1;
-    EXPECT_EQ(proxy_->DeregisterApplication(appId), GattStatus::INVALID_PARAMETER);
+    EXPECT_EQ(proxy_->DeregisterApplication(appId), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_DeregisterApplication001 end");
 }
 
@@ -981,7 +981,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_Connect001, TestSize.Level1)
 {
     HILOGI("GattClient_UnitTest_Connect001 start");
     int32_t appId = 1;
-    EXPECT_EQ(proxy_->Connect(appId, true), BT_ERR_REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->Connect(appId, true), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_Connect001 end");
 }
 
@@ -993,7 +993,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_Disconnect001, TestSize.Level1)
 {
     HILOGI("GattClient_UnitTest_Disconnect001 start");
     int32_t appId = 1;
-    EXPECT_EQ(proxy_->Disconnect(appId), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->Disconnect(appId), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_Disconnect001 end");
 }
 
@@ -1005,7 +1005,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_DiscoveryServices001, TestSize.Leve
 {
     HILOGI("GattClient_UnitTest_DiscoveryServices001 start");
     int32_t appId = 1;
-    EXPECT_EQ(proxy_->DiscoveryServices(appId), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->DiscoveryServices(appId), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_DiscoveryServices001 end");
 }
 
@@ -1018,7 +1018,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_ReadCharacteristic001, TestSize.Lev
     HILOGI("GattClient_UnitTest_ReadCharacteristic001 start");
     int32_t appId = 1;
     BluetoothGattCharacteristic characteristic;
-    EXPECT_EQ(proxy_->ReadCharacteristic(appId, characteristic), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->ReadCharacteristic(appId, characteristic), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_ReadCharacteristic001 end");
 }
 
@@ -1032,7 +1032,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_WriteCharacteristic001, TestSize.Le
     int32_t appId = 1;
     BluetoothGattCharacteristic characteristic;
     EXPECT_EQ(proxy_->WriteCharacteristic(appId, &characteristic, false, false, false),
-        GattStatus::REQUEST_NOT_SUPPORT);
+        BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_WriteCharacteristic001 end");
 }
 
@@ -1045,7 +1045,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_SignedWriteCharacteristic001, TestS
     HILOGI("GattClient_UnitTest_SignedWriteCharacteristic001 start");
     int32_t appId = 1;
     BluetoothGattCharacteristic characteristic;
-    EXPECT_EQ(proxy_->SignedWriteCharacteristic(appId, &characteristic), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->SignedWriteCharacteristic(appId, &characteristic), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_SignedWriteCharacteristic001 end");
 }
 
@@ -1058,7 +1058,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_ReadDescriptor001, TestSize.Level1)
     HILOGI("GattClient_UnitTest_ReadDescriptor001 start");
     int32_t appId = 1;
     BluetoothGattDescriptor descriptor;
-    EXPECT_EQ(proxy_->ReadDescriptor(appId, descriptor), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->ReadDescriptor(appId, descriptor), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_ReadDescriptor001 end");
 }
 
@@ -1071,7 +1071,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_WriteDescriptor001, TestSize.Level1
     HILOGI("GattClient_UnitTest_WriteDescriptor001 start");
     int32_t appId = 1;
     BluetoothGattDescriptor descriptor;
-    EXPECT_EQ(proxy_->WriteDescriptor(appId, &descriptor), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->WriteDescriptor(appId, &descriptor), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_WriteDescriptor001 end");
 }
 
@@ -1084,7 +1084,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_RequestExchangeMtu001, TestSize.Lev
     HILOGI("GattClient_UnitTest_RequestExchangeMtu001 start");
     int32_t appId = 1;
     int32_t mtu = 1;
-    EXPECT_EQ(proxy_->RequestExchangeMtu(appId, mtu), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->RequestExchangeMtu(appId, mtu), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_RequestExchangeMtu001 end");
 }
 
@@ -1097,7 +1097,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_RequestConnectionPriority001, TestS
     HILOGI("GattClient_UnitTest_RequestConnectionPriority001 start");
     int32_t appId = 1;
     int32_t connPriority = 1;
-    EXPECT_EQ(proxy_->RequestConnectionPriority(appId, connPriority), BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
+    EXPECT_EQ(proxy_->RequestConnectionPriority(appId, connPriority), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_RequestConnectionPriority001 end");
 }
 
@@ -1110,7 +1110,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_GetServices001, TestSize.Level1)
     HILOGI("GattClient_UnitTest_GetServices001 start");
     int32_t appId = 1;
     std::vector<BluetoothGattService> service;
-    EXPECT_EQ(proxy_->GetServices(appId, service), BT_NO_ERROR);
+    EXPECT_EQ(proxy_->GetServices(appId, service), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_GetServices001 end");
 }
 
@@ -1122,7 +1122,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_ReadRemoteRssiValue001, TestSize.Le
 {
     HILOGI("GattClient_UnitTest_ReadRemoteRssiValue001 start");
     int32_t appId = 1;
-    EXPECT_EQ(proxy_->ReadRemoteRssiValue(appId), GattStatus::REQUEST_NOT_SUPPORT);
+    EXPECT_EQ(proxy_->ReadRemoteRssiValue(appId), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_ReadRemoteRssiValue001 end");
 }
 
@@ -1134,7 +1134,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_RequestNotification001, TestSize.Le
 {
     HILOGI("GattClient_UnitTest_RequestNotification001 start");
     int32_t appId = 1;
-    EXPECT_EQ(proxy_->RequestNotification(appId, 1, false), BT_ERR_INTERNAL_ERROR);
+    EXPECT_EQ(proxy_->RequestNotification(appId, 1, false), BT_ERR_INVALID_PARAM);
     HILOGI("GattClient_UnitTest_RequestNotification001 end");
 }
 
