@@ -61,6 +61,8 @@ public:
     int RefreshServices(int32_t appId) override;
 private:
     BLUETOOTH_DISALLOW_COPY_AND_ASSIGN(BluetoothGattClientServer);
+    // appId must be one registered by this caller (pid/uid recorded at register time).
+    bool IsAppIdOwnedByCaller(int32_t appId);
     BLUETOOTH_DECLARE_IMPL();
 };
 }  // namespace Bluetooth
