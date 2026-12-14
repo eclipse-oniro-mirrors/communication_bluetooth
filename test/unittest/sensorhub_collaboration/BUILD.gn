@@ -60,6 +60,7 @@ config("module_private_config") {
 }
 
 ohos_unittest("btfw_sensorhub_collaboration_test") {
+  cflags_cc = [ "-Wno-error=format" ]
   module_out_path = module_output_path
   sources = [
     "sensorhub_collaboration_test.cpp",

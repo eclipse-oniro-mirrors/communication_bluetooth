@@ -93,6 +93,10 @@ ohos_unittest("btfw_pbap_pse_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -128,6 +132,9 @@ ohos_unittest("btfw_pbap_pse_obex_server_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -167,6 +174,9 @@ ohos_unittest("btfw_pbap_pse_app_param_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -202,6 +212,9 @@ ohos_unittest("btfw_pbap_pse_vcard_manager_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -241,6 +254,9 @@ ohos_unittest("btfw_pbap_pse_datashare_utils_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "c_utils:utils",
     "common_event_service:cesfwk_innerkits",
     "hilog:libhilog",
@@ -284,6 +300,10 @@ ohos_unittest("btfw_pbap_pse_service_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -327,6 +347,9 @@ ohos_unittest("btfw_pbap_pse_statemachine_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -369,6 +392,9 @@ ohos_unittest("btfw_pbap_pse_server_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -406,6 +432,9 @@ ohos_unittest("btfw_pbap_pse_service_impl_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -447,6 +476,10 @@ ohos_unittest("btfw_bluetooth_pbap_pse_observer_stub_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",

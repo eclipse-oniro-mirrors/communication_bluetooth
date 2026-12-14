@@ -81,6 +81,9 @@ if (bluetooth_hid_host_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -115,6 +118,9 @@ if (bluetooth_hid_host_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -144,6 +150,8 @@ if (bluetooth_hid_host_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
       "c_utils:utils",
       "common_event_service:cesfwk_innerkits",
       "hilog:libhilog",
@@ -179,6 +187,9 @@ if (bluetooth_hid_device_feature_switch) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -210,6 +221,9 @@ if (bluetooth_hid_device_feature_switch) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "googletest:gmock",
       "googletest:gtest_main",
       "c_utils:utils",
@@ -238,6 +252,8 @@ if (bluetooth_hid_device_feature_switch) {
     ]
 
     external_deps = [
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "googletest:gmock_main",
       "googletest:gtest_main",
       "ability_runtime:ability_manager",
@@ -266,6 +282,9 @@ ohos_unittest("btfw_hid_device_parcel_test") {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "googletest:gmock_main",
       "googletest:gtest_main",
       "c_utils:utils",
@@ -290,6 +309,8 @@ ohos_unittest("btfw_hid_device_parcel_test") {
     ]
 
     external_deps = [
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "googletest:gmock_main",
       "googletest:gtest_main",
       "ability_runtime:ability_manager",

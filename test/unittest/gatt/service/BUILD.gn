@@ -90,6 +90,9 @@ ohos_unittest("btfw_gatt_server_service_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -124,6 +127,9 @@ ohos_unittest("btfw_gatt_client_service_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -138,6 +144,8 @@ ohos_unittest("btfw_gatt_client_service_unit_test") {
 }
 
 ohos_unittest("btfw_gatt_client_application_unit_test") {
+  cflags_cc = [ "-DCOMM_PROTOCOL_RESOURCE_MGR_ENABLE" ]
+
   module_out_path = module_output_path
 
  sources = [
@@ -159,6 +167,9 @@ ohos_unittest("btfw_gatt_client_application_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -193,6 +204,9 @@ ohos_unittest("btfw_gatt_server_application_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -235,6 +249,8 @@ ohos_unittest("btfw_ble_gatt_client_server_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -284,6 +300,8 @@ ohos_unittest("btfw_ble_gatt_server_server_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -314,7 +332,7 @@ ohos_unittest("btfw_ble_central_manager_server_test") {
     debug = false
     blocklist = "./libbt_gatt_service_blocklist.txt"
   }
-  cflags_cc = ["-Wno-return-type-c-linkage",]
+  cflags_cc = [ "-Wno-return-type-c-linkage", "-Wno-error=format" ]
   sources = [
     "ble_central_manager_server_test.cpp",
   ]
@@ -337,6 +355,7 @@ ohos_unittest("btfw_ble_central_manager_server_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -391,6 +410,8 @@ ohos_unittest("btfw_ble_advertiser_server_unit_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -420,6 +441,7 @@ group("unittest") {
 
   if (is_phone_product) {
     deps += [
+      ":btfw_gatt_server_service_unit_test",
       ":btfw_ble_gatt_client_server_test",
       ":btfw_ble_advertiser_server_unit_test",
       ":btfw_ble_gatt_server_server_test",

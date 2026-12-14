@@ -237,7 +237,7 @@ HWTEST_F(BlueToothGattClientServerTest, GattServer_ModuleTest_WriteCharacteristi
 {
     HILOGI("GattServer_ModuleTest_WriteCharacteristic001 start");
     BluetoothGattCharacteristic characteristic;
-    int ret = bluetoothGattClientServer->WriteCharacteristic(1, &characteristic, false, false);
+    int ret = bluetoothGattClientServer->WriteCharacteristic(1, &characteristic, false, false, false);
     EXPECT_EQ(ret, BT_ERR_GATT_CLIENT_ERROR);
     HILOGI("GattServer_ModuleTest_WriteCharacteristic001 end");
 }
@@ -250,7 +250,7 @@ HWTEST_F(BlueToothGattClientServerTest, GattServer_ModuleTest_WriteCharacteristi
 {
     HILOGI("GattServer_ModuleTest_WriteCharacteristic002 start");
     BluetoothGattCharacteristic characteristic;
-    int ret = bluetoothGattClientServer->WriteCharacteristic(1, &characteristic, false, true);
+    int ret = bluetoothGattClientServer->WriteCharacteristic(1, &characteristic, false, true, false);
     // the testsuit has IsSystemHap() permission
     EXPECT_EQ(ret, BT_ERR_GATT_CLIENT_ERROR);
     HILOGI("GattServer_ModuleTest_WriteCharacteristic002 end");
@@ -403,7 +403,7 @@ HWTEST_F(BlueToothGattClientServerTest, GattServer_ModuleTest_enable_001, TestSi
 
     BluetoothGattCharacteristic characteristic;
     bluetoothGattClientServer->ReadCharacteristic(1, characteristic);
-    bluetoothGattClientServer->WriteCharacteristic(1, &characteristic, false, false);
+    bluetoothGattClientServer->WriteCharacteristic(1, &characteristic, false, false, false);
     bluetoothGattClientServer->SignedWriteCharacteristic(1, &characteristic);
 
     BluetoothGattDescriptor descriptor;
