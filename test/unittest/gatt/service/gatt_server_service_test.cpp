@@ -69,6 +69,7 @@ const int DUMMY_CONN_ID = 0xEE;
 const int DUMMY_TRANS_ID = 0x04;
 static Bluetooth::BluetoothHost *host_;
 constexpr int TIME = 2;
+constexpr int GATT_SERVICE_SETTLE_MS = 100;
 
 class GattServerServiceTest : public testing::Test {
 public:
@@ -129,7 +130,7 @@ void GattServerServiceTest::SetUp()
 
     gattService_->Enable();
     // Wait for started. Enable is dispatched to the GATT thread asynchronously.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
     ASSERT_NE(g_btgattCallbacks, nullptr);
 
     // Register application, appId is 1.
@@ -165,7 +166,7 @@ void GattServerServiceTest::TearDown()
     appId_ = -1;
     callback_ = nullptr;
     // Disable is dispatched to the GATT thread asynchronously; wait before the next case.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
 }
 
 /**
@@ -201,7 +202,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_002, TestSize.Level1
     // Wait for the GATT-thread callback instead of assuming a fixed delay.
     ASSERT_EQ(addServiceFuture.wait_for(std::chrono::seconds(1)), std::future_status::ready);
     // Give a possible OnServiceChanged notification time to be observed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -217,7 +218,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_003, TestSize.Level1
 
     g_btgattCallbacks->server->service_deleted_cb(0, appId_, DUMMY_HANDLE);
     // ServiceDeletedCallback is dispatched to the GATT thread asynchronously.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -261,7 +262,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_006, TestSize.Level1
     g_btgattCallbacks->server->request_write_characteristic_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
         STACK::RawAddress(DUMMY_ADDRESS), DUMMY_HANDLE, 0, false, false, std::vector<uint8_t>{});
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -277,7 +278,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_007, TestSize.Level1
     g_btgattCallbacks->server->request_write_descriptor_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
         STACK::RawAddress(DUMMY_ADDRESS), DUMMY_HANDLE, 0, false, false, std::vector<uint8_t>{});
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -292,7 +293,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_008, TestSize.Level1
     int mtu = 100;
     g_btgattCallbacks->server->mtu_changed_cb(DUMMY_CONN_ID, mtu);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
     HILOGI("upstream_to_server_callback_008 end");
@@ -309,7 +310,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_009, TestSize.Level1
     int timeout = 100;
     g_btgattCallbacks->server->conn_updated_cb(DUMMY_CONN_ID, interval, latency, timeout, 0);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(std::chrono::milliseconds(GATT_SERVICE_SETTLE_MS));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
