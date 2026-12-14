@@ -1763,6 +1763,79 @@ ohos_unittest("btfw_channel_rssi_manager_test") {
   }
 }
 
+config("mock_harness_public_config") {
+  visibility = [ "//foundation/communication/bluetooth/test/unittest/*" ]
+  cflags = [
+    "-Wno-unused-parameter",
+    "-Wno-unused-variable",
+    "-Wno-unused-function",
+  ]
+  cflags_cc = cflags
+  include_dirs = [
+    "mock",
+    "$PART_DIR/stack_interface/include",
+    "$PART_DIR/stack_interface/include/hardware",
+    "$PART_DIR/stack_interface/include/types",
+    "$PART_DIR/common",
+    "$PART_DIR/ipc/common",
+    "$BT_SERVICE_DIR/include",
+    "$BT_SERVICE_DIR/src",
+    "$BT_SERVICE_DIR/src/base",
+    "$BT_SERVICE_DIR/src/common",
+    "$BT_SERVICE_DIR/src/hfp_ag",
+    "$FRAMWORK_DIR/bluetooth/interfaces/inner_api/include",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/include",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/common",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/parcel",
+  ]
+  defines = [
+    "private = public",
+    "protected = public",
+  ]
+}
+
+# S0 harness smoke test: proves that the reusable stack/profile fakes can be
+# installed into product singletons and that captured callbacks are invocable.
+ohos_unittest("btfw_mock_harness_smoke_test") {
+  module_out_path = module_output_path
+  sources = [
+    "fake_bt_interface_smoke_test.cpp",
+    "mock/fake_bt_interface.cpp",
+  ]
+
+  configs = [
+    ":btservice_public_config",
+    ":mock_harness_public_config",
+    "${bluetooth_unittest_utils_path}:unitest_common_config",
+  ]
+
+  deps = [
+    "$PART_DIR/server:bluetooth_server_static",
+    "$PART_DIR/service:btservice_static",
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "//foundation/communication/bluetooth/services/bluetooth/stack_interface:stack_interface",
+  ]
+
+  external_deps = [
+    "ability_base:want",
+    "ability_runtime:abilitykit_native",
+    "access_token:libaccesstoken_sdk",
+    "access_token:libtokenid_sdk",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "samgr:samgr_proxy",
+    "hisysevent:libhisysevent",
+  ]
+
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+}
+
 ################################################################################
 group("unittest") {
   testonly = true
@@ -1803,6 +1876,7 @@ group("unittest") {
       ":btfw_switch_dependency_test",
       ":btfw_bluetooth_switch_module_test",
       ":btfw_bluetooth_state_manager_test",
+      ":btfw_mock_harness_smoke_test",
       ]
   }
 
