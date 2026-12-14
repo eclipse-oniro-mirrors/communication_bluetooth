@@ -595,14 +595,43 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteDeviceInfoInner_Complete_001
 }
 
 namespace {
-// memberFuncMap_ holds one entry per dispatchable code: the enum range minus the four
-// deprecated slots and the BT_HOST_BUTT sentinel. Derive it from the enum so adding a new
-// interface code does not require touching this expectation.
-uint32_t ExpectedHandlerCount()
+// Slots kept in the enum for value stability but never dispatched.
+constexpr uint32_t DEPRECATED_HANDLER_CODES[] = {
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_1),
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_2),
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_3),
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_4),
+};
+
+bool IsDeprecatedHandler(uint32_t code)
 {
-    const uint32_t total = static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT) -
-        static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_REGISTER_OBSERVER);
-    return total - 4u;
+    for (uint32_t deprecated : DEPRECATED_HANDLER_CODES) {
+        if (code == deprecated) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// memberFuncMap_ must hold exactly one entry per dispatchable code: the enum range minus the
+// deprecated slots and the BT_HOST_BUTT sentinel. Deriving both the count and the per-code
+// presence from the enum keeps this oracle in sync when a new interface code is appended,
+// while a code that is not wired (or a key replaced by a non-code value) still fails.
+void ExpectHandlerTableComplete()
+{
+    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(),
+        static_cast<size_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT) -
+        static_cast<size_t>(BluetoothHostInterfaceCode::BT_REGISTER_OBSERVER) -
+        sizeof(DEPRECATED_HANDLER_CODES) / sizeof(DEPRECATED_HANDLER_CODES[0]));
+    for (uint32_t code = static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_REGISTER_OBSERVER);
+         code < static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT); ++code) {
+        EXPECT_EQ(BluetoothHostStub::memberFuncMap_.count(code), IsDeprecatedHandler(code) ? 0u : 1u)
+            << "dispatch table mismatch for code " << code;
+    }
+    for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
+        EXPECT_LT(entry.first, static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT));
+        EXPECT_TRUE(entry.second.first != nullptr) << "null handler for code " << entry.first;
+    }
 }
 }  // namespace
 
@@ -614,11 +643,7 @@ uint32_t ExpectedHandlerCount()
 HWTEST_F(HostStubTest, HostStub_ModuleTest_AllInnerFuncs_Empty_00100, TestSize.Level1)
 {
     HILOGI("HostStub_ModuleTest_AllInnerFuncs_Empty_00100 start");
-    // The handler table itself is the contract checked here: every IPC code must stay wired.
-    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(), ExpectedHandlerCount());
-    for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
-        EXPECT_TRUE(entry.second.first != nullptr) << "null handler for code " << entry.first;
-    }
+    ExpectHandlerTableComplete();
     for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
         MessageParcel data;
         MessageParcel reply;
@@ -638,11 +663,7 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_AllInnerFuncs_Empty_00100, TestSize.L
 HWTEST_F(HostStubTest, HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100, TestSize.Level1)
 {
     HILOGI("HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100 start");
-    // The handler table itself is the contract checked here: every IPC code must stay wired.
-    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(), ExpectedHandlerCount());
-    for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
-        EXPECT_TRUE(entry.second.first != nullptr) << "null handler for code " << entry.first;
-    }
+    ExpectHandlerTableComplete();
     for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
         MessageParcel data;
         MessageParcel reply;
