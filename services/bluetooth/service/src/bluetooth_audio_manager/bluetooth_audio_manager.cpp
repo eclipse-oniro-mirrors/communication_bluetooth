@@ -293,7 +293,7 @@ void BluetoothAudioManager::ResumePlayIfNeeded(const std::string &addr, int acti
         return;
     }
 
-    // 本耳机上存在暂停中的分流流时，说明本次暂停由按 uid 方案执行，跳过全局音乐活跃拦截以便恢复
+    // 符合分流场景，当前设备存在暂停中的分流流时，也需要恢复播放
     bool hasPausedSplitMedia = BluetoothAudioFrameworkAdapter::IsPausedSplitMediaOnDevice(addr);
     bool isNoNeedResume = !hasPausedSplitMedia &&
                           BluetoothAudioFrameworkAdapter::IsMusicActive(StreamType::STREAM_MUSIC) &&
@@ -456,7 +456,7 @@ bool BluetoothAudioManager::IsWearDeviceActiveNow(const std::string &addr)
         return true;
     }
     RawAddress originAddr = service->GetActiveSinkDevice();
-    // 分流场景，音频将设备从连接列表清除，非激活设备，需要额外判断分流。
+    // 分流场景音频会将设备从连接列表清除，设备为非激活设备，需要额外判断是否为分流设备。
     return (addr == originAddr.GetAddress() && IsAudioOutputToBluetooth()) ||
         BluetoothAudioFrameworkAdapter::IsActiveSplitMediaOnDevice(addr);
 #endif

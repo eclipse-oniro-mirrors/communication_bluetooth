@@ -61,8 +61,7 @@ static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs
         [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
 }
 
-// 从音频播放流信息中筛选出「正在本耳机（指定 mac 的 A2DP 设备）上起播」的应用 uid，并按 uid 去重。
-// 只按输出设备匹配，不区分是否分流：同一应用同时分流到多个设备时也属于本设备起播。
+// 从音频播放流信息中筛选出「正在本耳机（指定 mac的A2DP设备）上播放/暂停的应用uid，并去重。
 static std::vector<int32_t> CollectUidsOnBtDevice(
     const std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> &rendererInfos,
     const std::string &macAddress)
@@ -73,11 +72,11 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
         if (info == nullptr) {
             continue;
         }
-        // 只关注输出到蓝牙 A2DP 设备的播放流，SCO、扬声器等设备类型不会在耳机上起播
+        // 只关注输出到蓝牙A2DP设备的播放流
         if (info->outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
             continue;
         }
-        // 只处理分流设备：非分流设备不需要按 uid 区分，交给原有流程处理
+        // 只处理分流设备：非分流设备退化为原有流程处理
         if (!info->outputDeviceInfo.isSplitDevice_) {
             continue;
         }
@@ -258,7 +257,6 @@ public:
     };
 
 private:
-    // 按本耳机上播放的应用 uid 下发按键对应的控制命令；返回 false 表示需要调用方退化原有流程
     bool TrySendKeyEventByUid(uint8_t key, const std::string &macAddress);
     void RegisterAvSessionListener();
     // avrcp connect after music play, try create avsession controller
@@ -836,19 +834,14 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
     activeAddress_ = rawAddr.GetAddress();
 }
 
+// 按本耳机上播放的应用 uid 下发按键对应的控制命令；返回false：退化到原有流程
 bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std::string &macAddress)
 {
-    // 只处理有对应播控命令的按键，其余按键退化到原有流程
-    auto commandIter = avrcpToAvSessionCommondMap_.find(key);
-    if (commandIter == avrcpToAvSessionCommondMap_.end()) {
-        HILOGW("no avsession command for key %{public}x, fallback to common path", key);
-        return false;
-    }
-    // 无有效设备地址时无法判断应用归属，退化到原有流程
     if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
         HILOGW("invalid device mac, fallback to common path");
         return false;
     }
+
     // 查询当前所有音频播放流，用于获取每个流所属的应用 uid 和输出设备
     std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
     int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRendererChangeInfos(rendererInfos);
@@ -856,13 +849,13 @@ bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std:
         HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
         return false;
     }
-    // 只保留正在本耳机上播放的应用 uid
+    // 只保留正在本耳机上播放/暂停的应用 uid
     std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, macAddress);
     if (uidList.empty()) {
         HILOGI("no rendering uid on device %{public}s, fallback to common path", GET_ENCRYPT_STR_ADDR(macAddress));
         return false;
     }
-    // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的会话
+    // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的session
     AVSession::AVControlCommand command;
     command.SetCommand(commandIter->second);
     int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
@@ -925,25 +918,26 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
     if (!avSessionController_) {
         return;
     }
-    // record last pause session
-    if (key == AVRC_ID_PAUSE) {
-        lastPauseSessionId_ = avSessionController_->GetSessionId();
-    }
-    // 优先按本耳机上播放的应用 uid 下发控制命令，uid 为空或接口异常时退化到原有流程
-    if (TrySendKeyEventByUid(key, activeAddress_)) {
-        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
-        return;
-    }
-    if (key == AVRC_ID_PLAY && avSessionController_->GetSessionId().compare(lastPauseSessionId_) != 0) {
-        HILOGI("topSession is not match with last pause session, not send play to topSession");
-        return;
-    }
 
     auto iter = avrcpToAKeyEventCodeMap_.find(key);
     if (iter == avrcpToAKeyEventCodeMap_.end()) {
         HILOGW("don't deal key %{public}x.", key);
         return;
     }
+    // 优先判断分流场景：按本耳机上播放的uid下发控制命令，uid为空或接口异常时退化到原有流程
+    if (TrySendKeyEventByUid(key, activeAddress_)) {
+        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
+        return;
+    }
+    // record last pause session
+    if (key == AVRC_ID_PAUSE) {
+        lastPauseSessionId_ = avSessionController_->GetSessionId();
+    }
+    if (key == AVRC_ID_PLAY && avSessionController_->GetSessionId().compare(lastPauseSessionId_) != 0) {
+        HILOGI("topSession is not match with last pause session, not send play to topSession");
+        return;
+    }
+
     auto keyEvent = OHOS::MMI::KeyEvent::Create();
     if (keyEvent == nullptr) {
         HILOGE("KeyEvent::Create error.");
