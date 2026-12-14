@@ -594,6 +594,18 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteDeviceInfoInner_Complete_001
     EXPECT_TRUE(reply.ReadInt32(result));
 }
 
+namespace {
+// memberFuncMap_ holds one entry per dispatchable code: the enum range minus the four
+// deprecated slots and the BT_HOST_BUTT sentinel. Derive it from the enum so adding a new
+// interface code does not require touching this expectation.
+uint32_t ExpectedHandlerCount()
+{
+    const uint32_t total = static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT) -
+        static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_REGISTER_OBSERVER);
+    return total - 4u;
+}
+}  // namespace
+
 /**
  * @tc.number: AllInnerFuncs_Empty_00100
  * @tc.name: HostStub_ModuleTest_AllInnerFuncs_Empty_00100
@@ -603,7 +615,7 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_AllInnerFuncs_Empty_00100, TestSize.L
 {
     HILOGI("HostStub_ModuleTest_AllInnerFuncs_Empty_00100 start");
     // The handler table itself is the contract checked here: every IPC code must stay wired.
-    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(), 103u);
+    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(), ExpectedHandlerCount());
     for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
         EXPECT_TRUE(entry.second.first != nullptr) << "null handler for code " << entry.first;
     }
@@ -627,7 +639,7 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100, 
 {
     HILOGI("HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100 start");
     // The handler table itself is the contract checked here: every IPC code must stay wired.
-    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(), 103u);
+    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(), ExpectedHandlerCount());
     for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
         EXPECT_TRUE(entry.second.first != nullptr) << "null handler for code " << entry.first;
     }
