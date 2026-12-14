@@ -969,6 +969,67 @@ ohos_unittest("btfw_bluetooth_hfp_ag_unit_test") {
 }
 
 ################################################################################
+ohos_unittest("btfw_hfp_ag_service_callback_cov_test") {
+  module_out_path = module_output_path
+  sources = [ "hfp_ag_service_callback_cov_test.cpp" ]
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+    blocklist = "./libbt_hfp_blocklist.txt"
+  }
+  configs = [
+    ":module_private_config",
+    "${bluetooth_config_path}:feature_flags",
+    "${bluetooth_unittest_utils_path}:unittest_utils_config",
+  ]
+
+  deps = [
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "$PART_DIR/external:btdummy",
+    "$PART_DIR/service:btservice_static",
+    "$PART_DIR/server:bluetooth_server_static",
+    "//foundation/communication/bluetooth/services/bluetooth/stack_interface:stack_interface",
+  ]
+
+  external_deps = [
+    "ability_base:want",
+    "ability_base:zuri",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "ipc:ipc_core",
+    "samgr:samgr_proxy",
+    "safwk:system_ability_fwk",
+    "common_event_service:cesfwk_innerkits",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "resource_management:global_resmgr",
+    "data_share:datashare_common",
+    "data_share:datashare_consumer",
+    "cJSON:cjson",
+    "libxml2:libxml2",
+  ]
+
+  if (bluetooth_audio_framwwork) {
+    external_deps += [
+      "audio_framework:audio_policy_manager",
+    ]
+  }
+
+  if (bluetooth_hfp_ag_feature_switch) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "core_service:tel_core_service_api",
+      "state_registry:tel_state_registry_api",
+    ]
+  }
+
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+}
+
 group("unittest") {
   testonly = true
 
@@ -993,6 +1054,7 @@ group("unittest") {
       ":btfw_hfp_ag_system_interface_unit_test",
       ":btfw_call_statemachine_unit_test",
       ":btfw_hfp_ag_at_phonebook_unit_test",
+      ":btfw_hfp_ag_service_callback_cov_test",
     ]
   }
 
