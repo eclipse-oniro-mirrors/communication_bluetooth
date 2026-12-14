@@ -837,6 +837,8 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
 // 按本耳机上播放的应用 uid 下发按键对应的控制命令；返回false：退化到原有流程
 bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std::string &macAddress)
 {
+    // 调用方已用 avrcpToAKeyEventCodeMap_ 校验 key，两张映射表 key 集合保持一致
+    auto commandIter = avrcpToAvSessionCommondMap_.find(key);
     if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
         HILOGW("invalid device mac, fallback to common path");
         return false;
