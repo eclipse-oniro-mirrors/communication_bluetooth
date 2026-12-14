@@ -128,8 +128,8 @@ void GattServerServiceTest::SetUp()
         &gBtgattServerInterfaceMock);
 
     gattService_->Enable();
-    // Wait for started
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // Wait for started. Enable is dispatched to the GATT thread asynchronously.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     ASSERT_NE(g_btgattCallbacks, nullptr);
 
     // Register application, appId is 1.
@@ -143,6 +143,7 @@ void GattServerServiceTest::SetUp()
         }));
     callback_ = std::make_shared<GattServerCallbackMock>();
     appId_ = gattService_->RegisterApplication(callback_);
+    ASSERT_GE(appId_, 0);
     EXPECT_NE(gattService_, nullptr);
 }
 
@@ -163,8 +164,8 @@ void GattServerServiceTest::TearDown()
     gattService_ = nullptr;
     appId_ = -1;
     callback_ = nullptr;
-    uint8_t sleepTimeMs = 30;
-    std::this_thread::sleep_for(std::chrono::milliseconds(sleepTimeMs));
+    // Disable is dispatched to the GATT thread asynchronously; wait before the next case.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 }
 
 /**
@@ -186,14 +187,21 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_001, TestSize.Level1
  */
 HWTEST_F(GattServerServiceTest, upstream_to_server_callback_002, TestSize.Level1)
 {
+    std::promise<void> addServicePromise;
+    auto addServiceFuture = addServicePromise.get_future();
     EXPECT_CALL(*callback_, OnAddService(_, _))
-        .Times(1);
+        .Times(1)
+        .WillOnce(Invoke([&addServicePromise](int, const Service &) {
+            addServicePromise.set_value();
+        }));
     EXPECT_CALL(*callback_, OnServiceChanged(_))
         .Times(0);
 
     g_btgattCallbacks->server->service_added_cb(0, appId_, std::vector<btgatt_db_element_t>{});
-    // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // Wait for the GATT-thread callback instead of assuming a fixed delay.
+    ASSERT_EQ(addServiceFuture.wait_for(std::chrono::seconds(1)), std::future_status::ready);
+    // Give a possible OnServiceChanged notification time to be observed.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -208,8 +216,8 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_003, TestSize.Level1
         .Times(0);
 
     g_btgattCallbacks->server->service_deleted_cb(0, appId_, DUMMY_HANDLE);
-    // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // ServiceDeletedCallback is dispatched to the GATT thread asynchronously.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
