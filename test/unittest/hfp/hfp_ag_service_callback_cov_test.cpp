@@ -143,13 +143,13 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_ConnectionState_00
 }
 
 /*
- * @tc.number: Hfp_Ag_Service_Callback_AudioState_0001
+ * @tc.number: Hfp_Ag_Service_Callback_ScoState_0001
  * @tc.name: AudioStateCallback
  * @tc.desc: 先建立 SLC 再驱动 SCO 音频状态机（连接/断开），断言服务侧 SCO 状态
  */
-HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_AudioState_0001, TestSize.Level1)
+HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_ScoState_0001, TestSize.Level1)
 {
-    HILOGI("Hfp_Ag_Service_Callback_AudioState_0001 start");
+    HILOGI("Hfp_Ag_Service_Callback_ScoState_0001 start");
     ASSERT_NE(service_->hfpAgServiceCallback_, nullptr);
     ConnectToSlc();
     ASSERT_EQ(GetStateMachineState(), HFP_AG_STATE_CONNECTED);
@@ -165,7 +165,7 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_AudioState_0001, T
     service_->hfpAgServiceCallback_->AudioStateCallback(
         ::bluetooth::headset::BTHF_AUDIO_STATE_DISCONNECTED, &stackAddr_);
     EXPECT_EQ(service_->GetScoState(RawAddress(CALLBACK_TEST_ADDR)), HFP_AG_AUDIO_STATE_DISCONNECTED);
-    HILOGI("Hfp_Ag_Service_Callback_AudioState_0001 end");
+    HILOGI("Hfp_Ag_Service_Callback_ScoState_0001 end");
 }
 
 /*
@@ -350,7 +350,6 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_Callback_CoverageType_0001,
     HILOGI("Hfp_Ag_Service_Callback_CoverageType_0001 end");
 }
 
-
 /*
  * @tc.number: Hfp_Ag_Service_NonCallback_ShutDownDone_0001
  * @tc.name: ShutDownDone
@@ -391,7 +390,6 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_ScoStateChanged
     HILOGI("Hfp_Ag_Service_NonCallback_ScoStateChanged_0001 end");
 }
 
-
 /*
  * @tc.number: Hfp_Ag_Service_NonCallback_ActiveDevice_0002
  * @tc.name: SetActiveDevice
@@ -423,8 +421,6 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_Connect_0001, T
     HILOGI("Hfp_Ag_Service_NonCallback_Connect_0001 end");
 }
 
-
-
 /*
  * @tc.number: Hfp_Ag_Service_NonCallback_CheckAndResumeSco_0001
  * @tc.name: CheckAndResumeSco
@@ -441,7 +437,6 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_CheckAndResumeS
     EXPECT_EQ(service_->GetResumeDevice(), HfpAgService::NULL_ADDRESS);
     HILOGI("Hfp_Ag_Service_NonCallback_CheckAndResumeSco_0001 end");
 }
-
 
 /*
  * @tc.number: Hfp_Ag_Service_NonCallback_AtClccVirtual_0001
@@ -462,7 +457,6 @@ HWTEST_F(HfpAgServiceCallbackCovTest, Hfp_Ag_Service_NonCallback_AtClccVirtual_0
     service_->callStateMachine_ = nullptr;
     HILOGI("Hfp_Ag_Service_NonCallback_AtClccVirtual_0001 end");
 }
-
 
 /*
  * @tc.number: Hfp_Ag_Service_NonCallback_ConnectStrategy_0002
