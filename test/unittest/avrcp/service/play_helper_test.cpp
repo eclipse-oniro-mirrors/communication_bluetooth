@@ -68,6 +68,9 @@ HWTEST_F(PlayHelperTest, PlayHelperTest_InitAudioRender_001, TestSize.Level1)
     HILOGI("PlayHelperTest_InitAudioRender_001 enter");
     std::unique_ptr<AudioStandard::AudioRenderer> audioRenderer =
         AudioStandard::AudioRenderer::Create(AudioStandard::AudioStreamType::STREAM_MUSIC);
+    if (audioRenderer == nullptr) {
+        GTEST_SKIP() << "audio renderer is unavailable in this environment";
+    }
     EXPECT_TRUE(playHelper_.InitAudioRender(audioRenderer));
     playHelper_.PlaySilenceSound();
     audioRenderer->Release();

@@ -461,6 +461,19 @@ ohos_unittest("btfw_service_manager_test") {
     "samgr:samgr_proxy",
     "hisysevent:libhisysevent",
     "preferences:native_preferences",
+    "call_manager:tel_call_manager_api",
+    "core_service:tel_core_service_api",
+    "state_registry:tel_state_registry_api",
+    "audio_framework:audio_policy_manager",
+    "audio_framework:audio_engine_manager",
+    "audio_framework:audio_foundation",
+    "audio_framework:audio_renderer",
+    "audio_framework:audio_client",
+    "audio_framework:audio_manager_client",
+    "av_session:avsession_client",
+    "av_session:avsession_common",
+    "data_share:datashare_common",
+    "data_share:datashare_consumer",
   ]
 
   if (bluetooth_ffrt_enable) {

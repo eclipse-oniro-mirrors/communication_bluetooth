@@ -144,6 +144,7 @@ HWTEST_F(BluetoothFastScanManagerTest, FastScan_Mgr_UpdateFastScanMode_001, Test
     BluetoothFastScanManager::GetInstance().isBluetoothEnable_ = true;
     BluetoothFastScanManager::GetInstance().isScreenOn_ = true;
     BluetoothFastScanManager::GetInstance().isWifiOn_ = true;
+    BluetoothFastScanManager::GetInstance().isCallStateIdle_ = true;
     BluetoothFastScanManager::GetInstance().isWhiteApp_ = false;
     BluetoothFastScanManager::GetInstance().UpdateFastScanMode();
     EXPECT_FALSE(BluetoothFastScanManager::GetInstance().isFastScanEnabled_);
