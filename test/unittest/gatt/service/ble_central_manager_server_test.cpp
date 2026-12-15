@@ -35,6 +35,9 @@
 #include "bluetooth_errorcode.h"
 #include "btcommon/timer_manager.h"
 #include "vendor_interface.h"
+#include "thread_util.h"
+#include <future>
+#include <memory>
 
 using namespace testing::ext;
 
@@ -44,6 +47,15 @@ using namespace OHOS::bluetooth;
 const BluetoothRawAddress DUMMY_ADDRESS("11:22:33:44:55:66");
 const int TIME = 2;
 static BluetoothHost *host_;
+// Drain the BLE thread so pending callbacks finish before the fixture is torn down.
+constexpr int BLE_THREAD_WAIT_MS = 2000;
+static void WaitBleThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInBleThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(BLE_THREAD_WAIT_MS)), std::future_status::ready);
+}
 class BluetoothBleCentralManagerCallBackStubTest : public BluetoothBleCentralManagerCallBackStub {
 public:
     void OnScanCallback(const BluetoothBleScanResult &result, uint8_t callbackType) override
@@ -136,7 +148,7 @@ void BluetoothBleCentralManagerServerTest::SetUp()
 
 void BluetoothBleCentralManagerServerTest::TearDown()
 {
-    sleep(1);
+    WaitBleThreadIdle();
     bluetoothBleCentralManagerServer = nullptr;
     callback_ = nullptr;
     bleCentralManagerCallback = nullptr;

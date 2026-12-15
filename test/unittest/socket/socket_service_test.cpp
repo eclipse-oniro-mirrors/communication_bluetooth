@@ -14,6 +14,8 @@
  */
 
 #include <gtest/gtest.h>
+#include <future>
+#include <memory>
 #include "bluetooth_host.h"
 #include "bluetooth_log.h"
 #include "socket_service.h"
@@ -29,6 +31,15 @@ namespace OHOS {
 namespace bluetooth {
 using namespace OHOS::Bluetooth;
 constexpr int TIME = 4;
+// Drain the Socket thread so pending tasks finish before the fixture is torn down.
+constexpr int SOCKET_THREAD_WAIT_MS = 2000;
+static void WaitSocketThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInSocketThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(SOCKET_THREAD_WAIT_MS)), std::future_status::ready);
+}
 
 static BluetoothHost *host_;
 
@@ -54,13 +65,13 @@ SocketServiceTest::SocketServiceTest()
 {
     HILOGI("SocketServiceTest CONSTRUCTOR");
     socketService = std::make_unique<SocketService>();
-    sleep(1);
+    WaitSocketThreadIdle();
 }
 
 SocketServiceTest::~SocketServiceTest()
 {
     HILOGI("###### ~SocketServiceTest ######");
-    sleep(1);
+    WaitSocketThreadIdle();
     socketService = nullptr;
 }
 
@@ -84,7 +95,7 @@ void SocketServiceTest::SetUpTestCase(void)
 void SocketServiceTest::TearDownTestCase(void)
 {
     HILOGI("SocketServiceTest TearDownTestCase start");
-    sleep(TIME);
+    WaitSocketThreadIdle();
     host_ = nullptr;
     HILOGI("SocketServiceTest TearDownTestCase end");
 }
@@ -243,7 +254,7 @@ HWTEST_F(SocketServiceTest, Socket_Service_UnitTest_UnregisterConnectionObserver
     Uuid uuid = Uuid::ConvertFromString("01010000-1000-1000-8000-00805F9B34FB");
     int ret = socketService->RegisterConnectionObserver(addr, uuid, nullptr);
     EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
-    sleep(1);
+    WaitSocketThreadIdle();
 
     std::string addr1 = "11:00:00:00:00:00";
     Uuid uuid1 = Uuid::ConvertFromString("01010000-1000-1000-8000-00805F9B34FB");
@@ -267,7 +278,7 @@ HWTEST_F(SocketServiceTest, Socket_Service_UnitTest_UnregisterConnectionObserver
     Uuid uuid = Uuid::ConvertFromString("01010000-1000-1000-8000-00805F9B34FB");
     int ret = socketService->RegisterConnectionObserver(addr, uuid, nullptr);
     EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
-    sleep(1);
+    WaitSocketThreadIdle();
     ret = socketService->UnregisterConnectionObserver(addr, uuid, nullptr);
     EXPECT_EQ(ret, BT_ERR_INTERNAL_ERROR);
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_SOCKET, ThreadUtil::ThreadState::ENABLED);

@@ -30,6 +30,7 @@
 #include "ihw_interop.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_channel_rssi_manager.h"
+#include "thread_util.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -159,7 +160,15 @@ public:
     void OnAdvertisingStateChanged(const int state) override {}
 };
 const int TIME = 2;
-const int TIME_1 = 1;
+// Drain the BLE thread so pending callbacks finish before the fixture is torn down.
+constexpr int BLE_THREAD_WAIT_MS = 2000;
+static void WaitBleThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInBleThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(BLE_THREAD_WAIT_MS)), std::future_status::ready);
+}
 static Bluetooth::BluetoothHost *host_;
 class BleAdapterTest : public testing::Test {
 public:
@@ -205,12 +214,12 @@ void BleAdapterTest::TearDownTestSuite(void)
 void BleAdapterTest::SetUp()
 {
     bleAdapter = ClassCreator<BleAdapter>::NewInstance(ADAPTER_NAME_BLE);
-    sleep(TIME_1);
+    WaitBleThreadIdle();
 }
 
 void BleAdapterTest::TearDown()
 {
-    sleep(TIME_1);
+    WaitBleThreadIdle();
     delete bleAdapter;
     bleAdapter = nullptr;
 }
