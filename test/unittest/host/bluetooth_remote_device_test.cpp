@@ -14,6 +14,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <chrono>
 #include <mutex>
 #include <thread>
 
@@ -98,7 +99,7 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_IS_BT_ENABLED_00100
     if (!IS_BT_ENABLED()) {
         bluetoothHost_->EnableBle();
         bluetoothHost_->EnableBt();
-        sleep(TIME);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
     HILOGI("Host_ModuleTest_GetBtState_00100 end");
@@ -675,7 +676,7 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_CancelPairing_00100
     HILOGI("Remote_Device_ModuleTest_CancelPairing_00100 start");
 
     BluetoothRemoteDevice device_("00:00:00:00:00:00", BT_TRANSPORT_BREDR);
-    std::this_thread::sleep_for(std::chrono::seconds(6));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     EXPECT_EQ(device_.CancelPairing(), BT_NO_ERROR);
 
     HILOGI("Remote_Device_ModuleTest_CancelPairing_00100 end");
@@ -691,7 +692,7 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_CancelPairing_00200
     HILOGI("Remote_Device_ModuleTest_CancelPairing_00200 start");
 
     BluetoothRemoteDevice device_("00:00:00:00:00:00", INVALID_TYPE);
-    std::this_thread::sleep_for(std::chrono::seconds(6));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     EXPECT_EQ(device_.CancelPairing(), BT_ERR_DEVICE_NOT_PAIRING);
 
     HILOGI("Remote_Device_ModuleTest_CancelPairing_00200 end");
@@ -1152,7 +1153,7 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_PairCredibleDevice_
 
     BluetoothRemoteDevice device1("00:00:00:00:00:03", BT_TRANSPORT_BLE);
     EXPECT_NE(device1.StartCrediblePair(), BT_NO_ERROR);
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     EXPECT_NE(device1.StartCrediblePair(), BT_NO_ERROR);
 
     HILOGI("Remote_Device_ModuleTest_PairCredibleDevice_00105 end");
@@ -1167,10 +1168,10 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_PairCredibleDevice_
 {
     HILOGI("Remote_Device_ModuleTest_PairCredibleDevice_00106 start");
 
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     BluetoothRemoteDevice device1("00:00:00:00:00:04", BT_TRANSPORT_BLE);
     EXPECT_NE(device1.StartCrediblePair(), BT_NO_ERROR);
-    sleep(TIME_10);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     HILOGI("Remote_Device_ModuleTest_PairCredibleDevice_00106 end");
 }
@@ -1468,7 +1469,7 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_GetDeviceName_00600
     if ((g_BluetoothState != BTStateID::STATE_TURNING_OFF) && (g_BluetoothState != BTStateID::STATE_TURN_OFF)) {
         bluetoothHost_->DisableBt();
         bluetoothHost_->DisableBle();
-        sleep(TIME);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     BluetoothRemoteDevice device_("00:00:00:00:00:00", BT_TRANSPORT_BREDR);
     int cod = 0;
@@ -1479,7 +1480,7 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_GetDeviceName_00600
     std::string name = INVALID_NAME;
     EXPECT_EQ(device_.GetDeviceName(name), BT_ERR_INVALID_STATE);
     EXPECT_EQ(device_.StartPair(), BT_ERR_INVALID_STATE);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     EXPECT_EQ(device_.CancelPairing(), BT_ERR_INVALID_STATE);
     (void)device_.GetDeviceClass(cod);
     BluetoothDeviceClass getLocalcod = BluetoothDeviceClass(cod);
@@ -1489,7 +1490,7 @@ HWTEST_F(BluetoothRemoteDeviceTest, Remote_Device_ModuleTest_GetDeviceName_00600
     EXPECT_EQ(device_.StartCrediblePair(), BT_ERR_INVALID_STATE);
     bluetoothHost_->EnableBle();
     bluetoothHost_->EnableBt();
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     HILOGI("Remote_Device_ModuleTest_GetDeviceName_00600 end");
 }

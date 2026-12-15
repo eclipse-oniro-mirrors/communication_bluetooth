@@ -372,7 +372,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00200, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00300, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartAdvertising_00300 start");
     std::string deviceName = "BluetoothDev";
     EXPECT_TRUE(SetLocalName(deviceName)); // namelen = 12 + 2 = 14
@@ -395,7 +395,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00300, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00400, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartAdvertising_00400 start");
     std::string deviceName = "BluetoothDev";
     EXPECT_TRUE(SetLocalName(deviceName)); // namelen = 13 + 2 = 15
@@ -424,7 +424,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00400, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00500, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartAdvertising_00500 start");
     std::string deviceName = "BluetoothDev";
     EXPECT_TRUE(SetLocalName(deviceName)); // namelen = 13 + 2 = 15
@@ -470,16 +470,16 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00600, TestSize.Level1)
     EXPECT_TRUE(BleTest::bleInstance_->ServiceData(advData));
     EXPECT_EQ(BLE_ADV_FLAG_GEN_DISC, advData.GetAdvFlag());
 
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     bleAdvertise->DisableAdvertising(g_startAdvHandle, bleAdvertiseCallbackTest_);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     bleAdvertise->EnableAdvertising(g_startAdvHandle, 0, bleAdvertiseCallbackTest_);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     vector<uint8_t> advData1 = {1, 2, 3};
     vector<uint8_t> scanResponse1 = {3, 2, 1};
     bleAdvertise->SetAdvertisingData(advData1, scanResponse1, bleAdvertiseCallbackTest_);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     bleAdvertise->StopAdvertising(bleAdvertiseCallbackTest_);
     bleAdvertise->Close(bleAdvertiseCallbackTest_);
@@ -515,7 +515,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00700, TestSize.Level1)
     int invalidAdvHandle = 0xFF;
     bleAdvertise->DisableAdvertising(invalidAdvHandle, bleAdvertiseCallbackTest_);
     bleAdvertise->EnableAdvertising(invalidAdvHandle, 0, bleAdvertiseCallbackTest_);
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     std::shared_ptr<BleAdvertiseCallbackTest> invalidCallback =
         std::make_shared<BleAdvertiseCallbackTest>();
     bleAdvertise->DisableAdvertising(g_startAdvHandle, invalidCallback);
@@ -604,7 +604,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartAdvertising_00900, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00100, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartCentralManager_00100 start");
 
     std::vector<BleScanFilter> filters;
@@ -628,7 +628,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00100, TestSize.Level1)
     filters.push_back(filter);
     BleTest::bleInstance_->InitScanSettings();
     EXPECT_EQ(bleCentralManager->StartScan(BleTest::bleInstance_->bleScanSettings_, filters), BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     EXPECT_EQ(bleCentralManager->StopScan(), BT_NO_ERROR);
 
     HILOGI("BLE_ModuleTest_StartCentralManager_00100 end");
@@ -693,7 +693,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00400, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00500, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartCentralManager_00500 start");
     BleTest::bleInstance_->InitAdvFilterData();
     BleTest::bleInstance_->InitScanSettings();
@@ -725,7 +725,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00500, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00600, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartCentralManager_00600 start");
     BleTest::bleInstance_->InitAdvFilterData();
     BleTest::bleInstance_->InitScanSettings();
@@ -755,7 +755,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00600, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00700, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartCentralManager_00700 start");
     BleTest::bleInstance_->InitAdvFilterData();
     BleTest::bleInstance_->InitScanSettings();
@@ -786,7 +786,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00700, TestSize.Level1)
  */
 HWTEST_F(BleTest, BLE_ModuleTest_StartCentralManager_00800, TestSize.Level1)
 {
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_StartCentralManager_00800 start");
     BleTest::bleInstance_->InitAdvFilterData();
     BleTest::bleInstance_->InitScanSettings();
@@ -1197,7 +1197,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_FreezeByRss_00100, TestSize.Level1)
 HWTEST_F(BleTest, BLE_ModuleTest_FreezeByRss_00200, TestSize.Level1)
 {
     bleCentralManager->StopScan();
-    std::this_thread::sleep_for(std::chrono::seconds(TIME));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_FreezeByRss_00200 start");
     sptr<IRemoteObject> object =
         BluetoothProfileManager::GetInstance().GetProfileRemote(BLE_CENTRAL_MANAGER_SERVER);
@@ -1223,7 +1223,7 @@ HWTEST_F(BleTest, BLE_ModuleTest_FreezeByRss_00200, TestSize.Level1)
 HWTEST_F(BleTest, BLE_ModuleTest_FreezeByRss_00300, TestSize.Level1)
 {
     bleCentralManager->StopScan();
-    std::this_thread::sleep_for(std::chrono::seconds(TIME));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     HILOGI("BLE_ModuleTest_FreezeByRss_00300 start");
     sptr<IRemoteObject> object =
         BluetoothProfileManager::GetInstance().GetProfileRemote(BLE_CENTRAL_MANAGER_SERVER);

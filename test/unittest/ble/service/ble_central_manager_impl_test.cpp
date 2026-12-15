@@ -15,6 +15,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <future>
+#include <thread>
+#include <chrono>
+#include <future>
 #include <memory>
 #include "ble_central_manager_impl.h"
 #include "ble_adapter.h"
@@ -162,6 +165,15 @@ public:
 };
 const int TIME = 2;
 const int TIME_4 = 4;
+// Drain the BLE thread so pending scan tasks finish before the suite is torn down.
+constexpr int BLE_THREAD_WAIT_MS = 2000;
+static void WaitBleThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInBleThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(BLE_THREAD_WAIT_MS)), std::future_status::ready);
+}
 static Bluetooth::BluetoothHost *host_;
 static std::unique_ptr<BleCentralManagerImpl> bleCentralManagerImpl;
 static BleCentralManagerCallbackTest g_bleCentralManagerCallbackTest;
@@ -202,7 +214,7 @@ void BleCentralManagerImplTest::SetUpTestSuite(void)
 
 void BleCentralManagerImplTest::TearDownTestSuite(void)
 {
-    sleep(TIME_4);
+    WaitBleThreadIdle();
     host_ = nullptr;
     bleCentralManagerImpl = nullptr;
 }
@@ -383,7 +395,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_008, TestSize.L
 {
     HILOGI("ble_centralManager_StartScan_008 start");
     bleCentralManagerImpl->Start();
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     BleScanSettingsImpl setting;
     bleCentralManagerImpl->StartScan(setting);
     EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
@@ -399,7 +411,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_009, TestSize.L
 {
     HILOGI("ble_centralManager_StartScan_009 start");
     bleCentralManagerImpl->Start();
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     BleScanSettingsImpl setting;
     setting.SetScanMode(0);
     bleCentralManagerImpl->StartScan(setting);
@@ -422,7 +434,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_010, TestSize.L
 {
     HILOGI("ble_centralManager_StartScan_010 start");
     bleCentralManagerImpl->Start();
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     BleScanSettingsImpl setting;
     setting.SetScanMode(10);
     bleCentralManagerImpl->StartScan(setting);
@@ -454,7 +466,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScan_002, TestSize.Le
 {
     HILOGI("ble_centralManager_StopScan_002 start");
     bleCentralManagerImpl->Start();
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     bleCentralManagerImpl->StopScan();
     bleCentralManagerImpl->btifBleScanner_ = nullptr;
     bleCentralManagerImpl->StopScan();
@@ -484,7 +496,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScanWithDisabling_002
 {
     HILOGI("ble_centralManager_StopScanWithDisabling_002 start");
     bleCentralManagerImpl->Start();
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     bleCentralManagerImpl->StopScanWithDisabling();
     EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
     HILOGI("ble_centralManager_StopScanWithDisabling_002 end");
@@ -500,7 +512,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_DeregisterCallbackToGap_0
     HILOGI("ble_centralManager_DeregisterCallbackToGap_001 start");
     bleCentralManagerImpl->DeregisterCallbackToGap();
     bleCentralManagerImpl->Start();
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     bleCentralManagerImpl->DeregisterCallbackToGap();
     EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_DeregisterCallbackToGap_001 end");
