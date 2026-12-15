@@ -961,8 +961,11 @@ HWTEST_F(BleTest, BLE_BleScanResultTest_AddAdvertisingData_00100, TestSize.Level
     uint8_t advType1 = 0xFF;
     std::string advData1 = "testManufactureData";
     BleTest::bleInstance_->bleScanResult_.AddAdvertisingData(advType1, advData1);
-    auto it1 = BleTest::bleInstance_->bleScanResult_.GetAdvertisingData().find(advType1);
-    if (it1 != BleTest::bleInstance_->bleScanResult_.GetAdvertisingData().end()) {
+    // GetAdvertisingData() returns the map by value: keep it alive while using its iterators.
+    std::map<uint8_t, std::string> advertisingData =
+        BleTest::bleInstance_->bleScanResult_.GetAdvertisingData();
+    auto it1 = advertisingData.find(advType1);
+    if (it1 != advertisingData.end()) {
         EXPECT_EQ(it1->second, advData1);
     }
     HILOGI("BLE_BleScanResultTest_AddAdvertisingData_00100 end");

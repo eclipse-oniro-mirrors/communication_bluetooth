@@ -89,7 +89,7 @@ HWTEST_F(BleParcelDataTest, BLE_ModuleTest_ScanResult_00100, TestSize.Level1)
     EXPECT_EQ(peripheralDevice.IsAdvertisingData(), true);
     std::map<uint8_t, std::string> advertiseDataMap1 = peripheralDevice.GetAdvertisingData();
     auto it1 = advertiseDataMap1.find(advType1);
-    if (it1 != peripheralDevice.GetAdvertisingData().end()) {
+    if (it1 != advertiseDataMap1.end()) {
         EXPECT_EQ(it1->second, advData1);
     }
 
@@ -117,7 +117,7 @@ HWTEST_F(BleParcelDataTest, BLE_ModuleTest_ScanResult_00100, TestSize.Level1)
     scanResult.AddAdvertisingData(advType2, advData2);
     std::map<uint8_t, std::string> advertiseDataMap2 = scanResult.GetAdvertisingData();
     auto it2 = advertiseDataMap2.find(advType2);
-    if (it2 != scanResult.GetAdvertisingData().end()) {
+    if (it2 != advertiseDataMap2.end()) {
         EXPECT_EQ(it2->second, advData2);
     }
     HILOGE("BLE_ModuleTest_ScanResult_00200 end");
@@ -325,7 +325,7 @@ HWTEST_F(BleParcelDataTest, BleScanResultImpl_AddAdvertisingData_00100, TestSize
     bleScanResultImpl.AddAdvertisingData(advType, advData);
     std::map<uint8_t, std::string> advertiseDataMap = bleScanResultImpl.GetAdvertisingData();
     auto it = advertiseDataMap.find(advType);
-    if (it != bleScanResultImpl.GetAdvertisingData().end()) {
+    if (it != advertiseDataMap.end()) {
         EXPECT_EQ(it->second, advData);
     }
     HILOGE("BleScanResultImpl_AddAdvertisingData_00100 end");
