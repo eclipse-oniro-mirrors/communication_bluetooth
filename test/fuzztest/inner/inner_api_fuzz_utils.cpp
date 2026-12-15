@@ -411,33 +411,33 @@ std::string ConsumeAddress(FuzzedDataProvider &provider)
 
 std::string ConsumeHexString(FuzzedDataProvider &provider, size_t length)
 {
-    constexpr const char *HEX_DIGITS = "0123456789ABCDEF";
-    constexpr int32_t HEX_DIGIT_MAX = 15;
+    constexpr const char *hexDigits = "0123456789ABCDEF";
+    constexpr int32_t hexDigitMax = 15;
     std::string text;
     text.reserve(length);
     for (size_t i = 0; i < length; i++) {
-        text.push_back(HEX_DIGITS[provider.ConsumeIntegralInRange<int32_t>(0, HEX_DIGIT_MAX)]);
+        text.push_back(hexDigits[provider.ConsumeIntegralInRange<int32_t>(0, hexDigitMax)]);
     }
     return text;
 }
 
 std::string ConsumeUuidString(FuzzedDataProvider &provider)
 {
-    constexpr const char *UUID_TAIL = "-0000-1000-8000-00805F9B34FB";
-    constexpr const char *DASH = "-";
-    constexpr size_t UUID_LAST_GROUP_LEN = 12;
+    constexpr const char *uuidTail = "-0000-1000-8000-00805F9B34FB";
+    constexpr const char *dash = "-";
+    constexpr size_t uuidLastGroupLen = 12;
     int32_t shape = provider.ConsumeIntegralInRange<int32_t>(0, UUID_SHAPE_TOTAL - 1);
     switch (static_cast<UuidShape>(shape)) {
         case UUID_16BIT:
-            return FUZZ_UUID_PREFIX + ConsumeHexString(provider, FUZZ_UUID16_LEN) + UUID_TAIL;
+            return FUZZ_UUID_PREFIX + ConsumeHexString(provider, FUZZ_UUID16_LEN) + uuidTail;
         case UUID_32BIT:
-            return ConsumeHexString(provider, FUZZ_UUID32_LEN) + UUID_TAIL;
+            return ConsumeHexString(provider, FUZZ_UUID32_LEN) + uuidTail;
         case UUID_128BIT:
-            return ConsumeHexString(provider, FUZZ_UUID32_LEN) + DASH +
-                ConsumeHexString(provider, FUZZ_UUID16_LEN) + DASH +
-                ConsumeHexString(provider, FUZZ_UUID16_LEN) + DASH +
-                ConsumeHexString(provider, FUZZ_UUID16_LEN) + DASH +
-                ConsumeHexString(provider, UUID_LAST_GROUP_LEN);
+            return ConsumeHexString(provider, FUZZ_UUID32_LEN) + dash +
+                ConsumeHexString(provider, FUZZ_UUID16_LEN) + dash +
+                ConsumeHexString(provider, FUZZ_UUID16_LEN) + dash +
+                ConsumeHexString(provider, FUZZ_UUID16_LEN) + dash +
+                ConsumeHexString(provider, uuidLastGroupLen);
         default:
             return provider.ConsumeRandomLengthString(FUZZ_UUID128_LEN);
     }
