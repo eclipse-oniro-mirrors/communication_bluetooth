@@ -91,11 +91,13 @@ void BleAdvertiserImplTest::SetUp()
     bleAdvertiserImpl = std::make_unique<BleAdvertiserImpl>(bleAdvertiserCallbackTest, *bleAdapter);
     // Enable ble thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::ENABLED);
-    sleep(1);
 }
 
 void BleAdvertiserImplTest::TearDown()
 {
+    // OnAdvXxxEventFromStack posts an async task to the BLE thread; make sure it has
+    // finished before the advertiser and adapter are destroyed.
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::DISABLED);
     sleep(1);
     delete bleAdapter;
     bleAdapter = nullptr;

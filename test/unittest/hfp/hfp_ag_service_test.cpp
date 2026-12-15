@@ -153,7 +153,6 @@ public:
     }
     void TearDown()
     {
-        sleep(1);
         // delete HfpAgService
         delete hfpAgService_;
         hfpAgService_ = nullptr;
