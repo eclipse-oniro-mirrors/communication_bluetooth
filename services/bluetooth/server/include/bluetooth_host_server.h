@@ -185,7 +185,7 @@ private:
         const std::string &appIdentifier, const std::string &pkgName);
     std::string GetPairedAppIdentifier(uint32_t tokenId);
     bool IsDevicePaired(const bluetooth::RawAddress &device) const;
-    int32_t CheckRemovePairPermission(bool isSystemHap,
+    int32_t CheckRemovePairPermission(bool isSystemHap, bool btEnabled,
         const TargetApiVersion &targetVersion) const;
     void WriteRemovePairEvent(const bluetooth::RawAddress &realAddr) const;
     int32_t RequestThirdPartyCancelPairDialog(const bluetooth::RawAddress &realAddr);
