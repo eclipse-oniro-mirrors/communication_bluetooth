@@ -20,6 +20,7 @@
 
 #include "bluetooth_gatt_client_stub.h"
 #include "bluetooth_types.h"
+#include "bt_caller_identity.h"
 #include "if_system_ability_manager.h"
 #include "iservice_registry.h"
 #include "system_ability.h"
@@ -62,7 +63,8 @@ public:
 private:
     BLUETOOTH_DISALLOW_COPY_AND_ASSIGN(BluetoothGattClientServer);
     // appId must be one registered by this caller (pid/uid recorded at register time).
-    bool IsAppIdOwnedByCaller(int32_t appId);
+    // When caller is given, reuse its pid/uid; nullptr reads the current IPC caller.
+    bool IsAppIdOwnedByCaller(int32_t appId, const bluetooth::CallerIdentity *caller = nullptr);
     BLUETOOTH_DECLARE_IMPL();
 };
 }  // namespace Bluetooth
