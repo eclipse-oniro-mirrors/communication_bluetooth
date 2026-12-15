@@ -14,6 +14,8 @@
  */
 
 #include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 #include "bluetooth_access_token_mock.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_pbap_pse.h"
@@ -106,7 +108,7 @@ void PbapPseTest::DisableBt()
     HILOGI("DisableBt start, btState = %{public}d", btState);
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
-        sleep(TIME);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 }
 
@@ -428,7 +430,7 @@ HWTEST_F(PbapPseTest, PbapPse_ModuleTest_SetPhoneBookAccessAuthorization_00100, 
 {
     HILOGI("PbapPse_ModuleTest_SetPhoneBookAccessAuthorization_00100 start");
 
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     profile_ = PbapPse::GetProfile();
     BluetoothRemoteDevice device;
     device.StartPair();

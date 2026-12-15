@@ -41,7 +41,7 @@ public:
     {
         HILOGI("SetUpTestCase start");
         host_ = &BluetoothHost::GetDefaultHost();
-        sleep(TIME);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
         bool isBrEnable = host_->IsBrEnabled();
         HILOGI("isBrEnable = %{public}d", isBrEnable);

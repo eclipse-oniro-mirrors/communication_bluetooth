@@ -14,6 +14,8 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 #include "class_creator.h"
 #include "ble_adapter.h"
 #include <future>
@@ -68,7 +70,15 @@ namespace bluetooth {
 const RawAddress DUMMY_ADDRESS("11:22:33:44:55:66");
 static Bluetooth::BluetoothHost *host_;
 constexpr int TIME = 2;
-constexpr int SLEEP_TIME = 500;
+// Drain the GATT thread so pending callback tasks finish before the next case.
+constexpr int GATT_THREAD_WAIT_MS = 2000;
+static void WaitGattThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInGattThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(GATT_THREAD_WAIT_MS)), std::future_status::ready);
+}
 GattClientService* gattClientService_ = nullptr;
 int appId_ = -1;
 std::shared_ptr<GattClientCallbackMock> callback_ = nullptr;
@@ -139,7 +149,7 @@ void GattClientServiceTest::SetUpTestSuite(void)
         }));
     callback_ = std::make_shared<GattClientCallbackMock>();
     appId_ = gattClientService_->RegisterApplication(callback_, DUMMY_ADDRESS, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(SLEEP_TIME));
+    WaitGattThreadIdle();
     HILOGI("SetUpTestCase end");
 }
 
@@ -150,7 +160,7 @@ void GattClientServiceTest::TearDownTestSuite(void)
     UnRegisterGattClientInterfaceMock();
     gattClientService_ = nullptr;
     callback_ = nullptr;
-    sleep(TIME);
+    WaitGattThreadIdle();
     host_ = nullptr;
 }
 
@@ -798,7 +808,6 @@ HWTEST_F(GattClientServiceTest, gatt_client_DeregisterApplication_001, TestSize.
     HILOGI("gatt_client_DeregisterApplication_001 start");
         // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::DISABLED);
-    sleep(2);
     int ret = gattClientService_->DeregisterApplication(-1);
     EXPECT_NE(ret, GattStatus::GATT_SUCCESS);
     // Enable gatt thread
@@ -817,7 +826,6 @@ HWTEST_F(GattClientServiceTest, gatt_client_DeregisterApplication_002, TestSize.
         // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::DISABLED);
     gattClientService_->Disable();
-    sleep(2);
     int ret = gattClientService_->DeregisterApplication(-1);
     EXPECT_NE(ret, GattStatus::GATT_SUCCESS);
     // Enable gatt thread

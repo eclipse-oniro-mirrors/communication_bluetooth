@@ -14,6 +14,8 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 #include "bluetooth_access_token_mock.h"
 #include "bluetooth_a2dp_src.h"
 #include "bluetooth_host.h"
@@ -903,7 +905,7 @@ HWTEST_F(A2dpSourceTest, A2dpSourceTest_UnitTest_SwitchOptionalCodecs_004, TestS
     if ((btState == BTStateID::STATE_TURNING_OFF) || (btState == BTStateID::STATE_TURN_OFF)) {
         host_->EnableBle();
         host_->EnableBt();
-        sleep(TIME);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     EXPECT_NE(btState, STATE_TURN_OFF);
     profile_ = A2dpSource::GetProfile();
@@ -1330,7 +1332,7 @@ HWTEST_F(A2dpSourceTest, A2dpSource_UnitTest_DisableBt_001, TestSize.Level1)
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
         host_->DisableBle();
-        sleep(TIME);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     profile_ = A2dpSource::GetProfile();
     BluetoothRemoteDevice device("11:22:33:44:55:66", BT_TRANSPORT_BREDR);
@@ -1362,7 +1364,7 @@ HWTEST_F(A2dpSourceTest, A2dpSource_UnitTest_DisableBt_002, TestSize.Level1)
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
         host_->DisableBle();
-        sleep(TIME);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     profile_ = A2dpSource::GetProfile();
     BluetoothRemoteDevice device("11:22:33:44:55:66", BT_TRANSPORT_BREDR);
@@ -1384,7 +1386,7 @@ HWTEST_F(A2dpSourceTest, A2dpSource_UnitTest_DisableBt_002, TestSize.Level1)
     EXPECT_EQ(profile_->GetDeviceState(device, state), BT_ERR_INVALID_STATE);
     EXPECT_EQ(profile_->Disconnect(device), BT_ERR_INVALID_STATE);
     HILOGI("A2dpSource_UnitTest_DisableBt_002 end");
-    sleep(TIME);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 }
 }  // namespace Bluetooth
 }  // namespace OHOS

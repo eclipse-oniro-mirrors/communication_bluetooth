@@ -14,6 +14,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <chrono>
 #include <thread>
 #include <securec.h>
 
@@ -282,17 +283,17 @@ HWTEST_F(GattCTest, GattCTest_BleStartAdvEx_001, TestSize.Level1)
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
     EXPECT_GE(advId, 0);
 
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     BleDisableAdvEx(advId);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
     BleEnableAdvEx(advId);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     data.advData = advDataChanged;
     data.advDataLen = sizeof(advDataChanged) / sizeof(uint8_t);
     ret = BleSetAdvData(advId, data);
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
 
     ret = BleStopAdv(advId);
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
@@ -321,10 +322,10 @@ HWTEST_F(GattCTest, GattCTest_BleStartAdvEx_002, TestSize.Level1)
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
     EXPECT_GE(advId, 0);
 
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
     ret = BleStopAdv(advId);
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
-    std::this_thread::sleep_for(std::chrono::seconds(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
     ret = BleDisableAdvEx(advId);
     EXPECT_EQ(ret, OHOS_BT_STATUS_FAIL);
