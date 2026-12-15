@@ -33,6 +33,26 @@ namespace bluetooth {
 const int TIME = 2;
 static int g_fdPair[2] = {0, 0};
 static std::shared_ptr<ObexServerSocketThread> threadObj;
+
+// DeInitThread() only sends CMD_EXIT; the detached poll thread closes the command sockets and
+// clears cmdFdw_ on its way out. Wait for that cleanup before the next case starts a new
+// thread, otherwise the old thread can clear the new cmdFdw_ and ThreadAddFd fails.
+static void WaitForSocketThreadStopped(void)
+{
+    if (threadObj == nullptr) {
+        return;
+    }
+    const int waitStepMs = 5;
+    const int waitMaxSteps = 400;
+    for (int i = 0; i < waitMaxSteps; i++) {
+        if (threadObj->usedIndex_ == 0 && threadObj->cmdFdw_ == -1) {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(waitStepMs));
+    }
+    HILOGE("wait socket thread stop timeout, usedIndex:%{public}d cmdFdw:%{public}d",
+        threadObj->usedIndex_, threadObj->cmdFdw_);
+}
 class ObexServerSocketThreadTest : public testing::Test {
 public:
     static void SetUpTestCase()
@@ -48,9 +68,13 @@ public:
         threadObj = nullptr;
     }
     void SetUp()
-    {}
+    {
+        WaitForSocketThreadStopped();
+    }
     void TearDown()
-    {}
+    {
+        WaitForSocketThreadStopped();
+    }
 };
 
 class TestSocketObserver : public IObexSocketObserver {
