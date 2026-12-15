@@ -69,27 +69,14 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
     std::vector<int32_t> uidList;
     std::set<int32_t> uidSet;
     for (const auto &info : rendererInfos) {
-        if (info == nullptr) {
-            continue;
-        }
-        // 只关注输出到蓝牙A2DP设备的播放流
-        if (info->outputDeviceInfo.deviceType_ != AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP) {
-            continue;
-        }
-        // 只处理分流设备：非分流设备退化为原有流程处理
-        if (!info->outputDeviceInfo.isSplitDevice_) {
-            continue;
-        }
-        // 输出设备不是本耳机时跳过，避免暂停其它设备上起播的应用
-        if (!IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress)) {
-            continue;
-        }
-        // 只收集正在播放/暂停的流
-        if (info->rendererState != AudioStandard::RendererState::RENDERER_RUNNING &&
-            info->rendererState != AudioStandard::RendererState::RENDERER_PAUSED) {
-            continue;
-        }
-        if (uidSet.insert(info->clientUID).second) {
+        // 只收集输出到本耳机分流 A2DP 设备、处于播放/暂停状态的流，并按应用 uid 去重
+        bool isTargetRenderer = info != nullptr &&
+            info->outputDeviceInfo.deviceType_ == AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP &&
+            info->outputDeviceInfo.isSplitDevice_ &&
+            IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress) &&
+            (info->rendererState == AudioStandard::RendererState::RENDERER_RUNNING ||
+            info->rendererState == AudioStandard::RendererState::RENDERER_PAUSED);
+        if (isTargetRenderer && uidSet.insert(info->clientUID).second) {
             uidList.push_back(info->clientUID);
         }
     }
