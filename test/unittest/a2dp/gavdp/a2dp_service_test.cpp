@@ -33,6 +33,7 @@
 #include "thread_util.h"
 #include "btcommon/timer_manager.h"
 #include "bluetooth_hw_interface.h"
+#include "bluetooth_audio_framework_adapter.h"
 #include "a2dp_service_mock.h"
 #include "hfp_ag_system_interface.h"
 #include "../../../../services/bluetooth/service/src/bluetooth_audio_manager/bluetooth_audio_manager.h"
@@ -100,6 +101,10 @@ void A2dpServiceTest::SetUpTestCase(void)
 void A2dpServiceTest::TearDownTestCase(void)
 {
     utility::CloseAllTimer();
+    // Unregister the audio-framework listeners registered by SetActiveSinkDevice so the
+    // process exits cleanly instead of crashing in the audio framework teardown.
+    BluetoothAudioFrameworkAdapter::GetInstance().UnregisterAudioFrameworkAdapterListener();
+    BluetoothAudioFrameworkAdapter::GetInstance().UnregisterAudioPreferredOutPutDeviceChangeListener();
     sleep(TIME);
 }
 
@@ -135,7 +140,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_EnableService_001, TestSize.L
     HILOGI("A2dpServiceTest_UnitTest_EnableService_001 start");
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
     if (a2dpService != nullptr) {
-        btav_source_interface_t interface;
+        static btav_source_interface_t interface;
         interface.init = InitMock;
         a2dpService->sBluetoothA2dpSrcInterface = &interface;
 
@@ -192,7 +197,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_DisableService_001, TestSize.
     HILOGI("A2dpServiceTest_UnitTest_DisableService_001 start");
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
     if (a2dpService != nullptr) {
-        btav_source_interface_t interface;
+        static btav_source_interface_t interface;
         interface.cleanup = CleanupMock;
         interface.set_active_device = SetActiveDeviceMock;
         a2dpService->sBluetoothA2dpSrcInterface = &interface;
@@ -219,7 +224,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_DisableService_002, TestSize.
             a2dpService->AddDeviceToList(device.GetAddress().c_str(), deviceInfo);
         }
 
-        btav_source_interface_t interface;
+        static btav_source_interface_t interface;
         interface.cleanup = CleanupMock;
         interface.set_active_device = SetActiveDeviceMock;
         a2dpService->sBluetoothA2dpSrcInterface = &interface;
@@ -240,7 +245,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_DisableService_003, TestSize.
     HILOGI("A2dpServiceTest_UnitTest_DisableService_003 start");
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SINK);
     if (a2dpService != nullptr) {
-        btav_sink_interface_t interface;
+        static btav_sink_interface_t interface;
         interface.cleanup = CleanupSnkMock;
         interface.set_active_device = SetActiveDeviceMock;
         a2dpService->sBluetoothA2dpSnkInterface = &interface;
@@ -755,7 +760,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_SetActiveSinkDevice_002, Test
         a2dpService->AddDeviceToList(device.GetAddress().c_str(), deviceInfo);
         a2dpService->UpdateActiveDevice(device);
     }
-    btav_source_interface_t interface;
+    static btav_source_interface_t interface;
     interface.set_active_device = SetActiveDeviceMock;
     a2dpService->sBluetoothA2dpSrcInterface = &interface;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_btHwIfTest);
@@ -787,7 +792,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_SetActiveSinkDevice_003, Test
         a2dpService->UpdateActiveDevice(activeDevice_);
     }
 
-    btav_source_interface_t interface;
+    static btav_source_interface_t interface;
     interface.set_active_device = SetActiveDeviceMock;
     a2dpService->sBluetoothA2dpSrcInterface = &interface;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_btHwIfTest);
@@ -824,7 +829,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_SetActiveSinkDevice_004, Test
 
     EXPECT_TRUE(a2dpService->GetHdapDeviceInfo() != nullptr);
 
-    btav_source_interface_t interface;
+    static btav_source_interface_t interface;
     interface.set_active_device = SetActiveDeviceMock;
     a2dpService->sBluetoothA2dpSrcInterface = &interface;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_btHwIfTest);
@@ -1143,7 +1148,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_ProcessEvent_001, TestSize.Le
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
     if (a2dpService != nullptr) {
         RawAddress device = RawAddress("11:22:33:44:55:66");
-        btav_source_interface_t interface;
+        static btav_source_interface_t interface;
         interface.connect = ConnectMock;
         interface.disconnect = DisconnectMock;
         a2dpService->sBluetoothA2dpSrcInterface = &interface;
@@ -2660,7 +2665,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_OnServiceStatusReceived_001, 
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
     if (a2dpService != nullptr) {
         a2dpService->UpdateActiveDevice(device);
-        btav_source_interface_t interface;
+        static btav_source_interface_t interface;
         interface.init = InitMock;
         a2dpService->sBluetoothA2dpSrcInterface = &interface;
         AdapterManager::GetInstance()->setBluetoothInterface(NULL);
@@ -2680,7 +2685,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_RegisterHdiServiceStatusListe
     HILOGI("A2dpServiceTest_UnitTest_RegisterHdiServiceStatusListener_001 enter");
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
     if (a2dpService != nullptr) {
-        btav_source_interface_t interface;
+        static btav_source_interface_t interface;
         interface.init = InitMock;
         a2dpService->sBluetoothA2dpSrcInterface = &interface;
 
@@ -2708,7 +2713,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_UnRegisterDeviceStatusListene
             a2dpService->AddDeviceToList(device.GetAddress().c_str(), deviceInfo);
         }
 
-        btav_source_interface_t interface;
+        static btav_source_interface_t interface;
         interface.cleanup = CleanupMock;
         interface.set_active_device = SetActiveDeviceMock;
         a2dpService->sBluetoothA2dpSrcInterface = &interface;
