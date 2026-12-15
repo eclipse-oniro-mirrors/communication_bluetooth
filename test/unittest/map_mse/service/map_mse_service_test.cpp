@@ -27,6 +27,9 @@
 #include "class_creator.h"
 #include "map_mse_service_impl.h"
 #include "bluetooth_errorcode.h"
+#include <chrono>
+#include <future>
+#include "thread_util.h"
 #include "btcommon/timer_manager.h"
 
 using namespace testing;
@@ -34,6 +37,19 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace bluetooth {
+
+// MapMseServiceImpl posts work (e.g. OnClose -> DealOnClose) to the MAP thread capturing
+// 'this'. Drain that queue before the fixture destroys the impl so a pending task cannot run on
+// a destroyed object during the process teardown.
+static void WaitMapThreadIdle(void)
+{
+    std::promise<void> done;
+    auto future = done.get_future();
+    DoInMapThread([&done]() { done.set_value(); });
+    if (future.wait_for(std::chrono::milliseconds(2000)) != std::future_status::ready) {
+        HILOGE("WaitMapThreadIdle timeout");
+    }
+}
 using namespace OHOS::Bluetooth;
 
 constexpr int32_t TIME = 4;
@@ -87,6 +103,7 @@ void MapMseServiceTest::SetUp()
 
 void MapMseServiceTest::TearDown()
 {
+    WaitMapThreadIdle();
     mapMseService = nullptr;
     mapMseServiceImpl_ = nullptr;
     mapMseConnectionObserver_ = nullptr;
@@ -526,6 +543,9 @@ HWTEST_F(MapMseServiceTest, MapMseServiceTest_UnitTest_StartUp_001, TestSize.Lev
     mapMseServiceImpl_->StartUp(record, socketDevice, 1);
     mapMseServiceImpl_->Disconnect(RawAddress(deviceAddress));
     EXPECT_TRUE(mapMseServiceImpl_->socketDevice_ != nullptr);
+    // The fake socket can make the OBEX session post OnClose -> DealOnClose on the MAP thread;
+    // drain it while the impl is still alive.
+    WaitMapThreadIdle();
     HILOGI("MapMseServiceTest_UnitTest_Disconnect_003 end");
 }
 

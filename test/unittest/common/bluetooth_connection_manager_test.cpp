@@ -22,6 +22,9 @@
 #include "bluetooth_log.h"
 #include "bluetooth_connection_manager.h"
 #include "profile_service_manager.h"
+#include "adapter_config.h"
+#include "class_creator.h"
+#include "classic_adapter.h"
 #include "btcommon/timer_manager.h"
 
 using namespace testing;
@@ -30,6 +33,11 @@ using namespace OHOS::Bluetooth;
 
 namespace OHOS {
 namespace bluetooth {
+
+static void *ClassicAdapterCreate(void)
+{
+    return new ClassicAdapter();
+}
 static BluetoothHost *host_;
 constexpr int TIME = 2;
 constexpr int RESET_NO_REFUSE_LINK_TIMEOUT_500MS = 500 * 1000;
@@ -436,7 +444,11 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_012, TestSize.L
     auto connectionManager = BluetoothConnectionManager::GetInstance();
     connectionManager->AddAclLinks("33:11:55:55:66:22", 0, "");
     connectionManager->AddAclLinks("33:11:55:55:66:22", 1, "");
-    IAdapterManager::GetInstance()->Start();
+    // Create the in-process classic adapter directly instead of starting the whole in-process
+    // service: Start() subscribes telephony/audio system-ability listeners whose late callbacks
+    // can run against torn-down singletons and crash the process at exit.
+    AdapterConfig::GetInstance()->Load();
+    ClassFactory::RegisterClass("ClassicAdapter", ClassicAdapterCreate);
     AdapterManager::GetInstance()->CreateAdapters();
     connectionManager->RemoveAllAclLinks();
     EXPECT_TRUE(connectionManager->bleLinks_.Empty());
