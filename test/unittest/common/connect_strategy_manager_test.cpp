@@ -91,7 +91,6 @@ public:
     }
     void TearDown()
     {
-        sleep(TIME);
     }
 };
 
