@@ -92,6 +92,7 @@ group("fuzz_test") {
     "fuzztest/host:fuzztest",
     "fuzztest/map_mse:fuzztest",
     "fuzztest/obex:fuzztest",
+    "fuzztest/ipc_proxy:fuzztest",
     "fuzztest/opp:fuzztest",
     "fuzztest/parcel:fuzztest",
     "fuzztest/pbap_pse:fuzztest",
