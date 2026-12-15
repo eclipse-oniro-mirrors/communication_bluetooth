@@ -136,7 +136,7 @@ public:
     static void SetUpTestSuite()
     {
         HILOGI("SetUpTestCase start");
-        BluetoothAccessTokenMock::SetNativeTokenInfo();
+        BluetoothAccessTokenMock::SetHapTokenInfo();
         host_ = &BluetoothHost::GetDefaultHost();
 
         bool isBleEnable = host_->IsBleEnabled();

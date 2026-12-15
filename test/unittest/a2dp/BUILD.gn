@@ -39,7 +39,6 @@ config("module_private_config") {
     "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/interface",
     "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/common",
     "//foundation/communication/bluetooth/frameworks/inner/ipc/parcel",
-    "//foundation/communication/bluetooth/test/fuzztest/config",
     "//foundation/communication/bluetooth/test/unittest/config"
   ]
   defines = [

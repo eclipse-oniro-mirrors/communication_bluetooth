@@ -109,7 +109,7 @@ public:
 void HandsFreeUnitTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
 
     host_ = &BluetoothHost::GetDefaultHost();
     profile_ = HandsFreeUnit::GetProfile();

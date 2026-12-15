@@ -241,7 +241,7 @@ BleTest::~BleTest()
 void BleTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
 
     bluetoothBleCentralManagerCallbackTest = std::make_shared<BluetoothBleCentralManagerCallbackTest>();

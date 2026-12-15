@@ -73,7 +73,7 @@ PbapPseTest::~PbapPseTest()
 void PbapPseTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
     bool isBleEnable = host_->IsBleEnabled();
     bool isBrEnable = host_->IsBrEnabled();

@@ -72,7 +72,7 @@ public:
 void A2dpSourceTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
 
     host_ = &BluetoothHost::GetDefaultHost();
 

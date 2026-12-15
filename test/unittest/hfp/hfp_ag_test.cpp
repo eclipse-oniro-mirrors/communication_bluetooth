@@ -74,7 +74,7 @@ public:
 void HandsFreeAudioGatewayTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
 
     bool isBrEnable = host_->IsBrEnabled();

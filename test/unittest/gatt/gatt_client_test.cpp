@@ -16,6 +16,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <chrono>
+#include <cstdio>
 #include <thread>
 
 #include "bluetooth_access_token_mock.h"
@@ -188,7 +189,7 @@ public:
     static void SetUpTestCase()
     {
         HILOGI("SetUpTestCase start");
-        BluetoothAccessTokenMock::SetNativeTokenInfo();
+        BluetoothAccessTokenMock::SetHapTokenInfo();
         host_ = &BluetoothHost::GetDefaultHost();
 
         bool isBleEnable = host_->IsBleEnabled();

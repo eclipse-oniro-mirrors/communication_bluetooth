@@ -20,6 +20,9 @@ namespace Bluetooth {
 class BluetoothAccessTokenMock {
 public:
     static void SetNativeTokenInfo();
+    // Prefer a HAP token that already holds ACCESS_BLUETOOTH so the permission check in
+    // an older bluetooth service accepts the caller; falls back to the native token.
+    static void SetHapTokenInfo();
 };
 } // namespace OHOS
 } // namespace bluetooth

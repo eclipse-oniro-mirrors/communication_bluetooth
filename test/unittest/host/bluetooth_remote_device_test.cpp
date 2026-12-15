@@ -55,7 +55,7 @@ public:
 void BluetoothRemoteDeviceTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     bluetoothHost_ = &BluetoothHost::GetDefaultHost();
     remoteObject = BluetoothProfileManager::GetInstance().GetProfileRemote("HostObject");
 
