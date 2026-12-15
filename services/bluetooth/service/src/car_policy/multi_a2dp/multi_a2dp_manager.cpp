@@ -218,8 +218,17 @@ public:
                 NotifyDeviceBound(addr);
             } else if (dev.status == ZONE_AUDIO_DEVICE_STATUS_DISCONNECT) {
                 std::lock_guard<std::mutex> lock(g_deviceDisplayMapMutex);
-                g_addrToDisplayId.erase(NormalizeAddr(addr));
-                g_displayIdToAddr.erase(displayId_);
+                /* Switching displays may report the new CONNECT before the old DISCONNECT,
+                 * so only drop bindings that still belong to this display and device. */
+                std::string normAddr = NormalizeAddr(addr);
+                auto addrIt = g_addrToDisplayId.find(normAddr);
+                if (addrIt != g_addrToDisplayId.end() && addrIt->second == displayId_) {
+                    g_addrToDisplayId.erase(addrIt);
+                }
+                auto displayIt = g_displayIdToAddr.find(displayId_);
+                if (displayIt != g_displayIdToAddr.end() && displayIt->second == normAddr) {
+                    g_displayIdToAddr.erase(displayIt);
+                }
                 HILOGI("Device disconnected: addr=%{public}s, displayId=%{public}d",
                        bluetooth::GetEncryptAddr(addr).c_str(), displayId_);
             }

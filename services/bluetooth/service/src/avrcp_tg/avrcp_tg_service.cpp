@@ -153,11 +153,7 @@ void AvrcpTgService::Enable(void)
 void AvrcpTgService::EnableNative(void)
 {
 #ifdef MULTI_A2DP_ENABLED
-    Bluetooth::MultiA2dpManager::RegisterDeviceBoundCallback([](const std::string &addr) {
-        DoInAvrcpTgThread([addr]() {
-            AvrcpServiceManager::GetInstance().SyncAbsVolumeOnZoneBound(RawAddress(addr));
-        });
-    });
+    AvrcpServiceManager::GetInstance().RegisterAbsVolumeSyncOnZoneBound();
     Bluetooth::MultiA2dpManager::Init();
 #endif
     AvrcpServiceManager::GetInstance().Init();
@@ -171,11 +167,11 @@ void AvrcpTgService::Disable(void)
 
 void AvrcpTgService::DisableNative(void)
 {
-    AvrcpServiceManager::GetInstance().DeInit();
 #ifdef MULTI_A2DP_ENABLED
-    Bluetooth::MultiA2dpManager::UnregisterDeviceBoundCallback();
+    AvrcpServiceManager::GetInstance().UnregisterAbsVolumeSyncOnZoneBound();
     Bluetooth::MultiA2dpManager::Cleanup();
 #endif
+    AvrcpServiceManager::GetInstance().DeInit();
     GetContext()->OnDisable(PROFILE_NAME_AVRCP_TG, true);
 }
 

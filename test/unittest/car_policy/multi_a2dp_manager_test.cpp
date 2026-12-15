@@ -222,7 +222,7 @@ HWTEST_F(MultiA2dpManagerTest, DeviceCallback_002, TestSize.Level1)
 /*
  * @tc.name: DeviceCallback_003
  * @tc.desc: Disconnect of an unknown address is tolerated and does not clear
- *           another display's binding.
+ *           any display's binding.
  * @tc.type: FUNC
  */
 HWTEST_F(MultiA2dpManagerTest, DeviceCallback_003, TestSize.Level1)
@@ -230,13 +230,47 @@ HWTEST_F(MultiA2dpManagerTest, DeviceCallback_003, TestSize.Level1)
     ConnectDevice("AA:BB:CC:DD:EE:04", kCoDriverDisplayId);
     ConnectDevice("AA:BB:CC:DD:EE:05", kRearDisplayId);
 
-    // A disconnect notification only clears the reporting display's reverse
-    // binding; other displays and the address map stay intact.
     DisconnectDevice("AA:BB:CC:DD:EE:99", kCoDriverDisplayId);
     EXPECT_EQ(kInvalidId, MultiA2dpManager::GetDisplayIdByAddr("aa:bb:cc:dd:ee:99"));
-    EXPECT_EQ("", MultiA2dpManager::GetAddrByDisplayId(kCoDriverDisplayId));
+    EXPECT_EQ(kCoDriverDisplayId, MultiA2dpManager::GetDisplayIdByAddr("aa:bb:cc:dd:ee:04"));
+    EXPECT_EQ("aa:bb:cc:dd:ee:04", MultiA2dpManager::GetAddrByDisplayId(kCoDriverDisplayId));
     EXPECT_EQ(kRearDisplayId, MultiA2dpManager::GetDisplayIdByAddr("aa:bb:cc:dd:ee:05"));
     EXPECT_EQ("aa:bb:cc:dd:ee:05", MultiA2dpManager::GetAddrByDisplayId(kRearDisplayId));
+}
+
+/*
+ * @tc.name: DeviceCallback_004
+ * @tc.desc: Moving a device to another display keeps the new binding when the
+ *           old display's disconnect arrives after the new connect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MultiA2dpManagerTest, DeviceCallback_004, TestSize.Level1)
+{
+    ConnectDevice("AA:BB:CC:DD:EE:13", kCoDriverDisplayId);
+    ConnectDevice("AA:BB:CC:DD:EE:13", kRearDisplayId);
+    DisconnectDevice("AA:BB:CC:DD:EE:13", kCoDriverDisplayId);
+
+    EXPECT_EQ(kRearDisplayId, MultiA2dpManager::GetDisplayIdByAddr("aa:bb:cc:dd:ee:13"));
+    EXPECT_EQ("aa:bb:cc:dd:ee:13", MultiA2dpManager::GetAddrByDisplayId(kRearDisplayId));
+    // The stale reverse binding of the old display is dropped.
+    EXPECT_EQ("", MultiA2dpManager::GetAddrByDisplayId(kCoDriverDisplayId));
+}
+
+/*
+ * @tc.name: DeviceCallback_005
+ * @tc.desc: Switching the output device of one display keeps the new device's
+ *           binding when the old device's disconnect arrives after the new connect.
+ * @tc.type: FUNC
+ */
+HWTEST_F(MultiA2dpManagerTest, DeviceCallback_005, TestSize.Level1)
+{
+    ConnectDevice("AA:BB:CC:DD:EE:14", kCoDriverDisplayId);
+    ConnectDevice("AA:BB:CC:DD:EE:15", kCoDriverDisplayId);
+    DisconnectDevice("AA:BB:CC:DD:EE:14", kCoDriverDisplayId);
+
+    EXPECT_EQ(kInvalidId, MultiA2dpManager::GetDisplayIdByAddr("aa:bb:cc:dd:ee:14"));
+    EXPECT_EQ(kCoDriverDisplayId, MultiA2dpManager::GetDisplayIdByAddr("aa:bb:cc:dd:ee:15"));
+    EXPECT_EQ("aa:bb:cc:dd:ee:15", MultiA2dpManager::GetAddrByDisplayId(kCoDriverDisplayId));
 }
 
 /*
