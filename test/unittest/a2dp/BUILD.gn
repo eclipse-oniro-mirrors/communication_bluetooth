@@ -243,6 +243,7 @@ group("unittest") {
       "service:btfw_a2dp_source_server_test",
       "gavdp:btfw_a2dp_service_unit_test",
       "gavdp:btfw_a2dp_service_statemachine_unit_test",
+      "gavdp:btfw_a2dp_service_cov_test",
       "ipc:btfw_a2dp_src_stub_test",
       ":btfw_a2dp_src_stub_unit_test",
       ":btfw_bluetooth_a2dp_src_unit_test",
