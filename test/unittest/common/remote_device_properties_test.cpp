@@ -45,7 +45,7 @@ static void WaitAdapterManagerThreadIdle(void)
     std::promise<void> done;
     auto future = done.get_future();
     DoInAdapterManagerThread([&done]() { done.set_value(); });
-    if (future.wait_for(std::chrono::milliseconds(2000)) != std::future_status::ready) {
+    if (future.wait_for(std::chrono::seconds(2)) != std::future_status::ready) {
         HILOGE("WaitAdapterManagerThreadIdle timeout");
     }
 }

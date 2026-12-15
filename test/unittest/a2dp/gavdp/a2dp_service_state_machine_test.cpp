@@ -79,13 +79,13 @@ void *A2dpSrcServiceCreate(void)
 
 constexpr int TIME = 4;
 // Drain the A2dp thread so pending tasks finish before the fixture is torn down.
-constexpr int A2DP_THREAD_WAIT_MS = 2000;
+constexpr auto A2DP_THREAD_WAIT = std::chrono::seconds(2);
 static void WaitA2dpThreadIdle(void)
 {
     auto done = std::make_shared<std::promise<void>>();
     auto future = done->get_future();
     DoInA2dpThread([done]() { done->set_value(); });
-    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(A2DP_THREAD_WAIT_MS)), std::future_status::ready);
+    EXPECT_EQ(future.wait_for(A2DP_THREAD_WAIT), std::future_status::ready);
 }
 static BluetoothHost *host_;
 A2dpStateManager stateMachine;

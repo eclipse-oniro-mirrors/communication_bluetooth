@@ -271,41 +271,41 @@ HWTEST_F(ConnectStrategyManagerTest, StrategyManager_UnitTest_SaveConnectStrateg
     // is disabled in this target, so skip until the follow-up fix restores the full setup.
     GTEST_SKIP() << "requires the real adapter stack";
     std::string addr;
-    RawAddress device_1(addr);
+    RawAddress device1(addr);
     std::string profile = "A2dpConnectionPolicy";
     int strategy = 0;
-    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device_1, profile, strategy));
+    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device1, profile, strategy));
 
     addr = "11:22:33:44:55:66";
-    RawAddress device_2(addr);
-    RemoteDeviceProperties::GetInstance()->FindRemoteDevice(device_2);
+    RawAddress device2(addr);
+    RemoteDeviceProperties::GetInstance()->FindRemoteDevice(device2);
     std::shared_ptr<BluetoothDevice> remoteDevice =
-        RemoteDeviceProperties::GetInstance()->GetBluetoothDeviceFromMap(device_2);
-    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device_2, profile, strategy));
+        RemoteDeviceProperties::GetInstance()->GetBluetoothDeviceFromMap(device2);
+    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device2, profile, strategy));
     strategy = 1;
-    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device_2, profile, strategy));
+    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device2, profile, strategy));
     remoteDevice->SetPairedStatus(2);
-    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device_2, profile, strategy));
+    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device2, profile, strategy));
     strategy = 0;
-    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device_2, profile, strategy));
+    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device2, profile, strategy));
     strategyManager->StrategyHandleProfileWaitConnect(addr, profile);
     strategyManager->ProfileConnectionStateChange(addr, profile);
 
     addr = "12:23:34:45:56:67";
-    RawAddress device_3(addr);
+    RawAddress device3(addr);
     profile = "HfpConnectionPolicy";
-    RemoteDeviceProperties::GetInstance()->FindRemoteDevice(device_3);
+    RemoteDeviceProperties::GetInstance()->FindRemoteDevice(device3);
     std::shared_ptr<BluetoothDevice> remoteDevice_3 =
-        RemoteDeviceProperties::GetInstance()->GetBluetoothDeviceFromMap(device_3);
+        RemoteDeviceProperties::GetInstance()->GetBluetoothDeviceFromMap(device3);
     remoteDevice_3->SetPairedStatus(2);
     strategy = 1;
-    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device_3, profile, strategy));
+    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device3, profile, strategy));
 
     strategy = 2;
-    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device_3, profile, strategy));
+    EXPECT_TRUE(strategyManager->SaveConnectStrategy(device3, profile, strategy));
 
     strategy = 3;
-    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device_3, profile, strategy));
+    EXPECT_FALSE(strategyManager->SaveConnectStrategy(device3, profile, strategy));
 
     ClassFactory::RegisterClass("ClassicAdapter", ClassicAdapterCreate);
     AdapterManager::GetInstance()->CreateAdapters();

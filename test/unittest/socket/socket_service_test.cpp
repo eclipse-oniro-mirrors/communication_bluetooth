@@ -32,13 +32,13 @@ namespace bluetooth {
 using namespace OHOS::Bluetooth;
 constexpr int TIME = 4;
 // Drain the Socket thread so pending tasks finish before the fixture is torn down.
-constexpr int SOCKET_THREAD_WAIT_MS = 2000;
+constexpr auto SOCKET_THREAD_WAIT = std::chrono::seconds(2);
 static void WaitSocketThreadIdle(void)
 {
     auto done = std::make_shared<std::promise<void>>();
     auto future = done->get_future();
     DoInSocketThread([done]() { done->set_value(); });
-    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(SOCKET_THREAD_WAIT_MS)), std::future_status::ready);
+    EXPECT_EQ(future.wait_for(SOCKET_THREAD_WAIT), std::future_status::ready);
 }
 
 static BluetoothHost *host_;

@@ -39,13 +39,13 @@ namespace bluetooth {
 static BluetoothHost *host_;
 constexpr int TIME = 2;
 // Drain the BLE thread so pending adapter tasks finish before states are destroyed.
-constexpr int BLE_THREAD_WAIT_MS = 2000;
+constexpr auto BLE_THREAD_WAIT = std::chrono::seconds(2);
 static void WaitBleThreadIdle(void)
 {
     auto done = std::make_shared<std::promise<void>>();
     auto future = done->get_future();
     DoInBleThread([done]() { done->set_value(); });
-    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(BLE_THREAD_WAIT_MS)), std::future_status::ready);
+    EXPECT_EQ(future.wait_for(BLE_THREAD_WAIT), std::future_status::ready);
 }
 AdapterStateMachine stateMachine;
 

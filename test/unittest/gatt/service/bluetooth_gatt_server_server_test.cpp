@@ -42,13 +42,13 @@ const BluetoothRawAddress DUMMY_ADDRESS("11:22:33:44:55:66");
 const int TIME = 2;
 static BluetoothHost *host_;
 // Drain the GATT thread so pending callbacks finish before the fixture is torn down.
-constexpr int GATT_THREAD_WAIT_MS = 2000;
+constexpr auto GATT_THREAD_WAIT = std::chrono::seconds(2);
 static void WaitGattThreadIdle(void)
 {
     auto done = std::make_shared<std::promise<void>>();
     auto future = done->get_future();
     DoInGattThread([done]() { done->set_value(); });
-    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(GATT_THREAD_WAIT_MS)), std::future_status::ready);
+    EXPECT_EQ(future.wait_for(GATT_THREAD_WAIT), std::future_status::ready);
 }
 
 class BluetoothGattServerCallbackStubTest : public BluetoothGattServerCallbackStub {

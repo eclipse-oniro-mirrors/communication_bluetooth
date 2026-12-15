@@ -71,18 +71,18 @@ const RawAddress DUMMY_ADDRESS("11:22:33:44:55:66");
 static Bluetooth::BluetoothHost *host_;
 constexpr int TIME = 2;
 // Drain the GATT thread so pending callback tasks finish before the next case.
-constexpr int GATT_THREAD_WAIT_MS = 2000;
+constexpr auto GATT_THREAD_WAIT = std::chrono::seconds(2);
 static void WaitGattThreadIdle(void)
 {
     auto done = std::make_shared<std::promise<void>>();
     auto future = done->get_future();
     DoInGattThread([done]() { done->set_value(); });
-    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(GATT_THREAD_WAIT_MS)), std::future_status::ready);
+    EXPECT_EQ(future.wait_for(GATT_THREAD_WAIT), std::future_status::ready);
 }
 GattClientService* gattClientService_ = nullptr;
 int appId_ = -1;
 std::shared_ptr<GattClientCallbackMock> callback_ = nullptr;
-OHOS::bluetooth::BtgattClientInterfaceMock *gBtgattClientInterfaceMock = nullptr;
+OHOS::bluetooth::BtgattClientInterfaceMock *g_btgattClientInterfaceMock = nullptr;
 
 class GattClientServiceTest : public testing::Test {
 public:
@@ -127,12 +127,12 @@ void GattClientServiceTest::SetUpTestSuite(void)
     std::string profileName = "GattClientService";
     manager->SetProfileService(ADAPTER_BLE, profileName);
     gattClientService_ = static_cast<GattClientService*>(manager->GetProfileService(profileName));
-    gBtgattClientInterfaceMock = new OHOS::bluetooth::BtgattClientInterfaceMock();
+    g_btgattClientInterfaceMock = new OHOS::bluetooth::BtgattClientInterfaceMock();
     RegisterGattClientInterfaceMock(
         [](const btgatt_client_interface_t *interface) {
            gattClientService_->SetBtifInterface(interface);
         },
-        gBtgattClientInterfaceMock);
+        g_btgattClientInterfaceMock);
 
     gattClientService_->Enable();
     // Wait for started
@@ -140,7 +140,7 @@ void GattClientServiceTest::SetUpTestSuite(void)
     ASSERT_NE(g_btgattCallbacks, nullptr);
 
     // Register application, appId is 1.
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Invoke([](const STACK::bluetooth::Uuid& uuid, bool eattSupport) -> bt_status_t {
             int serverIf = 1;
             auto future = std::async(
@@ -156,7 +156,7 @@ void GattClientServiceTest::SetUpTestSuite(void)
 
 void GattClientServiceTest::TearDownTestSuite(void)
 {
-    EXPECT_CALL(*gBtgattClientInterfaceMock, UnregisterClient(_))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, UnregisterClient(_))
         .WillRepeatedly(Return(BT_STATUS_SUCCESS));
     UnRegisterGattClientInterfaceMock();
     if (gattClientService_ != nullptr) {
@@ -165,8 +165,8 @@ void GattClientServiceTest::TearDownTestSuite(void)
     }
     gattClientService_ = nullptr;
     callback_ = nullptr;
-    delete gBtgattClientInterfaceMock;
-    gBtgattClientInterfaceMock = nullptr;
+    delete g_btgattClientInterfaceMock;
+    g_btgattClientInterfaceMock = nullptr;
     WaitGattThreadIdle();
     host_ = nullptr;
     utility::CloseAllTimer();
@@ -188,7 +188,7 @@ static constexpr int WAIT_TIMEOUT = 1100; // 1.1s
 HWTEST_F(GattClientServiceTest, gatt_client_timeout_001, TestSize.Level1)
 {
     HILOGI("gatt_client_timeout_001 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     int clientIf = 2;
     auto uuid = STACK::bluetooth::Uuid::GetRandom();
@@ -232,7 +232,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_timeout_002, TestSize.Level1)
 HWTEST_F(GattClientServiceTest, gatt_client_timeout_003, TestSize.Level1)
 {
     HILOGI("gatt_client_timeout_003 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     int clientIf = 2;
     auto uuid = STACK::bluetooth::Uuid::GetRandom();
@@ -322,7 +322,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_timeout_007, TestSize.Level1)
 HWTEST_F(GattClientServiceTest, gatt_client_timeout_008, TestSize.Level1)
 {
     HILOGI("gatt_client_timeout_008 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, WriteCharacteristic(_, _, _, _, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, WriteCharacteristic(_, _, _, _, _))
         .WillOnce(Return(BT_STATUS_FAIL));
     EXPECT_CALL(*callback_, OnCharacteristicWrite(GattStatus::GATT_FAILURE, _, _));
     Characteristic character;
@@ -355,7 +355,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_timeout_009, TestSize.Level1)
 HWTEST_F(GattClientServiceTest, gatt_client_timeout_010, TestSize.Level1)
 {
     HILOGI("gatt_client_timeout_010 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, WriteCharacteristic(_, _, _, _, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, WriteCharacteristic(_, _, _, _, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     EXPECT_CALL(*callback_, OnCharacteristicWrite(_, _, _))
         .Times(0);
@@ -390,7 +390,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_connect_001, TestSize.Level1)
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_001, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterSharedApplication_001 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Invoke([](const STACK::bluetooth::Uuid& uuid, bool eattSupport) -> bt_status_t {
             int serverIf = 1;
             auto future = std::async(
@@ -925,7 +925,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_001, TestSize.Le
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_002, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterApplication_002 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     int clientIf = 2;
     auto uuid = STACK::bluetooth::Uuid::GetRandom();
@@ -949,7 +949,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_002, TestSize.Le
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_003, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterApplication_003 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     int clientIf = 2;
     auto uuid = STACK::bluetooth::Uuid::GetRandom();
@@ -973,7 +973,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_003, TestSize.Le
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_004, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterApplication_004 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     gattClientService_->Disable();
     RawAddress addr("22:33:44:55:66:77");
@@ -994,7 +994,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_004, TestSize.Le
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_002, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterSharedApplication_002 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     int clientIf = 2;
     auto uuid = STACK::bluetooth::Uuid::GetRandom();
@@ -1020,7 +1020,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_002, TestS
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_003, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterSharedApplication_003 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     int clientIf = 2;
     auto uuid = STACK::bluetooth::Uuid::GetRandom();
@@ -1047,7 +1047,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_003, TestS
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_004, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterSharedApplication_004 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     RawAddress addr("22:33:44:55:66:77");
     int clientIf = 2;
@@ -1072,7 +1072,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_004, TestS
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_005, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterSharedApplication_004 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     gattClientService_->Disable();
     RawAddress addr("22:33:44:55:66:77");
@@ -1093,7 +1093,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_005, TestS
 HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_006, TestSize.Level1)
 {
     HILOGI("gatt_client_RegisterSharedApplication_006 start");
-    EXPECT_CALL(*gBtgattClientInterfaceMock, RegisterClient(_, _))
+    EXPECT_CALL(*g_btgattClientInterfaceMock, RegisterClient(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     RawAddress addr("22:33:44:55:66:77");
     int clientIf = 2;

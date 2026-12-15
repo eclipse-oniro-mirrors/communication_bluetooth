@@ -46,7 +46,7 @@ static void WaitMapThreadIdle(void)
     std::promise<void> done;
     auto future = done.get_future();
     DoInMapThread([&done]() { done.set_value(); });
-    if (future.wait_for(std::chrono::milliseconds(2000)) != std::future_status::ready) {
+    if (future.wait_for(std::chrono::seconds(2)) != std::future_status::ready) {
         HILOGE("WaitMapThreadIdle timeout");
     }
 }

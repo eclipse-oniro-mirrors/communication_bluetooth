@@ -145,6 +145,7 @@ public:
         sleep(TIME);
         // delete classicAdapter
         delete classicAdapter;
+        classicAdapter = nullptr;
         host_ = nullptr;
     }
     void SetUp()

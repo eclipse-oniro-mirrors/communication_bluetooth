@@ -340,7 +340,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_Connect, TestSize.Level1)
 HWTEST_F(GattServerTest, GattServer_UnitTest_Set_ReadPhy_001, TestSize.Level1)
 {
     HILOGI("GattServer_UnitTest_Set_ReadPhy_001 start");
-    std::string deviceId ="11:22:33:44:55:66";
+    std::string deviceId = "11:22:33:44:55:66";
     int32_t txPhy = 1;
     int32_t rxPhy = 1;
     int32_t phyOptions = 0;
