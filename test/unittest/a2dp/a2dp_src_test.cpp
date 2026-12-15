@@ -24,6 +24,8 @@
 
 #include "bluetooth_def.h"
 
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -905,7 +907,7 @@ HWTEST_F(A2dpSourceTest, A2dpSourceTest_UnitTest_SwitchOptionalCodecs_004, TestS
     if ((btState == BTStateID::STATE_TURNING_OFF) || (btState == BTStateID::STATE_TURN_OFF)) {
         host_->EnableBle();
         host_->EnableBt();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
     }
     EXPECT_NE(btState, STATE_TURN_OFF);
     profile_ = A2dpSource::GetProfile();
@@ -1332,7 +1334,7 @@ HWTEST_F(A2dpSourceTest, A2dpSource_UnitTest_DisableBt_001, TestSize.Level1)
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
         host_->DisableBle();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
     }
     profile_ = A2dpSource::GetProfile();
     BluetoothRemoteDevice device("11:22:33:44:55:66", BT_TRANSPORT_BREDR);
@@ -1364,7 +1366,7 @@ HWTEST_F(A2dpSourceTest, A2dpSource_UnitTest_DisableBt_002, TestSize.Level1)
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
         host_->DisableBle();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
     }
     profile_ = A2dpSource::GetProfile();
     BluetoothRemoteDevice device("11:22:33:44:55:66", BT_TRANSPORT_BREDR);
@@ -1386,7 +1388,7 @@ HWTEST_F(A2dpSourceTest, A2dpSource_UnitTest_DisableBt_002, TestSize.Level1)
     EXPECT_EQ(profile_->GetDeviceState(device, state), BT_ERR_INVALID_STATE);
     EXPECT_EQ(profile_->Disconnect(device), BT_ERR_INVALID_STATE);
     HILOGI("A2dpSource_UnitTest_DisableBt_002 end");
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 }
 }  // namespace Bluetooth
 }  // namespace OHOS

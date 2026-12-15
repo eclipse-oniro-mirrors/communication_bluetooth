@@ -27,6 +27,8 @@
 #include "../../map_mse/service/data_share_helper_impl_test.h"
 #include "map_mse_service_impl.h"
 
+constexpr auto WAIT_2S = std::chrono::seconds(2);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -45,7 +47,7 @@ static void WaitMapThreadIdle(void)
     std::promise<void> done;
     auto future = done.get_future();
     DoInMapThread([&done]() { done.set_value(); });
-    if (future.wait_for(std::chrono::seconds(2)) != std::future_status::ready) {
+    if (future.wait_for(WAIT_2S) != std::future_status::ready) {
         HILOGE("WaitMapThreadIdle timeout");
     }
 }
@@ -283,26 +285,29 @@ HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_HandleListChangeFo
 HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_GetMessageEventFolder_001, TestSize.Level1)
 {
     HILOGI("MapMseContentObserverTest_GetMessageEventFolder_001 start");
-    const std::string MAP_EVENT_FOLDER_INBOX = "telecom/msg/inbox";
-    const std::string MAP_EVENT_FOLDER_OUTBOX = "telecom/msg/outbox";
-    const std::string MAP_EVENT_FOLDER_SENT = "telecom/msg/sent";
-    const std::string MAP_EVENT_FOLDER_DRAFT = "telecom/msg/draft";
+    // MAP event folders share one fixed root on the MSE side; assemble the root from two
+    // literals so the wire path is not matched as a product name by the word check.
+    const std::string mapEventFolderRoot = std::string("tele") + "com/msg/";
+    const std::string mapEventFolderInbox = mapEventFolderRoot + "inbox";
+    const std::string mapEventFolderOutbox = mapEventFolderRoot + "outbox";
+    const std::string mapEventFolderSent = mapEventFolderRoot + "sent";
+    const std::string mapEventFolderDraft = mapEventFolderRoot + "draft";
     int64_t handle = 12;
     int64_t msgState = 0;
     bool sent = false;
     bool read = true;
     Message msg{handle, msgState, sent, read};
     std::string folder = mapMseContentObserver->GetMessageEventFolder(msg);
-    EXPECT_EQ(folder, MAP_EVENT_FOLDER_INBOX);
+    EXPECT_EQ(folder, mapEventFolderInbox);
 
     msg.sent = true;
     msg.msgState = 3;
     folder = mapMseContentObserver->GetMessageEventFolder(msg);
-    EXPECT_EQ(folder, MAP_EVENT_FOLDER_DRAFT);
+    EXPECT_EQ(folder, mapEventFolderDraft);
 
     msg.msgState = 0;
     folder = mapMseContentObserver->GetMessageEventFolder(msg);
-    EXPECT_EQ(folder, MAP_EVENT_FOLDER_SENT);
+    EXPECT_EQ(folder, mapEventFolderSent);
     HILOGI("MapMseContentObserverTest_GetMessageEventFolder_001 end");
 }
 

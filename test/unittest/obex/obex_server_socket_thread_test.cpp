@@ -25,6 +25,9 @@
 #include "thread_util.h"
 #include "obex_server_socket_thread.h"
 
+constexpr auto WAIT_20MS = std::chrono::milliseconds(20);
+constexpr auto WAIT_50MS = std::chrono::milliseconds(50);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -32,26 +35,26 @@ namespace OHOS {
 namespace bluetooth {
 const int TIME = 2;
 static int g_fdPair[2] = {0, 0};
-static std::shared_ptr<ObexServerSocketThread> threadObj;
+static std::shared_ptr<ObexServerSocketThread> g_threadObj;
 
 // DeInitThread() only sends CMD_EXIT; the detached poll thread closes the command sockets and
 // clears cmdFdw_ on its way out. Wait for that cleanup before the next case starts a new
 // thread, otherwise the old thread can clear the new cmdFdw_ and ThreadAddFd fails.
 static void WaitForSocketThreadStopped(void)
 {
-    if (threadObj == nullptr) {
+    if (g_threadObj == nullptr) {
         return;
     }
     const int waitStepMs = 5;
     const int waitMaxSteps = 400;
     for (int i = 0; i < waitMaxSteps; i++) {
-        if (threadObj->usedIndex_ == 0 && threadObj->cmdFdw_ == -1) {
+        if (g_threadObj->usedIndex_ == 0 && g_threadObj->cmdFdw_ == -1) {
             return;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(waitStepMs));
     }
     HILOGE("wait socket thread stop timeout, usedIndex:%{public}d cmdFdw:%{public}d",
-        threadObj->usedIndex_, threadObj->cmdFdw_);
+        g_threadObj->usedIndex_, g_threadObj->cmdFdw_);
 }
 class ObexServerSocketThreadTest : public testing::Test {
 public:
@@ -59,13 +62,13 @@ public:
     {
         HILOGI("SetUpTestCase start");
         socketpair(AF_UNIX, SOCK_STREAM, 0, g_fdPair);
-        threadObj = std::make_shared<ObexServerSocketThread>();
+        g_threadObj = std::make_shared<ObexServerSocketThread>();
         sleep(TIME);
         HILOGI("SetUpTestCase end");
     }
     static void TearDownTestCase()
     {
-        threadObj = nullptr;
+        g_threadObj = nullptr;
     }
     void SetUp()
     {
@@ -93,27 +96,27 @@ public:
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_DeInitThread_002, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_DeInitThread_002 start");
-    threadObj->InitThread();
+    g_threadObj->InitThread();
     // 重复调用，进入异常流程
-    threadObj->InitThread();
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->InitThread();
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
 
-    threadObj->InitThread();
-    threadObj->usedIndex_ = -1;
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->InitThread();
+    g_threadObj->usedIndex_ = -1;
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
 
-    threadObj->InitThread();
-    threadObj->usedIndex_ = 0;
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->InitThread();
+    g_threadObj->usedIndex_ = 0;
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
 
-    threadObj->InitThread();
-    threadObj->cmdFdw_ = -1;
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    EXPECT_TRUE(threadObj != nullptr);
+    g_threadObj->InitThread();
+    g_threadObj->cmdFdw_ = -1;
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
+    EXPECT_TRUE(g_threadObj != nullptr);
     HILOGI("ObexServerSocketThread_DeInitThread_002 end");
 }
 
@@ -125,14 +128,14 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_DeInitThread_002, Te
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_InitCmdFd_001, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_InitCmdFd_001 start");
-    threadObj->InitThread();
-    threadObj->cmdFdr_ = 1;
-    threadObj->InitCmdFd();
-    threadObj->cmdFdw_ = 1;
-    threadObj->InitCmdFd();
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    EXPECT_TRUE(threadObj != nullptr);
+    g_threadObj->InitThread();
+    g_threadObj->cmdFdr_ = 1;
+    g_threadObj->InitCmdFd();
+    g_threadObj->cmdFdw_ = 1;
+    g_threadObj->InitCmdFd();
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
+    EXPECT_TRUE(g_threadObj != nullptr);
     HILOGI("ObexServerSocketThread_InitCmdFd_001 end");
 }
 
@@ -144,11 +147,11 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_InitCmdFd_001, TestS
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadAddFd_001, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_ThreadAddFd_001 start");
-    threadObj->InitThread();
-    bool res = threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
+    g_threadObj->InitThread();
+    bool res = g_threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
     EXPECT_TRUE(res);
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_ThreadAddFd_001 end");
 }
 
@@ -160,12 +163,12 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadAddFd_001, Tes
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadAddFd_002, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_ThreadAddFd_002 start");
-    threadObj->InitThread();
+    g_threadObj->InitThread();
     int flag = OBEX_SOCK_THREAD_FD_RD | OBEX_SOCK_THREAD_FD_RD;
-    bool res = threadObj->ThreadAddFd(g_fdPair[0], 0, flag, std::make_shared<TestSocketObserver>());
+    bool res = g_threadObj->ThreadAddFd(g_fdPair[0], 0, flag, std::make_shared<TestSocketObserver>());
     EXPECT_TRUE(res);
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_ThreadAddFd_002 end");
 }
 
@@ -177,11 +180,11 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadAddFd_002, Tes
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadAddFd_003, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_ThreadAddFd_003 start");
-    threadObj->InitThread();
-    bool res = threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, nullptr);
+    g_threadObj->InitThread();
+    bool res = g_threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, nullptr);
     EXPECT_FALSE(res);
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_ThreadAddFd_003 end");
 }
 
@@ -193,8 +196,8 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadAddFd_003, Tes
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadAddFd_004, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_ThreadAddFd_004 start");
-    threadObj->cmdFdw_ = -1;
-    bool res = threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
+    g_threadObj->cmdFdw_ = -1;
+    bool res = g_threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
     EXPECT_FALSE(res);
     HILOGI("ObexServerSocketThread_ThreadAddFd_004 end");
 }
@@ -209,13 +212,13 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadRemoveFdAndClo
     HILOGI("ObexServerSocketThread_ThreadRemoveFdAndClose_001 start");
     int fdPairTemp[2] = {0, 0};
     socketpair(AF_UNIX, SOCK_STREAM, 0, fdPairTemp);
-    threadObj->InitThread();
-    threadObj->ThreadAddFd(fdPairTemp[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
-    bool res = threadObj->ThreadRemoveFdAndClose(fdPairTemp[0]);
+    g_threadObj->InitThread();
+    g_threadObj->ThreadAddFd(fdPairTemp[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
+    bool res = g_threadObj->ThreadRemoveFdAndClose(fdPairTemp[0]);
     EXPECT_TRUE(res);
     close(fdPairTemp[1]);
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_ThreadRemoveFdAndClose_001 end");
 }
 
@@ -227,11 +230,11 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadRemoveFdAndClo
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadRemoveFdAndClose_002, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_ThreadRemoveFdAndClose_002 start");
-    threadObj->InitThread();
-    bool res = threadObj->ThreadRemoveFdAndClose(-1);
+    g_threadObj->InitThread();
+    bool res = g_threadObj->ThreadRemoveFdAndClose(-1);
     EXPECT_FALSE(res);
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_ThreadRemoveFdAndClose_002 end");
 }
 
@@ -243,15 +246,15 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_ThreadRemoveFdAndClo
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_AddPoll_001, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_AddPoll_001 start");
-    threadObj->InitThread();
+    g_threadObj->InitThread();
     bool res = true;
     int offset = 1000;
     for (int i = 0; i < MAX_POLL + 1; ++i) {
-        res = threadObj->ThreadAddFd(offset + i, 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
+        res = g_threadObj->ThreadAddFd(offset + i, 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
     }
     EXPECT_TRUE(res);
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_AddPoll_001 end");
 }
 
@@ -263,16 +266,16 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_AddPoll_001, TestSiz
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_SetPoll_002, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_SetPoll_002 start");
-    threadObj->InitThread();
-    bool ret = threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
+    g_threadObj->InitThread();
+    bool ret = g_threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
     EXPECT_TRUE(ret);
-    ret = threadObj->ThreadAddFd(g_fdPair[0], 1, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
+    ret = g_threadObj->ThreadAddFd(g_fdPair[0], 1, OBEX_SOCK_THREAD_FD_RD, std::make_shared<TestSocketObserver>());
     EXPECT_TRUE(ret);
-    threadObj->SetPoll(nullptr, 1, 0, OBEX_SOCK_THREAD_FD_RD);
-    threadObj->AddPoll(-1, 0, OBEX_SOCK_THREAD_FD_RD);
-    threadObj->RemovePoll(nullptr);
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->SetPoll(nullptr, 1, 0, OBEX_SOCK_THREAD_FD_RD);
+    g_threadObj->AddPoll(-1, 0, OBEX_SOCK_THREAD_FD_RD);
+    g_threadObj->RemovePoll(nullptr);
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_SetPoll_002 end");
 }
 
@@ -284,18 +287,18 @@ HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_SetPoll_002, TestSiz
 HWTEST_F(ObexServerSocketThreadTest, ObexServerSocketThread_HandleMsg_001, TestSize.Level1)
 {
     HILOGI("ObexServerSocketThread_HandleMsg_001 start");
-    threadObj->InitThread();
+    g_threadObj->InitThread();
     std::shared_ptr<TestSocketObserver> observer = std::make_shared<TestSocketObserver>();
-    bool ret = threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, observer);
+    bool ret = g_threadObj->ThreadAddFd(g_fdPair[0], 0, OBEX_SOCK_THREAD_FD_RD, observer);
     EXPECT_TRUE(ret);
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    std::this_thread::sleep_for(WAIT_20MS);
     for (int i = 0; i < 11; ++i) {
         // 传送空数据给poll，导致线程读取数据后解析数据失败
         send(g_fdPair[1], "", 0, 0);
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        std::this_thread::sleep_for(WAIT_50MS);
     }
-    threadObj->DeInitThread();
-    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    g_threadObj->DeInitThread();
+    std::this_thread::sleep_for(WAIT_20MS);
     HILOGI("ObexServerSocketThread_HandleMsg_001 end");
 }
 }  // namespace bluetooth

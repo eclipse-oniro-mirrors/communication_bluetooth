@@ -37,6 +37,8 @@
 #include "directory_ex.h"
 #include "thread_util.h"
 
+constexpr unsigned int SLEEP_2S = 2;
+
 using namespace OHOS::Bluetooth;
 using namespace testing;
 using namespace testing::ext;
@@ -233,22 +235,22 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_008, TestSize.Level1)
 HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_023, TestSize.Level1)
 {
     HILOGI("classic_adapter_test_023 enter");
-    STACK::RawAddress remote_bd_addr;
+    STACK::RawAddress remoteBdAddr;
     uint32_t cod = 0;
     classicAdapter->SspRequest(nullptr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_ENTRY, 0);
-    classicAdapter->SspRequest(&remote_bd_addr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_ENTRY, 0);
-    classicAdapter->SspRequestInner(remote_bd_addr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_CONFIRMATION, 0);
-    classicAdapter->SspRequestInner(remote_bd_addr, nullptr, cod, BT_SSP_VARIANT_CONSENT, 0);
-    classicAdapter->SspRequestInner(remote_bd_addr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_NOTIFICATION, 0);
-    classicAdapter->SspRequestInner(remote_bd_addr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_ENTRY, 0);
+    classicAdapter->SspRequest(&remoteBdAddr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_ENTRY, 0);
+    classicAdapter->SspRequestInner(remoteBdAddr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_CONFIRMATION, 0);
+    classicAdapter->SspRequestInner(remoteBdAddr, nullptr, cod, BT_SSP_VARIANT_CONSENT, 0);
+    classicAdapter->SspRequestInner(remoteBdAddr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_NOTIFICATION, 0);
+    classicAdapter->SspRequestInner(remoteBdAddr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_ENTRY, 0);
     RawAddress realAddr1 = RawAddress("00:11:22:33:44:66");
-    remote_bd_addr = ServiceUtil::AddrToStack(realAddr1);
+    remoteBdAddr = ServiceUtil::AddrToStack(realAddr1);
     std::shared_ptr<BluetoothDevice> remoteDevice = remoteDeviceProperties.FindRemoteDevice(realAddr1);
     remoteDevice->SetBondedFromLocal(false);
-    classicAdapter->SspRequestInner(remote_bd_addr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_CONFIRMATION, 0);
+    classicAdapter->SspRequestInner(remoteBdAddr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_CONFIRMATION, 0);
     remoteDevice->SetBondedFromLocal(true);
     classicAdapter->SetPairingConfirmationIfNeed("00:11:22:33:44:66");
-    classicAdapter->SspRequestInner(remote_bd_addr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_CONFIRMATION, 0);
+    classicAdapter->SspRequestInner(remoteBdAddr, nullptr, cod, BT_SSP_VARIANT_PASSKEY_CONFIRMATION, 0);
     EXPECT_TRUE(classicAdapter != nullptr);
     HILOGI("classic_adapter_test_023 end");
 }
@@ -261,13 +263,13 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_023, TestSize.Level1)
 HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_024, TestSize.Level1)
 {
     HILOGI("classic_adapter_test_024 enter");
-    STACK::RawAddress remote_bd_addr;
+    STACK::RawAddress remoteBdAddr;
     uint32_t cod = 0;
-    classicAdapter->PinRequest(&remote_bd_addr, nullptr, cod, true);
+    classicAdapter->PinRequest(&remoteBdAddr, nullptr, cod, true);
     classicAdapter->PinRequest(nullptr, nullptr, cod, true);
-    RawAddress device = ServiceUtil::AddrFromStack(remote_bd_addr);
+    RawAddress device = ServiceUtil::AddrFromStack(remoteBdAddr);
     EXPECT_FALSE(classicAdapter->StartCrediblePair(BTTransport::ADAPTER_BREDR, device));
-    classicAdapter->PinRequest(&remote_bd_addr, nullptr, cod, true);
+    classicAdapter->PinRequest(&remoteBdAddr, nullptr, cod, true);
     HILOGI("classic_adapter_test_024 end");
 }
 
@@ -279,12 +281,12 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_024, TestSize.Level1)
 HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_025, TestSize.Level1)
 {
     HILOGI("classic_adapter_test_025 enter");
-    STACK::RawAddress remote_bd_addr;
+    STACK::RawAddress remoteBdAddr;
     uint32_t cod = 0;
-    classicAdapter->PinRequestInner(remote_bd_addr, nullptr, cod, true);
+    classicAdapter->PinRequestInner(remoteBdAddr, nullptr, cod, true);
     RawAddress device = RawAddress("00:11:22:33:44:66");
-    remote_bd_addr = ServiceUtil::AddrToStack(device);
-    classicAdapter->PinRequestInner(remote_bd_addr, nullptr, cod, true);
+    remoteBdAddr = ServiceUtil::AddrToStack(device);
+    classicAdapter->PinRequestInner(remoteBdAddr, nullptr, cod, true);
     classicAdapter->SendPairConfirmed(device, 0, 0);
     EXPECT_FALSE(remoteDeviceProperties.CheckPairWhiteList(device));
     HILOGI("classic_adapter_test_025 end");
@@ -378,7 +380,7 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_030, TestSize.Level1)
     RawAddress addr("00:00:00:00:00:00");
     EXPECT_FALSE(classicAdapter->StartCrediblePair(BTTransport::ADAPTER_BREDR, addr));
     EXPECT_FALSE(classicAdapter->StartCrediblePair(BTTransport::ADAPTER_BLE, addr));
-    sleep(2);
+    sleep(SLEEP_2S);
     EXPECT_FALSE(classicAdapter->SetPairingConfirmationIfNeed("00:00:00:00:00:00"));
     HILOGI("classic_adapter_test_030 end");
 }
@@ -394,7 +396,7 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_031, TestSize.Level1)
     RawAddress addr("00:00:00:00:00:01");
     EXPECT_FALSE(classicAdapter->StartCrediblePair(BTTransport::ADAPTER_BREDR, addr));
     EXPECT_FALSE(classicAdapter->StartCrediblePair(BTTransport::ADAPTER_BLE, addr));
-    sleep(2);
+    sleep(SLEEP_2S);
     EXPECT_FALSE(classicAdapter->SetPairingConfirmationIfNeed("00:00:00:00:00:02"));
     HILOGI("classic_adapter_test_031 end");
 }
@@ -776,8 +778,8 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_068, TestSize.Level1)
     HILOGI("classic_adapter_test_068 enter");
     classicAdapter->DiscoveryStateChangedInner(BT_DISCOVERY_STOPPED);
     classicAdapter->DiscoveryStateChangedInner(BT_DISCOVERY_STARTED);
-    int BT_DISCOVERY_INVALID = 2;
-    classicAdapter->DiscoveryStateChangedInner(static_cast<bt_discovery_state_t>(BT_DISCOVERY_INVALID));
+    int btDiscoveryInvalid = 2;
+    classicAdapter->DiscoveryStateChangedInner(static_cast<bt_discovery_state_t>(btDiscoveryInvalid));
     classicAdapter->SendDiscoveryStateChanged(DISCOVERY_STOPED);
     EXPECT_TRUE(classicAdapter->IsBtDiscovering());
     HILOGI("classic_adapter_test_068 end");
@@ -1216,10 +1218,10 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_099, TestSize.Level1)
     remoteDevice->SetBondedFromLocal(true);
 
     bt_status_t status = BT_STATUS_FAIL;
-    STACK::RawAddress bd_addr = ServiceUtil::AddrToStack(device);
+    STACK::RawAddress bdAddr = ServiceUtil::AddrToStack(device);
     bt_bond_state_t state = BT_BOND_STATE_NONE;
 
-    classicAdapter->BondStateChangedInner(status, bd_addr, state);
+    classicAdapter->BondStateChangedInner(status, bdAddr, state);
     EXPECT_TRUE(remoteDevice->IsBondedFromLocal() == false);
     HILOGI("classic_adapter_test_099 end");
 }
@@ -1305,11 +1307,11 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_103, TestSize.Level1)
     HILOGI("classic_adapter_test_103 enter");
     RawAddress device = RawAddress("11:11:22:33:44:55");
     bt_status_t status = BT_STATUS_SUCCESS;
-    STACK::RawAddress bd_addr = ServiceUtil::AddrToStack(device);
+    STACK::RawAddress bdAddr = ServiceUtil::AddrToStack(device);
     bt_bond_state_t state = BT_BOND_STATE_NONE;
     EXPECT_TRUE(classicAdapter != nullptr);
     if (classicAdapter != nullptr) {
-        classicAdapter->NotifyBondStateChanged(status, bd_addr, state);
+        classicAdapter->NotifyBondStateChanged(status, bdAddr, state);
     }
     // wait for the async DeleteDevice task posted to the a2dp ffrt queue to finish,
     // otherwise TearDownTestCase deletes a2dpSrcService_ while the task is running and crashes

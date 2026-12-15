@@ -32,6 +32,8 @@
 #include "thread_util.h"
 #include "btif_gatt.h"
 
+constexpr auto WAIT_1S = std::chrono::seconds(1);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -209,7 +211,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_002, TestSize.Level1
 
     g_btgattCallbacks->server->service_added_cb(0, appId_, std::vector<btgatt_db_element_t>{});
     // Wait for the GATT-thread callback instead of assuming a fixed delay.
-    ASSERT_EQ(addServiceFuture.wait_for(std::chrono::seconds(1)), std::future_status::ready);
+    ASSERT_EQ(addServiceFuture.wait_for(WAIT_1S), std::future_status::ready);
     // Give a possible OnServiceChanged notification time to be observed.
     WaitGattThreadIdle();
 

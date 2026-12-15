@@ -28,6 +28,11 @@
 #include "bluetooth_remote_device.h"
 #include "bluetooth_profile_manager.h"
 
+constexpr auto WAIT_300MS = std::chrono::milliseconds(300);
+constexpr auto WAIT_120MS = std::chrono::milliseconds(120);
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+constexpr auto WAIT_50MS = std::chrono::milliseconds(50);
+
 using namespace testing::ext;
 
 namespace OHOS {
@@ -150,7 +155,7 @@ public:
         }
         // The gatt server profile proxy is registered asynchronously once the Bluetooth
         // system ability is reported as started; wait for that before the cases create servers.
-        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        std::this_thread::sleep_for(WAIT_300MS);
 
         HILOGI("SetUpTestCase end");
     }
@@ -163,7 +168,7 @@ public:
         server = GattServer::CreateInstance(std::static_pointer_cast<GattServerCallback>(callback_));
         // Registration runs through the profile-manager callback; give it a moment to complete so
         // that AddService does not race with the application registration.
-        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        std::this_thread::sleep_for(WAIT_120MS);
     }
     void TearDown()
     {
@@ -199,7 +204,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_RemoveService, TestSize.Level1)
     GattService serviceOne(uuidSerPer, 1, 1, GattServiceType::PRIMARY);
     int result = server->AddService(serviceOne);
     EXPECT_EQ(result, BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     std::list<GattService> &list = server->GetServices();
     int ret = server->RemoveGattService(list.back());
     EXPECT_EQ(ret, 0);
@@ -280,7 +285,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_GetServices_001, TestSize.Level1)
     int ret = server->AddService(serviceOne);
 
     EXPECT_EQ(ret, BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     std::list<GattService> list = server->GetServices();
     EXPECT_EQ((int)list.size(), 1);
 
@@ -304,7 +309,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_GetService_001, TestSize.Level1)
     int ret = server->AddService(serviceOne);
 
     EXPECT_EQ(ret, BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 
     std::optional<GattService> listSecondary = server->GetService(uuidSerPer, false);
     EXPECT_FALSE(listSecondary->IsPrimary());
@@ -370,7 +375,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_GetServices_002, TestSize.Level1)
     int ret = server->AddService(serviceOne);
 
     EXPECT_EQ(ret, BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     std::list<GattService> list;
     ret = server->GetServices(list);
     EXPECT_EQ((int)list.size(), 1);
@@ -395,7 +400,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_GetService_002, TestSize.Level1)
     int ret = server->AddService(serviceOne);
 
     EXPECT_EQ(ret, BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 
     UUID fakeUuid = UUID::FromString("00000000-0000-0000-0000-000000000000");
     GattService service(fakeUuid, GattServiceType::PRIMARY);
@@ -440,7 +445,7 @@ HWTEST_F(GattServerTest, GattServer_ModuleTest_Close, TestSize.Level1)
     int ret = server->AddService(serviceOne);
 
     EXPECT_EQ(ret, BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 
     int result = server->Close();
     EXPECT_EQ(result, 0);

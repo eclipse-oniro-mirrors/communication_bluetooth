@@ -49,14 +49,14 @@ static void WaitBleThreadIdle(void)
 }
 AdapterStateMachine stateMachine;
 
-static std::unique_ptr<BleAdapter> adapter;
+static std::unique_ptr<BleAdapter> g_adapter;
 
 class AdapterStateMachineTest : public testing::Test {
 public:
     static void SetUpTestCase()
     {
         HILOGI("SetUpTestCase start");
-        adapter = std::make_unique<BleAdapter>();
+        g_adapter = std::make_unique<BleAdapter>();
         host_ = &BluetoothHost::GetDefaultHost();
 
         bool isBleEnable = host_->IsBleEnabled();
@@ -73,16 +73,16 @@ public:
     }
     static void TearDownTestCase()
     {
-        adapter.reset();
+        g_adapter.reset();
         host_ = nullptr;
         utility::CloseAllTimer();
     }
     void SetUp()
     {
-        pAdapterTurnOffState = std::make_unique<AdapterTurnOffState>(stateMachine, adapter->GetContext());
-        pAdapterTurningOnState = std::make_unique<AdapterTurningOnState>(stateMachine, adapter->GetContext());
-        pAdapterTurnOnState = std::make_unique<AdapterTurnOnState>(stateMachine, adapter->GetContext());
-        pAdapterTurningOffState = std::make_unique<AdapterTurningOffState>(stateMachine, adapter->GetContext());
+        pAdapterTurnOffState = std::make_unique<AdapterTurnOffState>(stateMachine, g_adapter->GetContext());
+        pAdapterTurningOnState = std::make_unique<AdapterTurningOnState>(stateMachine, g_adapter->GetContext());
+        pAdapterTurnOnState = std::make_unique<AdapterTurnOnState>(stateMachine, g_adapter->GetContext());
+        pAdapterTurningOffState = std::make_unique<AdapterTurningOffState>(stateMachine, g_adapter->GetContext());
     }
     void TearDown()
     {

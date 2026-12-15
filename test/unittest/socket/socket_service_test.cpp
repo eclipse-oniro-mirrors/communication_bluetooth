@@ -293,12 +293,12 @@ HWTEST_F(SocketServiceTest, Socket_Service_UnitTest_UnregisterConnectionObserver
 HWTEST_F(SocketServiceTest, Socket_Service_UnitTest_IsAllowSocketConnect, TestSize.Level1)
 {
     HILOGI("SocketServiceTest::IsAllowSocketConnect starts");
-    const int SOCK_L2CAP_LE = 0x02;
+    const int sockL2capLe = 0x02;
     std::string addr = "11:22:33:44:55:66";
-    bool ret = socketService->IsAllowSocketConnect(SOCK_L2CAP_LE, addr);
+    bool ret = socketService->IsAllowSocketConnect(sockL2capLe, addr);
     EXPECT_TRUE(ret);
-    const int SOCK_RFCOMM = 0x00;
-    ret = socketService->IsAllowSocketConnect(SOCK_RFCOMM, addr);
+    const int sockRfcomm = 0x00;
+    ret = socketService->IsAllowSocketConnect(sockRfcomm, addr);
     EXPECT_TRUE(ret);
     HILOGI("SocketServiceTest::IsAllowSocketConnect ends");
 }

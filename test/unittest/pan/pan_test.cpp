@@ -43,7 +43,7 @@ private:
 
 
 static Bluetooth::Pan *profile_;
-static std::shared_ptr<PanObserverTest> panObserverTest = std::make_shared<PanObserverTest>();
+static std::shared_ptr<PanObserverTest> g_panObserverTest = std::make_shared<PanObserverTest>();
 static BluetoothHost *host_;
 class PanTest : public testing::Test {
 public:
@@ -280,7 +280,7 @@ HWTEST_F(PanTest, PAN_ModuleTest_RegisterObserver_00100, TestSize.Level1)
 {
     HILOGI("PAN_ModuleTest_RegisterObserver_00100 start");
 
-    profile_->RegisterObserver(panObserverTest);
+    profile_->RegisterObserver(g_panObserverTest);
     EXPECT_TRUE(profile_ != nullptr);
     HILOGI("PAN_ModuleTest_RegisterObserver_00100 end");
 }
@@ -294,7 +294,7 @@ HWTEST_F(PanTest, PAN_ModuleTest_DeregisterObserver_00100, TestSize.Level1)
 {
     HILOGI("PAN_ModuleTest_DeregisterObserver_00100 start");
 
-    profile_->DeregisterObserver(panObserverTest);
+    profile_->DeregisterObserver(g_panObserverTest);
     EXPECT_TRUE(profile_ != nullptr);
     HILOGI("PAN_ModuleTest_DeregisterObserver_00100 end");
 }
@@ -310,8 +310,8 @@ HWTEST_F(PanTest, PAN_ModuleTest_OnConnectionStateChanged_00100, TestSize.Level1
 
     BluetoothRemoteDevice device("11:22:33:44:55:66", BT_TRANSPORT_BREDR);
     int state = static_cast<int>(BTConnectState::DISCONNECTED);;
-    panObserverTest->OnConnectionStateChanged(device, state, 0, 0);
-    EXPECT_TRUE(panObserverTest->flag);
+    g_panObserverTest->OnConnectionStateChanged(device, state, 0, 0);
+    EXPECT_TRUE(g_panObserverTest->flag);
 
     HILOGI("PAN_ModuleTest_OnConnectionStateChanged_00100 end");
 }

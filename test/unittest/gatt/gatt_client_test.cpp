@@ -36,6 +36,8 @@
 #include "bluetooth_profile_manager.h"
 #include "bt_def.h"
 
+constexpr auto WAIT_50MS = std::chrono::milliseconds(50);
+
 using namespace testing;
 using namespace testing::ext;
 namespace OHOS {
@@ -236,10 +238,10 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_Connect, TestSize.Level1)
     std::shared_ptr<GattClientCallbackTest> callback_ = std::make_shared<GattClientCallbackTest>();
     EXPECT_EQ(client->Connect(callback_, isAutoConnect, transport), BT_NO_ERROR);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     EXPECT_EQ(client->Connect(callback_, isAutoConnect, transport), BT_NO_ERROR);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     HILOGI("GattClient_UnitTest_Connect end");
 }
 
@@ -259,7 +261,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_Connect_002, TestSize.Level1)
     EXPECT_EQ(client->Connect(callback_, isAutoConnect, transport), BT_NO_ERROR);
     EXPECT_EQ(client->Connect(callback_, isAutoConnect, transport), BT_NO_ERROR);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     HILOGI("GattClient_UnitTest_Connect end");
 }
 
@@ -298,7 +300,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_Disconnect, TestSize.Level1)
     EXPECT_EQ(client->Disconnect(), BT_ERR_INTERNAL_ERROR);
     EXPECT_EQ(client->Connect(callback_, isAutoConnect, transport), BT_NO_ERROR);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     EXPECT_EQ(client->Disconnect(), BT_NO_ERROR);
     HILOGI("GattClient_UnitTest_Disconnect end");
 }
@@ -316,7 +318,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_DiscoverServices, TestSize.Level1)
     std::shared_ptr<GattClientCallbackTest> callback_ = std::make_shared<GattClientCallbackTest>();
     EXPECT_EQ(client->Connect(callback_, isAutoConnect, transport), BT_NO_ERROR);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     EXPECT_EQ(client->DiscoverServices(), BT_ERR_GATT_CONNECT_STATE_ERROR);
     HILOGI("GattClient_UnitTest_DiscoverServices end");
 }
@@ -371,7 +373,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_ReadCharacteristic, TestSize.Level1
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     result = client->ReadCharacteristic(characteristic);
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     callback_->OnCharacteristicReadResult(characteristic, result);
@@ -423,7 +425,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_ReadDescriptor, TestSize.Level1)
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     result = client->ReadDescriptor(descriptor);
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     callback_->OnDescriptorReadResult(descriptor, result);
@@ -459,7 +461,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_RequestBleMtuSize, TestSize.Level1)
     std::shared_ptr<GattClientCallbackTest> callback_ = std::make_shared<GattClientCallbackTest>();
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     result = client->RequestBleMtuSize(mtu);
     EXPECT_EQ(result, BT_ERR_INTERNAL_ERROR);
     callback_->OnMtuUpdate(mtu, result);
@@ -497,7 +499,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_SetNotifyCharacteristic, TestSize.L
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     result = client->SetNotifyCharacteristic(characteristic, enable);
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     callback_->OnSetNotifyCharacteristic(characteristic, result);
@@ -557,7 +559,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_WriteCharacteristic_001, TestSize.L
     result = client->WriteCharacteristic(characteristic);
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
 
     callback_->OnCharacteristicChanged(characteristic);
     callback_->OnCharacteristicWriteResult(characteristic, result);
@@ -599,7 +601,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_WriteDescriptor, TestSize.Level1)
     result = client->WriteDescriptor(descriptor);
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
 
     callback_->OnDescriptorWriteResult(descriptor, result);
     HILOGI("GattClient_UnitTest_WriteDescriptor end");
@@ -634,7 +636,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_RequestConnectionPriority, TestSize
 
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     EXPECT_EQ(client->RequestConnectionPriority(connPriority), BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
 
     connPriority = 0;
@@ -667,7 +669,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_ReadRemoteRssiValue, TestSize.Level
     std::shared_ptr<GattClientCallbackTest> callback_ = std::make_shared<GattClientCallbackTest>();
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     result = client->ReadRemoteRssiValue();
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     callback_->OnReadRemoteRssiValueResult(100, result);
@@ -738,7 +740,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_RequestFastestConn, TestSize.Level1
     std::shared_ptr<GattClientCallbackTest> callback_ = std::make_shared<GattClientCallbackTest>();
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     EXPECT_EQ(client->RequestFastestConn(), BT_NO_ERROR);
     HILOGI("GattClient_UnitTest_RequestFastestConn end");
 }
@@ -764,7 +766,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_WriteCharacteristic_003, TestSize.L
     result = client->WriteCharacteristic(characteristic, true);
     EXPECT_EQ(result, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
 
     callback_->OnCharacteristicChanged(characteristic);
     BluetoothGattRspContext rspContext;
@@ -790,7 +792,7 @@ HWTEST_F(GattClientTest, GattClient_UnitTest_WriteCharacteristic002, TestSize.Le
     EXPECT_EQ(client->WriteCharacteristic(characteristic, value), BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     client->Connect(callback_, isAutoConnect, transport);
     // Allow the async connect/discover callback from the host service to arrive.
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     EXPECT_EQ(client->WriteCharacteristic(characteristic, value), BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
     HILOGI("GattClient_UnitTest_WriteCharacteristic002 end");
 }

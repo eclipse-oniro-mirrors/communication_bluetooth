@@ -32,6 +32,9 @@
 #include "thread_util.h"
 #include "btcommon/timer_manager.h"
 
+constexpr auto WAIT_2S = std::chrono::seconds(2);
+constexpr unsigned int SLEEP_2S = 2;
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -46,7 +49,7 @@ static void WaitMapThreadIdle(void)
     std::promise<void> done;
     auto future = done.get_future();
     DoInMapThread([&done]() { done.set_value(); });
-    if (future.wait_for(std::chrono::seconds(2)) != std::future_status::ready) {
+    if (future.wait_for(WAIT_2S) != std::future_status::ready) {
         HILOGE("WaitMapThreadIdle timeout");
     }
 }
@@ -458,7 +461,7 @@ HWTEST_F(MapMseServiceTest, MapMseServiceTest_UnitTest_RejectConnection_001, Tes
         maxRxPacketSize, transportType, deviceAddress);
     mapMseService->socketDevice_ = socketDevice;
     mapMseService->RejectConnection();
-    sleep(2);
+    sleep(SLEEP_2S);
     EXPECT_TRUE(mapMseService->obexRejectServerSession_ == nullptr);
     HILOGI("MapMseServiceTest_UnitTest_RejectConnection_001 end");
 }

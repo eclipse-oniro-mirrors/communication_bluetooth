@@ -36,6 +36,11 @@
 #include "bluetooth_errorcode.h"
 #include "btif_gatt.h"
 
+constexpr auto WAIT_1MS = std::chrono::milliseconds(1);
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+constexpr auto WAIT_1000MS = std::chrono::milliseconds(1000);
+constexpr auto WAIT_150MS = std::chrono::milliseconds(150);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -136,7 +141,7 @@ void GattClientServiceTest::SetUpTestSuite(void)
 
     gattClientService_->Enable();
     // Wait for started
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     ASSERT_NE(g_btgattCallbacks, nullptr);
 
     // Register application, appId is 1.
@@ -170,7 +175,7 @@ void GattClientServiceTest::TearDownTestSuite(void)
     WaitGattThreadIdle();
     host_ = nullptr;
     utility::CloseAllTimer();
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 }
 
 void GattClientServiceTest::SetUp()
@@ -203,7 +208,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_timeout_001, TestSize.Level1)
     int ret = gattClientService_->RegisterApplication(callback_, addr, 0);
     EXPECT_EQ(ret, GattStatus::GATT_FAILURE);
     // 等待回调上报，避免对象生命周期问题
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     HILOGI("gatt_client_timeout_001 end");
 }
 /**
@@ -218,7 +223,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_timeout_002, TestSize.Level1)
         // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::DISABLED);
     int ret = gattClientService_->RegisterApplication(callback_, addr, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     EXPECT_EQ(ret, GattStatus::GATT_FAILURE);
     // Enable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ENABLED);
@@ -246,7 +251,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_timeout_003, TestSize.Level1)
     int ret = gattClientService_->RegisterSharedApplication(callback_, DUMMY_ADDRESS, 0);
     EXPECT_EQ(ret, GattStatus::GATT_FAILURE);
     // 等待回调上报，避免对象生命周期问题
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     HILOGI("gatt_client_timeout_003 end");
 }
 /**
@@ -260,7 +265,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_timeout_004, TestSize.Level1)
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::DISABLED);
     int ret = gattClientService_->RegisterSharedApplication(callback_, DUMMY_ADDRESS, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     EXPECT_EQ(ret, GattStatus::GATT_FAILURE);
     // Enable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ENABLED);
@@ -400,7 +405,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_001, TestS
         }));
     callback_ = std::make_shared<GattClientCallbackMock>();
     gattClientService_->RegisterSharedApplication(callback_, DUMMY_ADDRESS, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     HILOGI("gatt_client_RegisterSharedApplication_001 end");
 }
 
@@ -912,7 +917,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_001, TestSize.Le
         }
     );
     int ret = gattClientService_->RegisterApplication(callback_, DUMMY_ADDRESS, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     EXPECT_EQ(ret, GattStatus::GATT_FAILURE);
     HILOGI("gatt_client_RegisterApplication_001 end");
 }
@@ -936,7 +941,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_002, TestSize.Le
         }
     );
     int ret = gattClientService_->RegisterApplication(callback_, DUMMY_ADDRESS, 1);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     EXPECT_NE(ret, BT_STATUS_SUCCESS);
     HILOGI("gatt_client_RegisterApplication_002 end");
 }
@@ -978,7 +983,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterApplication_004, TestSize.Le
     gattClientService_->Disable();
     RawAddress addr("22:33:44:55:66:77");
     int ret = gattClientService_->RegisterApplication(callback_, addr, 1);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     EXPECT_NE(ret, GattStatus::GATT_SUCCESS);
     // Restore the enabled state: the following cases expect RegisterClient to be invoked again.
     gattClientService_->Enable();
@@ -1008,7 +1013,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_002, TestS
     int ret = gattClientService_->RegisterSharedApplication(callback_, DUMMY_ADDRESS, 1);
     EXPECT_NE(ret, BT_STATUS_SUCCESS);
     // 等待回调上报，避免对象生命周期问题
-    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+    std::this_thread::sleep_for(WAIT_1000MS);
     HILOGI("gatt_client_RegisterSharedApplication_002 end");
 }
 
@@ -1035,7 +1040,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_003, TestS
     int ret = gattClientService_->RegisterSharedApplication(callback_, addr, 1);
     EXPECT_NE(ret, BT_STATUS_SUCCESS);
     // 等待回调上报，避免对象生命周期问题
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     HILOGI("gatt_client_RegisterSharedApplication_003 end");
 }
 
@@ -1059,7 +1064,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_004, TestS
         }
     );
     int ret = gattClientService_->RegisterSharedApplication(callback_, addr, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+    std::this_thread::sleep_for(WAIT_1000MS);
     EXPECT_NE(ret, BT_STATUS_SUCCESS);
     HILOGI("gatt_client_RegisterSharedApplication_004 end");
 }
@@ -1077,7 +1082,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_005, TestS
     gattClientService_->Disable();
     RawAddress addr("22:33:44:55:66:77");
     int ret = gattClientService_->RegisterSharedApplication(callback_, addr, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     EXPECT_NE(ret, GattStatus::GATT_SUCCESS);
     // Restore the enabled state for the remaining cases.
     gattClientService_->Enable();
@@ -1104,7 +1109,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_006, TestS
             // Let RegisterSharedApplication enqueue its registration before the client callback is
             // reported; otherwise the callback can be handled before the waiter is installed and the
             // call times out with GATT_FAILURE.
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            std::this_thread::sleep_for(WAIT_100MS);
             g_btgattCallbacks->client->register_client_cb(0, clientIf, uuid);
         }
     );
@@ -1113,12 +1118,12 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_006, TestS
     auto future1 = std::async(
         std::launch::async,
         [clientIf1, uuid1]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            std::this_thread::sleep_for(WAIT_150MS);
             g_btgattCallbacks->client->register_client_cb(0, clientIf1, uuid1);
         }
     );
     int ret = gattClientService_->RegisterSharedApplication(callback_, addr, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+    std::this_thread::sleep_for(WAIT_1000MS);
     EXPECT_NE(ret, GATT_FAILURE);
     HILOGI("gatt_client_RegisterSharedApplication_006 end");
 }

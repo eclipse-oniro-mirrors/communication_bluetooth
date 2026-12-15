@@ -32,6 +32,8 @@
 #include "remote_device_properties.h"
 #include "bluetooth_audio_framework_adapter.h"
 #include "btcommon/timer_manager.h"
+
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
 #ifdef MULTI_A2DP_ENABLED
 #include "multi_a2dp_manager.h"
 #endif
@@ -62,7 +64,7 @@ public:
     {
         HILOGI("SetUpTestCase start");
         host_ = &BluetoothHost::GetDefaultHost();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
 
         bool isBrEnable = host_->IsBrEnabled();
         HILOGI("isBrEnable = %{public}d", isBrEnable);
@@ -80,7 +82,7 @@ public:
     {
         g_volumeInterface.Cleanup();
         BluetoothAudioFrameworkAdapter::GetInstance().UnregisterAudioFrameworkAdapterListener();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
         utility::CloseAllTimer();
     }
     void SetUp()

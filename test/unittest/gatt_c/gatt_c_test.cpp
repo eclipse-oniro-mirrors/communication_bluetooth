@@ -27,6 +27,9 @@
 #include "bluetooth_errorcode.h"
 #include "bluetooth_log.h"
 
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+constexpr auto WAIT_50MS = std::chrono::milliseconds(50);
+
 using namespace testing::ext;
 
 namespace OHOS {
@@ -283,17 +286,17 @@ HWTEST_F(GattCTest, GattCTest_BleStartAdvEx_001, TestSize.Level1)
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
     EXPECT_GE(advId, 0);
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     BleDisableAdvEx(advId);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
     BleEnableAdvEx(advId);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
 
     data.advData = advDataChanged;
     data.advDataLen = sizeof(advDataChanged) / sizeof(uint8_t);
     ret = BleSetAdvData(advId, data);
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    std::this_thread::sleep_for(WAIT_50MS);
 
     ret = BleStopAdv(advId);
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
@@ -322,10 +325,10 @@ HWTEST_F(GattCTest, GattCTest_BleStartAdvEx_002, TestSize.Level1)
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
     EXPECT_GE(advId, 0);
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     ret = BleStopAdv(advId);
     EXPECT_EQ(ret, OHOS_BT_STATUS_SUCCESS);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 
     ret = BleDisableAdvEx(advId);
     EXPECT_EQ(ret, OHOS_BT_STATUS_FAIL);

@@ -33,6 +33,8 @@
 #include "bluetooth_channel_rssi_manager.h"
 #include "btif_gatt.h"
 
+constexpr auto WAIT_50MS = std::chrono::milliseconds(50);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -175,7 +177,7 @@ static void WaitBleThreadIdle(void)
     EXPECT_EQ(future.wait_for(BLE_THREAD_WAIT), std::future_status::ready);
 }
 static Bluetooth::BluetoothHost *host_;
-static std::unique_ptr<BleCentralManagerImpl> bleCentralManagerImpl;
+static std::unique_ptr<BleCentralManagerImpl> g_bleCentralManagerImpl;
 static BleCentralManagerCallbackTest g_bleCentralManagerCallbackTest;
 class BleCentralManagerImplTest : public testing::Test {
 public:
@@ -197,7 +199,7 @@ void BleCentralManagerImplTest::SetUpTestSuite(void)
 {
     HILOGI("SetUpTestCase start");
     host_ = &Bluetooth::BluetoothHost::GetDefaultHost();
-    bleCentralManagerImpl = std::make_unique<BleCentralManagerImpl>(g_bleCentralManagerCallbackTest);
+    g_bleCentralManagerImpl = std::make_unique<BleCentralManagerImpl>(g_bleCentralManagerCallbackTest);
 
     bool isBleEnable = host_->IsBleEnabled();
     bool isBrEnable = host_->IsBrEnabled();
@@ -216,7 +218,7 @@ void BleCentralManagerImplTest::TearDownTestSuite(void)
 {
     WaitBleThreadIdle();
     host_ = nullptr;
-    bleCentralManagerImpl = nullptr;
+    g_bleCentralManagerImpl = nullptr;
 }
 
 void BleCentralManagerImplTest::SetUp()
@@ -241,9 +243,9 @@ void BleCentralManagerImplTest::TearDown()
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_Start_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_Start_001 start");
-    bleCentralManagerImpl->Start();
-    bleCentralManagerImpl->Start();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->Start();
+    g_bleCentralManagerImpl->Start();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_Start_001 end");
 }
 
@@ -256,8 +258,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetScanParametersCallback
 {
     HILOGI("ble_centralManager_SetScanParametersCallback_001 start");
     uint8_t status = 0;
-    bleCentralManagerImpl->SetScanParametersCallback(status);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetScanParametersCallback(status);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetScanParametersCallback_001 end");
 }
 
@@ -272,8 +274,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetScanParametersCallback
     uint8_t status = 1;
     // Dsiable ble thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::DISABLED);
-    bleCentralManagerImpl->SetScanParametersCallback(status);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetScanParametersCallback(status);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetScanParametersCallback_002 end");
 }
 
@@ -289,8 +291,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetScanParameters_001, Te
     uint16_t windowMSecs = 0;
     bool legacy = false;
     int phy = 0;
-    bleCentralManagerImpl->SetScanParameters(intervalMSecs, windowMSecs, legacy, phy);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetScanParameters(intervalMSecs, windowMSecs, legacy, phy);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetScanParameters_001 end");
 }
 
@@ -306,8 +308,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_001, TestSize.L
     setting.SetCallbackType(4);
     setting.SetMatchTrackAdvType(1);
     setting.SetMatchMode(2);
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_001 end");
 }
 
@@ -321,8 +323,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_002, TestSize.L
     HILOGI("ble_centralManager_StartScan_002 start");
     BleScanSettingsImpl setting;
     setting.SetPhy(4);
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_002 end");
 }
 
@@ -336,8 +338,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_003, TestSize.L
     HILOGI("ble_centralManager_StartScan_003 start");
     BleScanSettingsImpl setting;
     setting.SetPhy(255);
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_003 end");
 }
 
@@ -351,8 +353,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_004, TestSize.L
     HILOGI("ble_centralManager_StartScan_004 start");
     BleScanSettingsImpl setting;
     setting.SetPhy(1);
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_004 end");
 }
 
@@ -366,8 +368,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_005, TestSize.L
     HILOGI("ble_centralManager_StartScan_005 start");
     BleScanSettingsImpl setting;
     setting.SetPhy(2);
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_005 end");
 }
 
@@ -381,8 +383,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_006, TestSize.L
     HILOGI("ble_centralManager_StartScan_006 start");
     BleScanSettingsImpl setting;
     setting.SetPhy(3);
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_006 end");
 }
 
@@ -394,11 +396,11 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_006, TestSize.L
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_008, TestSize.Level1)
 {
     HILOGI("ble_centralManager_StartScan_008 start");
-    bleCentralManagerImpl->Start();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    g_bleCentralManagerImpl->Start();
+    std::this_thread::sleep_for(WAIT_50MS);
     BleScanSettingsImpl setting;
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_008 end");
 }
 
@@ -410,18 +412,18 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_008, TestSize.L
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_009, TestSize.Level1)
 {
     HILOGI("ble_centralManager_StartScan_009 start");
-    bleCentralManagerImpl->Start();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    g_bleCentralManagerImpl->Start();
+    std::this_thread::sleep_for(WAIT_50MS);
     BleScanSettingsImpl setting;
     setting.SetScanMode(0);
-    bleCentralManagerImpl->StartScan(setting);
+    g_bleCentralManagerImpl->StartScan(setting);
     setting.SetScanMode(8);
-    bleCentralManagerImpl->StartScan(setting);
+    g_bleCentralManagerImpl->StartScan(setting);
     int scanMode = SCAN_MODE_LOW_POWER;
     uint16_t outScanWindow = BLE_SCAN_MODE_LOW_POWER_INTERVAL_MS;
     uint16_t outScanInterval = BLE_SCAN_MODE_LOW_POWER_WINDOW_MS;
     ConvertBleScanMode(scanMode, outScanWindow, outScanInterval);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_009 end");
 }
 
@@ -433,14 +435,14 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_009, TestSize.L
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_010, TestSize.Level1)
 {
     HILOGI("ble_centralManager_StartScan_010 start");
-    bleCentralManagerImpl->Start();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    g_bleCentralManagerImpl->Start();
+    std::this_thread::sleep_for(WAIT_50MS);
     BleScanSettingsImpl setting;
     setting.SetScanMode(10);
-    bleCentralManagerImpl->StartScan(setting);
+    g_bleCentralManagerImpl->StartScan(setting);
     setting.SetScanMode(11);
-    bleCentralManagerImpl->StartScan(setting);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->StartScan(setting);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_StartScan_010 end");
 }
 
@@ -452,8 +454,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StartScan_010, TestSize.L
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScan_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_StopScan_001 start");
-    bleCentralManagerImpl->StopScan();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
+    g_bleCentralManagerImpl->StopScan();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
     HILOGI("ble_centralManager_StopScan_001 end");
 }
 
@@ -465,12 +467,12 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScan_001, TestSize.Le
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScan_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_StopScan_002 start");
-    bleCentralManagerImpl->Start();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    bleCentralManagerImpl->StopScan();
-    bleCentralManagerImpl->btifBleScanner_ = nullptr;
-    bleCentralManagerImpl->StopScan();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
+    g_bleCentralManagerImpl->Start();
+    std::this_thread::sleep_for(WAIT_50MS);
+    g_bleCentralManagerImpl->StopScan();
+    g_bleCentralManagerImpl->btifBleScanner_ = nullptr;
+    g_bleCentralManagerImpl->StopScan();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
     HILOGI("ble_centralManager_StopScan_002 end");
 }
 
@@ -482,8 +484,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScan_002, TestSize.Le
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScanWithDisabling_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_StopScanWithDisabling_001 start");
-    bleCentralManagerImpl->StopScanWithDisabling();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
+    g_bleCentralManagerImpl->StopScanWithDisabling();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
     HILOGI("ble_centralManager_StopScanWithDisabling_001 end");
 }
 
@@ -495,10 +497,10 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScanWithDisabling_001
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScanWithDisabling_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_StopScanWithDisabling_002 start");
-    bleCentralManagerImpl->Start();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    bleCentralManagerImpl->StopScanWithDisabling();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
+    g_bleCentralManagerImpl->Start();
+    std::this_thread::sleep_for(WAIT_50MS);
+    g_bleCentralManagerImpl->StopScanWithDisabling();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_NOT_STARTED);
     HILOGI("ble_centralManager_StopScanWithDisabling_002 end");
 }
 
@@ -510,11 +512,11 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_StopScanWithDisabling_002
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_DeregisterCallbackToGap_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_DeregisterCallbackToGap_001 start");
-    bleCentralManagerImpl->DeregisterCallbackToGap();
-    bleCentralManagerImpl->Start();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    bleCentralManagerImpl->DeregisterCallbackToGap();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->DeregisterCallbackToGap();
+    g_bleCentralManagerImpl->Start();
+    std::this_thread::sleep_for(WAIT_50MS);
+    g_bleCentralManagerImpl->DeregisterCallbackToGap();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_DeregisterCallbackToGap_001 end");
 }
 
@@ -529,8 +531,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ConfigScanFilter_001, Tes
     int32_t scannerId = 1;
     BleScanSettingsImpl settings;
     std::vector<BleScanFilterImpl> filters;
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_ConfigScanFilter_001 end");
 }
 
@@ -547,10 +549,10 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ConfigScanFilter_002, Tes
     BleScanFilterImpl filter;
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
     settings.SetCallbackType(6);
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_ConfigScanFilter_002 end");
 }
 
@@ -567,8 +569,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ConfigScanFilter_003, Tes
     BleScanFilterImpl filter;
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_ConfigScanFilter_003 end");
 }
 
@@ -591,8 +593,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ConfigScanFilter_004, Tes
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter1);
     filters.push_back(filter2);
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_ConfigScanFilter_004 end");
 }
 
@@ -606,8 +608,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_RemoveScanFilter_001, Tes
     HILOGI("ble_centralManager_RemoveScanFilter_001 start");
     std::vector<BleScanFilterImpl> filters;
     BleScanSettingsImpl settings;
-    bleCentralManagerImpl->RemoveScanFilter(1, settings, filters.size());
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->RemoveScanFilter(1, settings, filters.size());
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_RemoveScanFilter_001 end");
 }
 
@@ -624,9 +626,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_RemoveScanFilter_002, Tes
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
     BleScanSettingsImpl settings;
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
-    bleCentralManagerImpl->RemoveScanFilter(scannerId, settings, filters.size());
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    g_bleCentralManagerImpl->RemoveScanFilter(scannerId, settings, filters.size());
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_RemoveScanFilter_002 end");
 }
 
@@ -638,8 +640,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_RemoveScanFilter_002, Tes
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AllocScannerId_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_AllocScannerId_001 start");
-    bleCentralManagerImpl->AllocScannerId();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->AllocScannerId();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_AllocScannerId_001 end");
 }
 
@@ -651,9 +653,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AllocScannerId_001, TestS
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AllocScannerId_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_AllocScannerId_002 start");
-    bleCentralManagerImpl->AllocScannerId();
-    bleCentralManagerImpl->AllocScannerId();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->AllocScannerId();
+    g_bleCentralManagerImpl->AllocScannerId();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_AllocScannerId_002 end");
 }
 
@@ -665,8 +667,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AllocScannerId_002, TestS
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ClearScannerId_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_ClearScannerId_001 start");
-    bleCentralManagerImpl->ClearScannerId();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->ClearScannerId();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_ClearScannerId_001 end");
 }
 
@@ -683,8 +685,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetLpDeviceAdvParam_001, 
     int window = 1;
     int interval = 1;
     int advHandle = 1;
-    bleCentralManagerImpl->SetLpDeviceAdvParam(duration, maxExtAdvEvents, window, interval, advHandle);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetLpDeviceAdvParam(duration, maxExtAdvEvents, window, interval, advHandle);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetLpDeviceAdvParam_001 end");
 }
 
@@ -698,8 +700,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetScanReportChannelToLpD
     HILOGI("ble_centralManager_SetScanReportChannelToLpDevice_001 start");
     int32_t scannerId = 1;
     bool enable = false;
-    bleCentralManagerImpl->SetScanReportChannelToLpDevice(scannerId, enable);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetScanReportChannelToLpDevice(scannerId, enable);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetScanReportChannelToLpDevice_001 end");
 }
 
@@ -713,8 +715,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendParamsToLpDevice_001,
     HILOGI("ble_centralManager_SendParamsToLpDevice_001 start");
     std::vector<uint8_t> dataValue;
     int32_t type = 1;
-    bleCentralManagerImpl->SendParamsToLpDevice(dataValue, type);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendParamsToLpDevice(dataValue, type);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendParamsToLpDevice_001 end");
 }
 
@@ -726,7 +728,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendParamsToLpDevice_001,
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_IsLpDeviceAvailable_001 start");
-    EXPECT_FALSE(bleCentralManagerImpl->IsLpDeviceAvailable());
+    EXPECT_FALSE(g_bleCentralManagerImpl->IsLpDeviceAvailable());
     HILOGI("ble_centralManager_IsLpDeviceAvailable_001 end");
 }
 
@@ -739,8 +741,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanStatusToLpDevic
 {
     HILOGI("ble_centralManager_NotifyScanStatusToLpDevice_001 start");
     bool isStart = false;
-    bleCentralManagerImpl->NotifyScanStatusToLpDevice(isStart);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->NotifyScanStatusToLpDevice(isStart);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanStatusToLpDevice_001 end");
 }
 
@@ -753,9 +755,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanStatusToLpDevic
 {
     HILOGI("ble_centralManager_NotifyScanStatusToLpDevice_002 start");
     bool isStart = false;
-    bleCentralManagerImpl->EnableSyncDataToLpDevice();
-    bleCentralManagerImpl->NotifyScanStatusToLpDevice(isStart);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->EnableSyncDataToLpDevice();
+    g_bleCentralManagerImpl->NotifyScanStatusToLpDevice(isStart);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanStatusToLpDevice_002 end");
 }
 
@@ -768,9 +770,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanStatusToLpDevic
 {
     HILOGI("ble_centralManager_NotifyScanStatusToLpDevice_003 start");
     bool isStart = true;
-    bleCentralManagerImpl->EnableSyncDataToLpDevice();
-    bleCentralManagerImpl->NotifyScanStatusToLpDevice(isStart);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->EnableSyncDataToLpDevice();
+    g_bleCentralManagerImpl->NotifyScanStatusToLpDevice(isStart);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanStatusToLpDevice_003 end");
 }
 
@@ -784,8 +786,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanParamsToLpDevic
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_001 start");
     uint32_t scanWindow = 0;
     uint32_t scanInterval = 0;
-    bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_001 end");
 }
 
@@ -799,9 +801,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanParamsToLpDevic
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_002 start");
     uint32_t scanWindow = 0;
     uint32_t scanInterval = 0;
-    bleCentralManagerImpl->EnableSyncDataToLpDevice();
-    bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->EnableSyncDataToLpDevice();
+    g_bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_002 end");
 }
 
@@ -815,9 +817,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanParamsToLpDevic
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_003 start");
     uint32_t scanWindow = 1;
     uint32_t scanInterval = 0;
-    bleCentralManagerImpl->EnableSyncDataToLpDevice();
-    bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->EnableSyncDataToLpDevice();
+    g_bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_003 end");
 }
 
@@ -831,9 +833,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanParamsToLpDevic
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_004 start");
     uint32_t scanWindow = 1;
     uint32_t scanInterval = 1;
-    bleCentralManagerImpl->EnableSyncDataToLpDevice();
-    bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->EnableSyncDataToLpDevice();
+    g_bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_004 end");
 }
 
@@ -847,9 +849,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanParamsToLpDevic
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_005 start");
     uint32_t scanWindow = 0;
     uint32_t scanInterval = 1;
-    bleCentralManagerImpl->EnableSyncDataToLpDevice();
-    bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->EnableSyncDataToLpDevice();
+    g_bleCentralManagerImpl->NotifyScanParamsToLpDevice(scanWindow, scanInterval);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_NotifyScanParamsToLpDevice_005 end");
 }
 
@@ -861,8 +863,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_NotifyScanParamsToLpDevic
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetLpDeviceAdvHandle_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_GetLpDeviceAdvHandle_001 start");
-    bleCentralManagerImpl->GetLpDeviceAdvHandle();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->GetLpDeviceAdvHandle();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_GetLpDeviceAdvHandle_001 end");
 }
 
@@ -876,8 +878,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetLpDeviceParam_001, Tes
     HILOGI("ble_centralManager_SetLpDeviceParam_001 start");
     FilterIdxInfo filterIdx;
     BleLpDeviceParamSetImpl paramImpl;
-    bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetLpDeviceParam_001 end");
 }
 
@@ -893,8 +895,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvHandleDataToLpDevi
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.advHandle = -100;
-    bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvHandleDataToLpDevice_001 end");
 }
 
@@ -910,8 +912,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvHandleDataToLpDevi
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.advHandle = 0;
-    bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvHandleDataToLpDevice_002 end");
 }
 
@@ -927,8 +929,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendScanDataToLpDevice_00
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 0;
-    bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendScanDataToLpDevice_001 end");
 }
 
@@ -944,8 +946,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendScanDataToLpDevice_00
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 1;
-    bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendScanDataToLpDevice_002 end");
 }
 
@@ -961,8 +963,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendScanDataToLpDevice_00
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 2;
-    bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendScanDataToLpDevice_003 end");
 }
 
@@ -978,8 +980,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendScanDataToLpDevice_00
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 3;
-    bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendScanDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendScanDataToLpDevice_004 end");
 }
 
@@ -1042,8 +1044,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendScanDataToLpDevice_00
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.scanFliterImpls = scanFliterImpls;
     paramImpl.fieldValidFlagBit = 3;
-    bleCentralManagerImpl->SendScanDataToLpDevice(1, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendScanDataToLpDevice(1, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendScanDataToLpDevice_005 end");
 }
 
@@ -1059,8 +1061,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvertiserDataToLpDev
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 0;
-    bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvertiserDataToLpDevice_001 end");
 }
 
@@ -1076,8 +1078,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvertiserDataToLpDev
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 4;
-    bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvertiserDataToLpDevice_002 end");
 }
 
@@ -1093,8 +1095,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvertiserDataToLpDev
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 8;
-    bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvertiserDataToLpDevice_003 end");
 }
 
@@ -1115,8 +1117,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvertiserDataToLpDev
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.advSettingsImpl = settings;
     paramImpl.fieldValidFlagBit = 12;
-    bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvertiserDataToLpDevice_004 end");
 }
 
@@ -1133,12 +1135,12 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_UpdateScanFilter_001, Tes
     BleScanFilterImpl filter;
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
-    ret = bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 0);
+    ret = g_bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 0);
     EXPECT_EQ(ret, Bluetooth::BT_ERR_INTERNAL_ERROR);
-    ret = bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 1);
-    ret = bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 3);
-    ret = bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 2);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    ret = g_bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 1);
+    ret = g_bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 3);
+    ret = g_bleCentralManagerImpl->UpdateScanFilter(0, settings, filters, 2);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_UpdateScanFilter_001 end");
 }
 
@@ -1159,8 +1161,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvertiserDataToLpDev
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.advSettingsImpl = settings;
     paramImpl.fieldValidFlagBit = 12;
-    bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvertiserDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvertiserDataToLpDevice_005 end");
 }
 
@@ -1173,8 +1175,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_RemoveLpDeviceParam_001, 
 {
     HILOGI("ble_centralManager_RemoveLpDeviceParam_001 start");
     FilterIdxInfo filterIdx;
-    bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_RemoveLpDeviceParam_001 end");
 }
 
@@ -1188,10 +1190,10 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_FindShFilterIdx_001, Test
     HILOGI("ble_centralManager_FindShFilterIdx_001 start");
     FilterIdxInfo info;
     info.pid = 1;
-    bleCentralManagerImpl->shFilterIndexMap.insert(std::make_pair(3, info));
+    g_bleCentralManagerImpl->shFilterIndexMap.insert(std::make_pair(3, info));
     FilterIdxInfo info1;
-    bleCentralManagerImpl->FindShFilterIdx(info1);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->FindShFilterIdx(info1);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_FindShFilterIdx_001 end");
 }
 
@@ -1204,8 +1206,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetShFilterIdx_001, TestS
 {
     HILOGI("ble_centralManager_GetShFilterIdx_001 start");
     uint8_t idx = 1;
-    bleCentralManagerImpl->GetShFilterIdx(idx);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->GetShFilterIdx(idx);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_GetShFilterIdx_001 end");
 }
 
@@ -1223,8 +1225,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetLpDeviceAdvParam_002, 
     int window = 1;
     int interval = 1;
     int advHandle = 1;
-    bleCentralManagerImpl->SetLpDeviceAdvParam(duration, maxExtAdvEvents, window, interval, advHandle);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetLpDeviceAdvParam(duration, maxExtAdvEvents, window, interval, advHandle);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetLpDeviceAdvParam_002 end");
 }
 
@@ -1236,7 +1238,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetLpDeviceAdvParam_002, 
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetScanReportChannelToLpDevice_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_SetScanReportChannelToLpDevice_002 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     int32_t scannerId = 1;
     bool enable = false;
@@ -1244,11 +1246,11 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetScanReportChannelToLpD
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
     BleScanSettingsImpl settings;
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
-    bleCentralManagerImpl->SetScanReportChannelToLpDevice(scannerId, enable);
-    bleCentralManagerImpl->SetScanReportChannelToLpDevice(0, enable);
-    bleCentralManagerImpl->SetScanReportChannelToLpDevice(0, true);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    g_bleCentralManagerImpl->SetScanReportChannelToLpDevice(scannerId, enable);
+    g_bleCentralManagerImpl->SetScanReportChannelToLpDevice(0, enable);
+    g_bleCentralManagerImpl->SetScanReportChannelToLpDevice(0, true);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetScanReportChannelToLpDevice_002 end");
 }
 
@@ -1260,12 +1262,12 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetScanReportChannelToLpD
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendParamsToLpDevice_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_SendParamsToLpDevice_002 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     std::vector<uint8_t> dataValue;
     int32_t type = 1;
-    bleCentralManagerImpl->SendParamsToLpDevice(dataValue, type);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendParamsToLpDevice(dataValue, type);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendParamsToLpDevice_002 end");
 }
 
@@ -1277,9 +1279,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendParamsToLpDevice_002,
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_IsLpDeviceAvailable_002 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
-    EXPECT_TRUE(bleCentralManagerImpl->IsLpDeviceAvailable());
+    EXPECT_TRUE(g_bleCentralManagerImpl->IsLpDeviceAvailable());
     HILOGI("ble_centralManager_IsLpDeviceAvailable_002 end");
 }
 /**
@@ -1290,9 +1292,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_002, 
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_003, TestSize.Level1)
 {
     HILOGI("ble_centralManager_IsLpDeviceAvailable_003 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface1);
-    EXPECT_FALSE(bleCentralManagerImpl->IsLpDeviceAvailable());
+    EXPECT_FALSE(g_bleCentralManagerImpl->IsLpDeviceAvailable());
     HILOGI("ble_centralManager_IsLpDeviceAvailable_003 end");
 }
 
@@ -1304,10 +1306,10 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_003, 
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetLpDeviceAdvHandle_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_GetLpDeviceAdvHandle_002 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
-    bleCentralManagerImpl->GetLpDeviceAdvHandle();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->GetLpDeviceAdvHandle();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_GetLpDeviceAdvHandle_002 end");
 }
 
@@ -1319,10 +1321,10 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetLpDeviceAdvHandle_002,
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetLpDeviceAdvHandle_003, TestSize.Level1)
 {
     HILOGI("ble_centralManager_GetLpDeviceAdvHandle_003 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface1);
-    bleCentralManagerImpl->GetLpDeviceAdvHandle();
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->GetLpDeviceAdvHandle();
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_GetLpDeviceAdvHandle_003 end");
 }
 
@@ -1334,17 +1336,17 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetLpDeviceAdvHandle_003,
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_RemoveLpDeviceParam_002, TestSize.Level1)
 {
     HILOGI("ble_centralManager_RemoveLpDeviceParam_002 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     Uuid uuid;
     FilterIdxInfo filterIdx;
-    bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx);
-    bleCentralManagerImpl->AddShFilterIdx(filterIdx);
-    bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx);
+    g_bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx);
+    g_bleCentralManagerImpl->AddShFilterIdx(filterIdx);
+    g_bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx);
     FilterIdxInfo filterIdx1(1, 1, uuid);
-    bleCentralManagerImpl->AddShFilterIdx(filterIdx1);
-    bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx1);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->AddShFilterIdx(filterIdx1);
+    g_bleCentralManagerImpl->RemoveLpDeviceParam(filterIdx1);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_RemoveLpDeviceParam_002 end");
 }
 
@@ -1358,17 +1360,17 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetLpDeviceParam_002, Tes
     HILOGI("ble_centralManager_SetLpDeviceParam_002 start");
     FilterIdxInfo filterIdx;
     BleLpDeviceParamSetImpl paramImpl;
-    bleCentralManagerImpl->AddShFilterIdx(filterIdx);
-    bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
+    g_bleCentralManagerImpl->AddShFilterIdx(filterIdx);
+    g_bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
     FilterIdxInfo info;
     info.pid = 1;
-    bleCentralManagerImpl->shFilterIndexMap.clear();
-    bleCentralManagerImpl->shFilterIndexMap.insert(std::make_pair(0, info));
-    bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
-    bleCentralManagerImpl->shFilterIndexMap.clear();
+    g_bleCentralManagerImpl->shFilterIndexMap.clear();
+    g_bleCentralManagerImpl->shFilterIndexMap.insert(std::make_pair(0, info));
+    g_bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
+    g_bleCentralManagerImpl->shFilterIndexMap.clear();
     BleCentralManagerImpl::ShFilterIdx::GetInstance()->currentIndex_ = 101;
-    bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetLpDeviceParam_002 end");
 }
 
@@ -1384,9 +1386,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AddShFilterIdx_001, TestS
     BleCentralManagerImpl::ShFilterIdx* filterIndex = BleCentralManagerImpl::ShFilterIdx::GetInstance();
     filterIndex->Release(1);
     filterIndex->Clear();
-    bleCentralManagerImpl->AddShFilterIdx(filterIdx);
+    g_bleCentralManagerImpl->AddShFilterIdx(filterIdx);
     filterIndex->Clear();
-    bleCentralManagerImpl->AddShFilterIdx(filterIdx);
+    g_bleCentralManagerImpl->AddShFilterIdx(filterIdx);
     for (int i = 0; i < 40; i++) {
         filterIndex->GetOne();
     }
@@ -1394,8 +1396,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AddShFilterIdx_001, TestS
         filterIndex->GetOne();
     }
     BleLpDeviceParamSetImpl paramImpl;
-    bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_AddShFilterIdx_001 end");
 }
 
@@ -1407,15 +1409,15 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AddShFilterIdx_001, TestS
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvHandleDataToLpDevice_003, TestSize.Level1)
 {
     HILOGI("ble_centralManager_SendAdvHandleDataToLpDevice_003 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface1);
     uint8_t idx = 1;
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 0;
     paramImpl.advHandle = -100;
-    bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvHandleDataToLpDevice_003 end");
 }
 
@@ -1427,15 +1429,15 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvHandleDataToLpDevi
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvHandleDataToLpDevice_004, TestSize.Level1)
 {
     HILOGI("ble_centralManager_SendAdvHandleDataToLpDevice_004 start");
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface1);
     uint8_t idx = 1;
     Uuid uuid;
     BleLpDeviceParamSetImpl paramImpl;
     paramImpl.fieldValidFlagBit = 4;
     paramImpl.advHandle = -100;
-    bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SendAdvHandleDataToLpDevice(idx, uuid, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SendAdvHandleDataToLpDevice_004 end");
 }
 
@@ -1447,7 +1449,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendAdvHandleDataToLpDevi
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ScanResultCallback_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_ScanResultCallback_001 start");
-    bleCentralManagerImpl->Start();
+    g_bleCentralManagerImpl->Start();
     BluetoothGattInterface::GetInstance()->Initialize(&g_btgattInterface);
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     uint16_t bleEvtType = 1;
@@ -1480,7 +1482,7 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ScanResultCallback_001, T
     trackAdvInfo.p_scan_rsp_data = trackScanRsp.data();
     trackAdvInfo.scan_rsp_len = trackScanRsp.size();
     g_btgattCallbacks->scanner->track_adv_event_cb(&trackAdvInfo);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_ScanResultCallback_001 end");
 }
 
@@ -1492,8 +1494,8 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_ScanResultCallback_001, T
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SensorhubDevInfoCallback_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_SensorhubDevInfoCallback_001 start");
-    bleCentralManagerImpl->Start();
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->Start();
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     uint8_t buffer[5] = {1, 2, 3, 4, 5};
     uint8_t buffer1[5] = {2, 2, 3, 4, 5};
@@ -1505,9 +1507,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SensorhubDevInfoCallback_
     g_bthwifCallbacks->hwGetSensorhubDevInfoCb(buffer1, length);
     g_bthwifCallbacks->hwGetSensorhubDevInfoCb(buffer1, 5);
     FilterIdxInfo filterIdx;
-    bleCentralManagerImpl->AddShFilterIdx(filterIdx);
+    g_bleCentralManagerImpl->AddShFilterIdx(filterIdx);
     g_bthwifCallbacks->hwGetSensorhubDevInfoCb(buffer1, 5);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SensorhubDevInfoCallback_001 end");
 }
 
@@ -1519,13 +1521,13 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SensorhubDevInfoCallback_
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SensorhubResetCallback_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_SensorhubResetCallback_001 start");
-    bleCentralManagerImpl->Start();
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->Start();
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     g_bthwifCallbacks->hwSensorhubResetCb(1);
     g_bthwifCallbacks->hwSensorhubResetCb(2);
     g_bthwifCallbacks->hwSensorhubResetCb(3);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SensorhubResetCallback_001 end");
 }
 
@@ -1537,14 +1539,14 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SensorhubResetCallback_00
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetLpDeviceParam_003, TestSize.Level1)
 {
     HILOGI("ble_centralManager_SetLpDeviceParam_003 start");
-    bleCentralManagerImpl->Start();
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->Start();
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     g_bthwifCallbacks->hwSensorhubResetCb(1);
     FilterIdxInfo filterIdx;
     BleLpDeviceParamSetImpl paramImpl;
-    bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->SetLpDeviceParam(filterIdx, paramImpl);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_SetLpDeviceParam_003 end");
 }
 
@@ -1556,11 +1558,11 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SetLpDeviceParam_003, Tes
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_004, TestSize.Level1)
 {
     HILOGI("ble_centralManager_IsLpDeviceAvailable_004 start");
-    bleCentralManagerImpl->Start();
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->Start();
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
     g_bthwifCallbacks->hwSensorhubResetCb(1);
-    EXPECT_FALSE(bleCentralManagerImpl->IsLpDeviceAvailable());
+    EXPECT_FALSE(g_bleCentralManagerImpl->IsLpDeviceAvailable());
     HILOGI("ble_centralManager_IsLpDeviceAvailable_004 end");
 }
 
@@ -1572,11 +1574,11 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_004, 
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_005, TestSize.Level1)
 {
     HILOGI("ble_centralManager_IsLpDeviceAvailable_005 start");
-    bleCentralManagerImpl->Start();
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->Start();
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface1);
     g_bthwifCallbacks->hwSensorhubResetCb(1);
-    EXPECT_FALSE(bleCentralManagerImpl->IsLpDeviceAvailable());
+    EXPECT_FALSE(g_bleCentralManagerImpl->IsLpDeviceAvailable());
     HILOGI("ble_centralManager_IsLpDeviceAvailable_005 end");
 }
 
@@ -1590,10 +1592,10 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetDeliveryMode_001, Test
     HILOGI("ble_centralManager_GetDeliveryMode_001 start");
     BleScanSettingsImpl settings;
     settings.SetCallbackType(6);
-    EXPECT_EQ(BleScanFilter::DELIVERY_MODE_ON_FOUND, bleCentralManagerImpl->GetDeliveryMode(settings));
+    EXPECT_EQ(BleScanFilter::DELIVERY_MODE_ON_FOUND, g_bleCentralManagerImpl->GetDeliveryMode(settings));
     settings.SetCallbackType(1);
-    EXPECT_EQ(BleScanFilter::DELIVERY_MODE_IMMEDIATE, bleCentralManagerImpl->GetDeliveryMode(settings));
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    EXPECT_EQ(BleScanFilter::DELIVERY_MODE_IMMEDIATE, g_bleCentralManagerImpl->GetDeliveryMode(settings));
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_GetDeliveryMode_001 end");
 }
 
@@ -1605,9 +1607,9 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetDeliveryMode_001, Test
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_GetNumOfTrackAdvs_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_GetNumOfTrackAdvs_001 start");
-    EXPECT_EQ(BleScanFilter::NUM_OF_ONE_MATCH_TRACK_ADV_TYPE, bleCentralManagerImpl->GetNumOfTrackAdvs(1));
-    EXPECT_EQ(BleScanFilter::NUM_OF_FEW_MATCH_TRACK_ADV_TYPE, bleCentralManagerImpl->GetNumOfTrackAdvs(2));
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    EXPECT_EQ(BleScanFilter::NUM_OF_ONE_MATCH_TRACK_ADV_TYPE, g_bleCentralManagerImpl->GetNumOfTrackAdvs(1));
+    EXPECT_EQ(BleScanFilter::NUM_OF_FEW_MATCH_TRACK_ADV_TYPE, g_bleCentralManagerImpl->GetNumOfTrackAdvs(2));
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_GetNumOfTrackAdvs_001 end");
 }
 
@@ -1626,10 +1628,10 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_RemoveScanFilterInner_001
     settings.SetCallbackType(2);
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
-    bleCentralManagerImpl->RemoveScanFilterInner(5, settings, filters);
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
-    bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->RemoveScanFilterInner(5, settings, filters);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    g_bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_RemoveScanFilterInner_001 end");
 }
 
@@ -1647,16 +1649,16 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AppendScanFilterInner_001
     settings.SetCallbackType(2);
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
-    bleCentralManagerImpl->AppendScanFilterInner(5, settings, filters);
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->AppendScanFilterInner(5, settings, filters);
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
 
     std::vector<BleScanFilterImpl> filters2;
     BleScanFilterImpl filter2;
     filters2.push_back(filter2);
-    bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters2);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters2);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_AppendScanFilterInner_001 end");
 }
 
@@ -1674,23 +1676,23 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_AppendScanFilterInner_002
     settings.SetCallbackType(bluetooth::ONE_MATCH_TRACK_ADV);
     std::vector<BleScanFilterImpl> filters;
     filters.push_back(filter);
-    bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
+    g_bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
 
     settings.SetCallbackType(bluetooth::FEW_MATCH_TRACK_ADV);
-    bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
+    g_bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
 
     settings.SetCallbackType(bluetooth::MAX_MATCH_TRACK_ADV);
-    bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
+    g_bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters);
 
-    bleCentralManagerImpl->bthwInterface_ = nullptr;
+    g_bleCentralManagerImpl->bthwInterface_ = nullptr;
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_bthwifInterface);
-    bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
+    g_bleCentralManagerImpl->ConfigScanFilter(scannerId, settings, filters);
 
     std::vector<BleScanFilterImpl> filters2;
     BleScanFilterImpl filter2;
     filters2.push_back(filter2);
-    bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters2);
-    EXPECT_EQ(bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
+    g_bleCentralManagerImpl->AppendScanFilterInner(scannerId, settings, filters2);
+    EXPECT_EQ(g_bleCentralManagerImpl->status_, SCAN_FAILED_ALREADY_STARTED);
     HILOGI("ble_centralManager_AppendScanFilterInner_002 end");
 }
 

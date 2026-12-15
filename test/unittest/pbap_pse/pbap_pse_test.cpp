@@ -25,6 +25,8 @@
 #include "napi_bluetooth_utils.h"
 #include "bluetooth_pbap_pse.cpp"
 
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -43,7 +45,7 @@ private:
 
 constexpr int TIME = 4;
 static Bluetooth::PbapPse  *profile_;
-static std::shared_ptr<PbapPseObserverTest> pbapPseObserverTest = std::make_shared<PbapPseObserverTest>();
+static std::shared_ptr<PbapPseObserverTest> g_pbapPseObserverTest = std::make_shared<PbapPseObserverTest>();
 static BluetoothHost *host_;
 
 class PbapPseTest : public testing::Test {
@@ -108,7 +110,7 @@ void PbapPseTest::DisableBt()
     HILOGI("DisableBt start, btState = %{public}d", btState);
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
     }
 }
 
@@ -232,7 +234,7 @@ HWTEST_F(PbapPseTest, PbapPse_ModuleTest_Disconnect_00100, TestSize.Level1)
     bool isOK = (profile_->Disconnect(device) == BT_NO_ERROR ? true : false);
     EXPECT_FALSE(isOK);
     int ret = 0;
-    pbapPseObserverTest->OnConnectionStateChanged(device, ret, 0);
+    g_pbapPseObserverTest->OnConnectionStateChanged(device, ret, 0);
 
     HILOGI("PbapPse_ModuleTest_Disconnect_00100 end");
 }
@@ -281,8 +283,8 @@ HWTEST_F(PbapPseTest, PbapPse_ModuleTest_DeregisterObserver_00100, TestSize.Leve
     HILOGI("PbapPse_ModuleTest_DeregisterObserver_00100 start");
 
     profile_ = PbapPse::GetProfile();
-    profile_->RegisterObserver(pbapPseObserverTest);
-    profile_->DeregisterObserver(pbapPseObserverTest);
+    profile_->RegisterObserver(g_pbapPseObserverTest);
+    profile_->DeregisterObserver(g_pbapPseObserverTest);
     EXPECT_TRUE(profile_ != nullptr);
     HILOGI("PbapPse_ModuleTest_DeregisterObserver_00100 end");
 }
@@ -430,7 +432,7 @@ HWTEST_F(PbapPseTest, PbapPse_ModuleTest_SetPhoneBookAccessAuthorization_00100, 
 {
     HILOGI("PbapPse_ModuleTest_SetPhoneBookAccessAuthorization_00100 start");
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     profile_ = PbapPse::GetProfile();
     BluetoothRemoteDevice device;
     device.StartPair();

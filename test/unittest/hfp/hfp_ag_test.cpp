@@ -29,6 +29,8 @@
 #include "raw_address.h"
 #include "bluetooth_profile_manager.h"
 
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+
 using namespace testing;
 using namespace testing::ext;
 using namespace std;
@@ -660,7 +662,7 @@ HWTEST_F(HandsFreeAudioGatewayTest, HandsFreeAudioGateway_UnitTest_DisableBt_001
     int btState = host_->GetBtState();
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
     }
     profile_ = HandsFreeAudioGateway::GetProfile();
     std::vector<BluetoothRemoteDevice> devices;
@@ -684,7 +686,7 @@ HWTEST_F(HandsFreeAudioGatewayTest, HandsFreeAudioGateway_UnitTest_DisableBt_001
     EXPECT_EQ(profile_->GetConnectStrategy(device, strategy), BT_ERR_INVALID_STATE);
     EXPECT_EQ(strategy, static_cast<int>(BTStrategyType::CONNECTION_UNKNOWN));
     host_->EnableBle();
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
     HILOGI("HandsFreeAudioGateway_UnitTest_DisableBt_001 end");
 }
 }  // namespace Bluetooth

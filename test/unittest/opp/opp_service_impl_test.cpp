@@ -26,6 +26,8 @@
 #include "bluetooth_errorcode.h"
 #include "class_creator.h"
 
+constexpr auto WAIT_2S = std::chrono::seconds(2);
+
 
 using namespace testing;
 using namespace testing::ext;
@@ -45,11 +47,11 @@ static void WaitOppThreadIdle(void)
     std::promise<void> done;
     auto future = done.get_future();
     DoInOppThread([&done]() { done.set_value(); });
-    if (future.wait_for(std::chrono::seconds(2)) != std::future_status::ready) {
+    if (future.wait_for(WAIT_2S) != std::future_status::ready) {
         HILOGE("WaitOppThreadIdle timeout");
     }
 }
-static string filePath = "/data/service/el1/public/bluetooth/bluetooth_audio_manager_config.xml";
+static string g_filePath = "/data/service/el1/public/bluetooth/bluetooth_audio_manager_config.xml";
 
 class OppServiceImplTest : public testing::Test {
 public:
@@ -123,7 +125,7 @@ HWTEST_F(OppServiceImplTest, Opp_Service_Impl_SendFile_00100, TestSize.Level1)
     HILOGI("Opp_Service_Impl_SendFile_00100 start");
     const RawAddress device = RawAddress(addr_);
     std::vector<std::string> filePaths;
-    filePaths.push_back(filePath);
+    filePaths.push_back(g_filePath);
     std::vector<std::string> mimeTypes;
     mimeTypes.push_back("jpg");
     OppServiceImplTest_->StartNextTransfer();

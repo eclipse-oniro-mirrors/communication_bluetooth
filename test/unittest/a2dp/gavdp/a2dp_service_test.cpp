@@ -46,6 +46,8 @@
 #include "bluetooth_audio_framework_adapter.h"
 #include "system_ability_processer.h"
 
+constexpr unsigned int SLEEP_1S = 1;
+
 using namespace testing;
 using namespace testing::ext;
 constexpr int TIME = 2;
@@ -1208,10 +1210,10 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_PreferenceL2hcStCodec_001, Te
 {
     HILOGI("A2dpServiceTest_UnitTest_PreferenceL2hcStCodec_001 start");
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
-    std::vector<btav_a2dp_codec_config_t> codec_preferences;
+    std::vector<btav_a2dp_codec_config_t> codecPreferences;
     if (a2dpService != nullptr) {
-        PreferenceL2hcStCodec(codec_preferences);
-        for (auto item = codec_preferences.begin(); item != codec_preferences.end(); item++) {
+        PreferenceL2hcStCodec(codecPreferences);
+        for (auto item = codecPreferences.begin(); item != codecPreferences.end(); item++) {
             if (item->codec_type == BTAV_A2DP_CODEC_INDEX_SOURCE_L2HC_ST) {
                 HILOGI("A2dpServiceTest_UnitTest_PreferenceL2hcStCodec_001 success!");
             }
@@ -2569,14 +2571,14 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_A2dpOffloadSessionsConcurrent
     std::shared_ptr<A2dpDeviceInfo> deviceInfo = std::make_shared<A2dpDeviceInfo>(device);
     a2dpService->AddDeviceToList(device.GetAddress().c_str(), deviceInfo);
 
-    constexpr int LOOP_TIMES = 100;
-    constexpr int MAX_SESSION_ID = 10;
+    constexpr int loopTimes = 100;
+    constexpr int maxSessionId = 10;
     std::vector<int> sessionsId = {1};
 
     std::thread addThread([a2dpService]() {
-        for (int i = 0; i < LOOP_TIMES; ++i) {
+        for (int i = 0; i < loopTimes; ++i) {
             A2dpSrcStreamInfo stream = {};
-            stream.sessionId = i % MAX_SESSION_ID + 1;
+            stream.sessionId = i % maxSessionId + 1;
             stream.streamType = 1;
             std::vector<A2dpSrcStreamInfo> streamsInfo;
             streamsInfo.push_back(stream);
@@ -2584,12 +2586,12 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_A2dpOffloadSessionsConcurrent
         }
     });
     std::thread updateThread([a2dpService, sessionsId]() {
-        for (int i = 0; i < LOOP_TIMES; ++i) {
+        for (int i = 0; i < loopTimes; ++i) {
             a2dpService->A2dpOffloadUpdateSessionsState(sessionsId, i % 2 == 0);
         }
     });
     std::thread clearThread([a2dpService, sessionsId]() {
-        for (int i = 0; i < LOOP_TIMES; ++i) {
+        for (int i = 0; i < loopTimes; ++i) {
             A2dpSrcStreamInfo stream = {};
             stream.sessionId = sessionsId.front();
             stream.streamType = 1;
@@ -2599,12 +2601,12 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_A2dpOffloadSessionsConcurrent
         }
     });
     std::thread queryThread([a2dpService]() {
-        for (int i = 0; i < LOOP_TIMES; ++i) {
+        for (int i = 0; i < loopTimes; ++i) {
             a2dpService->A2dpOffloadIsSessionOnPlaying();
         }
     });
     std::thread startPlayingThread([a2dpService, device, sessionsId]() {
-        for (int i = 0; i < LOOP_TIMES; ++i) {
+        for (int i = 0; i < loopTimes; ++i) {
             a2dpService->OffloadStartPlaying(device, sessionsId);
         }
     });
@@ -2615,9 +2617,9 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_A2dpOffloadSessionsConcurrent
     startPlayingThread.join();
 
     size_t sessionSize = a2dpService->a2dpStreamSessions_.size();
-    EXPECT_TRUE(sessionSize <= static_cast<size_t>(MAX_SESSION_ID));
+    EXPECT_TRUE(sessionSize <= static_cast<size_t>(maxSessionId));
     for (auto &session : a2dpService->a2dpStreamSessions_) {
-        EXPECT_TRUE(session.sessionId >= 1 && session.sessionId <= MAX_SESSION_ID);
+        EXPECT_TRUE(session.sessionId >= 1 && session.sessionId <= maxSessionId);
     }
     HILOGI("A2dpServiceTest_UnitTest_A2dpOffloadSessionsConcurrent_001 end, session size:%{public}zu", sessionSize);
 }
@@ -3761,7 +3763,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_NotifyBondStateChanged_001, T
     HILOGI("A2dpServiceTest_UnitTest_NotifyBondStateChanged_001 enter");
     bt_status_t status = BT_STATUS_SUCCESS;
     RawAddress device = RawAddress("00:11:22:33:44:55");
-    STACK::RawAddress bd_addr = ServiceUtil::AddrToStack(device);
+    STACK::RawAddress bdAddr = ServiceUtil::AddrToStack(device);
     bt_bond_state_t state = BT_BOND_STATE_NONE;
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
     if (a2dpService != nullptr) {
@@ -3772,7 +3774,7 @@ HWTEST_F(A2dpServiceTest, A2dpServiceTest_UnitTest_NotifyBondStateChanged_001, T
         deviceInfo = a2dpService->GetDeviceFromList(device);
         EXPECT_TRUE(deviceInfo != nullptr);
         a2dpService->NotifyBondStateChanged(status, device, state);
-        sleep(1); // 异步处理，等待1s
+        sleep(SLEEP_1S); // 异步处理，等待1s
         deviceInfo = a2dpService->GetDeviceFromList(device);
         ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_A2DP, ThreadUtil::DISABLED);
         EXPECT_TRUE(deviceInfo == nullptr);

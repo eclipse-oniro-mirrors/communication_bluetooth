@@ -27,6 +27,11 @@
 #include "classic_adapter.h"
 #include "btcommon/timer_manager.h"
 
+#include <chrono>
+#include <thread>
+
+constexpr int RESET_WAIT_MARGIN_US = 500 * 1000;
+
 using namespace testing;
 using namespace testing::ext;
 using namespace OHOS::Bluetooth;
@@ -228,7 +233,7 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_002, TestSize.L
         address, Bluetooth::BtLinkPriority::BT_LINK_PRIORITY_NO_REFUSE_FREQUENT_CONNECT);
     // The no-refuse flag is cleared by a 500 ms timer callback on the timer thread; leave a
     // margin so the callback has run before the flag is probed under load.
-    usleep(RESET_NO_REFUSE_LINK_TIMEOUT_500MS + 500 * 1000);
+    std::this_thread::sleep_for(std::chrono::microseconds(RESET_NO_REFUSE_LINK_TIMEOUT_500MS + RESET_WAIT_MARGIN_US));
     currentTime = 324;
     result = connectionManager->ShouldRefuseSocketConnectTooFrequently(tokenId, currentTime, address);
     EXPECT_EQ(result, true);

@@ -226,27 +226,27 @@ HWTEST_F(ConnectStrategyManagerTest, StrategyManager_UnitTest_InitConnectStrateg
     RemoteDeviceProperties::GetInstance()->FindRemoteDevice(device);
     std::shared_ptr<BluetoothDevice> remoteDevice =
         RemoteDeviceProperties::GetInstance()->GetBluetoothDeviceFromMap(device);
-    Uuid uuid_1 = Uuid::ConvertFromString("0000110B-0000-1000-8000-00805F9B34FB");
-    Uuid uuid_2 = Uuid::ConvertFromString("0000110D-0000-1000-8000-00805F9B34FB");
+    Uuid uuid1 = Uuid::ConvertFromString("0000110B-0000-1000-8000-00805F9B34FB");
+    Uuid uuid2 = Uuid::ConvertFromString("0000110D-0000-1000-8000-00805F9B34FB");
     std::vector<Uuid> uuidData {};
-    uuidData.push_back(uuid_1);
-    uuidData.push_back(uuid_2);
+    uuidData.push_back(uuid1);
+    uuidData.push_back(uuid2);
     remoteDevice->SetDeviceUuids(uuidData);
     strategyManager->InitConnectStrategy(addr);
     uuidData.clear();
 
-    uuid_1 = Uuid::ConvertFromString("0000111E-0000-1000-8000-00805F9B34FB");
-    uuid_2 = Uuid::ConvertFromString("00001108-0000-1000-8000-00805F9B34FB");
-    uuidData.push_back(uuid_1);
-    uuidData.push_back(uuid_2);
+    uuid1 = Uuid::ConvertFromString("0000111E-0000-1000-8000-00805F9B34FB");
+    uuid2 = Uuid::ConvertFromString("00001108-0000-1000-8000-00805F9B34FB");
+    uuidData.push_back(uuid1);
+    uuidData.push_back(uuid2);
     remoteDevice->SetDeviceUuids(uuidData);
     strategyManager->InitConnectStrategy(addr);
     uuidData.clear();
 
-    uuid_1 = Uuid::ConvertFromString("00001124-0000-1000-8000-00805F9B34FB");
-    uuid_2 = Uuid::ConvertFromString("00001812-0000-1000-8000-00805F9B34FB");
-    uuidData.push_back(uuid_1);
-    uuidData.push_back(uuid_2);
+    uuid1 = Uuid::ConvertFromString("00001124-0000-1000-8000-00805F9B34FB");
+    uuid2 = Uuid::ConvertFromString("00001812-0000-1000-8000-00805F9B34FB");
+    uuidData.push_back(uuid1);
+    uuidData.push_back(uuid2);
     remoteDevice->SetDeviceUuids(uuidData);
     strategyManager->InitConnectStrategy(addr);
 
@@ -295,9 +295,9 @@ HWTEST_F(ConnectStrategyManagerTest, StrategyManager_UnitTest_SaveConnectStrateg
     RawAddress device3(addr);
     profile = "HfpConnectionPolicy";
     RemoteDeviceProperties::GetInstance()->FindRemoteDevice(device3);
-    std::shared_ptr<BluetoothDevice> remoteDevice_3 =
+    std::shared_ptr<BluetoothDevice> remoteDevice3 =
         RemoteDeviceProperties::GetInstance()->GetBluetoothDeviceFromMap(device3);
-    remoteDevice_3->SetPairedStatus(2);
+    remoteDevice3->SetPairedStatus(2);
     strategy = 1;
     EXPECT_TRUE(strategyManager->SaveConnectStrategy(device3, profile, strategy));
 
@@ -377,32 +377,32 @@ HWTEST_F(ConnectStrategyManagerTest, StrategyManager_UnitTest_UpdateAutoConnectD
     std::shared_ptr<A2dpDeviceInfo> info = std::make_shared<A2dpDeviceInfo>(device);
     a2dpService->AddDeviceToList(address, info);
     strategyManager->UpdateAutoConnectDeivce(addr);
-    Uuid uuid_1 = Uuid::ConvertFromString("0000110B-0000-1000-8000-00805F9B34FB");
-    Uuid uuid_2 = Uuid::ConvertFromString("0000110D-0000-1000-8000-00805F9B34FB");
+    Uuid uuid1 = Uuid::ConvertFromString("0000110B-0000-1000-8000-00805F9B34FB");
+    Uuid uuid2 = Uuid::ConvertFromString("0000110D-0000-1000-8000-00805F9B34FB");
     std::vector<Uuid> uuidData {};
-    uuidData.push_back(uuid_1);
-    uuidData.push_back(uuid_2);
+    uuidData.push_back(uuid1);
+    uuidData.push_back(uuid2);
     remoteDevice2->SetDeviceUuids(uuidData);
     strategyManager->UpdateAutoConnectDeivce(addr);
     uuidData.clear();
-    uuid_1 = Uuid::ConvertFromString("0000111E-0000-1000-8000-00805F9B34FB");
-    uuid_2 = Uuid::ConvertFromString("00001108-0000-1000-8000-00805F9B34FB");
-    uuidData.push_back(uuid_1);
-    uuidData.push_back(uuid_2);
-    remoteDevice2->SetDeviceUuids(uuidData);
-    strategyManager->UpdateAutoConnectDeivce(addr);
-    uuidData.clear();
-
-    uuid_1 = Uuid::ConvertFromString("00001124-0000-1000-8000-00805F9B34FB");
-    uuid_2 = Uuid::ConvertFromString("00001812-0000-1000-8000-00805F9B34FB");
-    uuidData.push_back(uuid_1);
-    uuidData.push_back(uuid_2);
+    uuid1 = Uuid::ConvertFromString("0000111E-0000-1000-8000-00805F9B34FB");
+    uuid2 = Uuid::ConvertFromString("00001108-0000-1000-8000-00805F9B34FB");
+    uuidData.push_back(uuid1);
+    uuidData.push_back(uuid2);
     remoteDevice2->SetDeviceUuids(uuidData);
     strategyManager->UpdateAutoConnectDeivce(addr);
     uuidData.clear();
 
-    uuid_1 = Uuid::ConvertFromString("0000FDF0-0000-1000-8000-00805F9B34FB");
-    uuidData.push_back(uuid_1);
+    uuid1 = Uuid::ConvertFromString("00001124-0000-1000-8000-00805F9B34FB");
+    uuid2 = Uuid::ConvertFromString("00001812-0000-1000-8000-00805F9B34FB");
+    uuidData.push_back(uuid1);
+    uuidData.push_back(uuid2);
+    remoteDevice2->SetDeviceUuids(uuidData);
+    strategyManager->UpdateAutoConnectDeivce(addr);
+    uuidData.clear();
+
+    uuid1 = Uuid::ConvertFromString("0000FDF0-0000-1000-8000-00805F9B34FB");
+    uuidData.push_back(uuid1);
     remoteDevice2->SetDeviceUuids(uuidData);
     strategyManager->UpdateAutoConnectDeivce(addr);
     EXPECT_TRUE(strategyManager->IsAutoConnectingAllowed(device));

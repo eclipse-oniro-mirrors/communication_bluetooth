@@ -23,6 +23,8 @@
 #include "bluetooth_host.h"
 #include "bluetooth_log.h"
 
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -41,7 +43,7 @@ public:
     {
         HILOGI("SetUpTestCase start");
         host_ = &BluetoothHost::GetDefaultHost();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
 
         bool isBrEnable = host_->IsBrEnabled();
         HILOGI("isBrEnable = %{public}d", isBrEnable);

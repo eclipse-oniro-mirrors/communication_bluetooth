@@ -23,6 +23,8 @@
 #include "bluetooth_remote_device.h"
 #include "bluetooth_log.h"
 
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -91,7 +93,7 @@ void AudioManagerTest::DisableBt()
     HILOGI("DisableBt start, btState = %{public}d", btState);
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(WAIT_100MS);
     }
 }
 
@@ -183,7 +185,7 @@ HWTEST_F(AudioManagerTest, AudioManager_IsWearDetectionSupported_003, TestSize.L
     host_ = &BluetoothHost::GetDefaultHost();
     host_->DisableBt();
     host_->DisableBle();
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 
     bool isSupported = false;
     BluetoothRemoteDevice device("11:11:11:11:11:11", BT_TRANSPORT_BREDR);
@@ -203,7 +205,7 @@ HWTEST_F(AudioManagerTest, AudioManager_SendDeviceSelection_003, TestSize.Level1
     host_ = &BluetoothHost::GetDefaultHost();
     host_->DisableBt();
     host_->DisableBle();
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::this_thread::sleep_for(WAIT_100MS);
 
     BluetoothRemoteDevice device("11:11:11:11:11:11", BT_TRANSPORT_BREDR);
     int error = BluetoothAudioManager::GetInstance().SendDeviceSelection(device, 1, 2, 3);

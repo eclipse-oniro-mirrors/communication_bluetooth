@@ -34,6 +34,11 @@
 #include "adapter_config.h"
 #include "btcommon/timer_manager.h"
 
+#include <chrono>
+#include <thread>
+
+constexpr auto WAIT_200MS = std::chrono::milliseconds(200);
+
 using namespace testing;
 using namespace testing::ext;
 using namespace OHOS::Bluetooth;
@@ -118,7 +123,7 @@ public:
         utility::CloseAllTimer();
         // Short settle for any in-flight adapter callbacks; keeps the suite well inside
         // the per-suite time budget.
-        usleep(200 * 1000);
+        std::this_thread::sleep_for(WAIT_200MS);
         delete g_adapterManager;
         g_adapterManager = nullptr;
     }
@@ -174,11 +179,11 @@ HWTEST_F(AdapterManagerTest, AdapterManager_UnitTest_StateChangedCb_001, TestSiz
     bt_status_t status = BT_STATUS_BUSY;
     bt_bond_state_t bondState = BT_BOND_STATE_BONDED;
     g_adapterManager->BondStateChangedCb(status, &addr0, bondState);
-    bt_bdname_t *bd_name = (bt_bdname_t *)malloc(sizeof(bt_bdname_t));
+    bt_bdname_t *bdName = (bt_bdname_t *)malloc(sizeof(bt_bdname_t));
     uint32_t cod = 12;
     bt_ssp_variant_t pairingVariant = BT_SSP_VARIANT_CONSENT;
     uint32_t passKey = 123;
-    g_adapterManager->SspRequestCb(&addr0, bd_name, cod, pairingVariant, passKey);
+    g_adapterManager->SspRequestCb(&addr0, bdName, cod, pairingVariant, passKey);
 
     AdapterConfig::GetInstance()->Load();
     ClassFactory::RegisterClass("ClassicAdapter", ClassicAdapterCreate);
@@ -187,8 +192,8 @@ HWTEST_F(AdapterManagerTest, AdapterManager_UnitTest_StateChangedCb_001, TestSiz
     g_adapterManager->DiscoveryStateChangedCb(discoveryState);
     g_adapterManager->DiscoveryStateChangedCb(static_cast<bt_discovery_state_t>(2));
     g_adapterManager->BondStateChangedCb(status, &addr0, bondState);
-    g_adapterManager->SspRequestCb(&addr0, bd_name, cod, pairingVariant, passKey);
-    free(bd_name);
+    g_adapterManager->SspRequestCb(&addr0, bdName, cod, pairingVariant, passKey);
+    free(bdName);
     HILOGI("AdapterManager_UnitTest_StateChangedCb_001 end");
 }
 
@@ -202,21 +207,21 @@ HWTEST_F(AdapterManagerTest, AdapterManager_UnitTest_StateChangedCb_002, TestSiz
     HILOGI("AdapterManager_UnitTest_StateChangedCb_002 enter");
     bt_status_t status = BT_STATUS_BUSY;
     bt_acl_state_t state = BT_ACL_STATE_CONNECTED;
-    bt_hci_error_code_t hci_reason = 0;
-    g_adapterManager->AclStateChangedCb(status, &addr0, state, hci_reason, 0);
+    bt_hci_error_code_t hciReason = 0;
+    g_adapterManager->AclStateChangedCb(status, &addr0, state, hciReason, 0);
 
     AdapterConfig::GetInstance()->Load();
     ClassFactory::RegisterClass("ClassicAdapter", ClassicAdapterCreate);
     AdapterManager::GetInstance()->CreateAdapters();
     EXPECT_TRUE(AdapterManager::GetInstance()->GetClassicAdapter() != nullptr);
-    g_adapterManager->AclStateChangedCb(status, &addr0, state, hci_reason, 0);
-    g_adapterManager->AclStateChangedCb(status, &addr1, state, hci_reason, 2);
+    g_adapterManager->AclStateChangedCb(status, &addr0, state, hciReason, 0);
+    g_adapterManager->AclStateChangedCb(status, &addr1, state, hciReason, 2);
     status = BT_STATUS_SUCCESS;
-    g_adapterManager->AclStateChangedCb(status, &addr1, state, hci_reason, 1);
-    g_adapterManager->AclStateChangedCb(status, &addr1, state, hci_reason, 2);
+    g_adapterManager->AclStateChangedCb(status, &addr1, state, hciReason, 1);
+    g_adapterManager->AclStateChangedCb(status, &addr1, state, hciReason, 2);
     state = BT_ACL_STATE_DISCONNECTED;
-    g_adapterManager->AclStateChangedCb(status, &addr1, state, hci_reason, 1);
-    g_adapterManager->AclStateChangedCb(status, &addr1, state, hci_reason, 2);
+    g_adapterManager->AclStateChangedCb(status, &addr1, state, hciReason, 1);
+    g_adapterManager->AclStateChangedCb(status, &addr1, state, hciReason, 2);
     HILOGI("AdapterManager_UnitTest_StateChangedCb_002 end");
 }
 
@@ -607,7 +612,15 @@ HWTEST_F(AdapterManagerTest, AdapterManager_UnitTest_OnAdapterStateChange_001, T
 HWTEST_F(AdapterManagerTest, AdapterManager_UnitTest_IsBluetoothSwitchEnableFromSystemParameter_001, TestSize.Level1)
 {
     HILOGI("AdapterManager_UnitTest_IsBluetoothSwitchEnableFromSystemParameter_001 enter");
+    // Drive both branches from the system parameter itself so the case does not depend on the
+    // switch state left behind by whichever suite ran before it, then restore the original value.
+    const std::string switchKey = "persist.bluetooth.switch_enable";
+    const std::string originalValue = system::GetParameter(switchKey, "0");
+    system::SetParameter(switchKey, "1");
+    EXPECT_TRUE(g_adapterManager->IsBluetoothSwitchEnableFromSystemParameter());
+    system::SetParameter(switchKey, "0");
     EXPECT_FALSE(g_adapterManager->IsBluetoothSwitchEnableFromSystemParameter());
+    system::SetParameter(switchKey, originalValue);
     HILOGI("AdapterManager_UnitTest_IsBluetoothSwitchEnableFromSystemParameter_001 end");
 }
 
