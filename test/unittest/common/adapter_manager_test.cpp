@@ -116,7 +116,9 @@ public:
         ThreadUtil::GetInstance().RemoveTask(
             ThreadId::THREAD_ID_ADAPTER_MANAGER, "EnableBluetoothHalfTaskWhenCollaborationOn");
         utility::CloseAllTimer();
-        sleep(TIME_1S);
+        // Short settle for any in-flight adapter callbacks; keeps the suite well inside
+        // the per-suite time budget.
+        usleep(200 * 1000);
         delete g_adapterManager;
         g_adapterManager = nullptr;
     }
