@@ -1267,17 +1267,25 @@ HWTEST_F(HostServerTest, host_server_GetBleMacByBrMac_001, TestSize.Level1)
 }
 /**
  * @tc.name: host_server_CheckRemovePairPermission_001
- * @tc.desc: Verify RemovePair legacy API system gate for API < 10.
+ * @tc.desc: Verify RemovePair target API version gate around 26.1.0.
  * @tc.type: FUNC
  */
 HWTEST_F(HostServerTest, host_server_CheckRemovePairPermission_001, TestSize.Level1)
 {
     HILOGI("host_server_CheckRemovePairPermission_001 enter");
-    EXPECT_EQ(CheckRemovePairPermission(false, API_VERSION_9), BT_ERR_SYSTEM_PERMISSION_FAILED);
-    EXPECT_EQ(CheckRemovePairPermission(false, API_VERSION_INVALID), BT_ERR_SYSTEM_PERMISSION_FAILED);
-    EXPECT_EQ(CheckRemovePairPermission(false, API_VERSION_10), BT_NO_ERROR);
-    EXPECT_EQ(CheckRemovePairPermission(true, API_VERSION_9), BT_NO_ERROR);
-    EXPECT_EQ(CheckRemovePairPermission(true, API_VERSION_10), BT_NO_ERROR);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, TargetApiVersion {9, 0, 0}),
+        BT_ERR_SYSTEM_PERMISSION_FAILED);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, TargetApiVersion {10, 0, 0}),
+        BT_ERR_SYSTEM_PERMISSION_FAILED);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, TargetApiVersion {26, 0, 1}),
+        BT_ERR_SYSTEM_PERMISSION_FAILED);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, TargetApiVersion {26, 1, 0}), BT_NO_ERROR);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, TargetApiVersion {27, 0, 0}), BT_NO_ERROR);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, TargetApiVersion {0, 0, 0}),
+        BT_ERR_SYSTEM_PERMISSION_FAILED);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(true, TargetApiVersion {9, 0, 0}), BT_NO_ERROR);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(true, TargetApiVersion {26, 0, 1}), BT_NO_ERROR);
+    EXPECT_EQ(hostServer_->CheckRemovePairPermission(true, TargetApiVersion {26, 1, 0}), BT_NO_ERROR);
     HILOGI("host_server_CheckRemovePairPermission_001 end");
 }
 }  // namespace bluetooth

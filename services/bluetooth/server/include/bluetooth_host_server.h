@@ -17,6 +17,7 @@
 #define OHOS_BLUETOOTH_STANDARD_HOST_SERVER_H
 
 #include <map>
+#include <memory>
 
 #include "safe_map.h"
 #include "bt_def.h"
@@ -29,8 +30,17 @@
 #include "datetime_ex.h"
 
 namespace OHOS {
+namespace bluetooth {
+class IAdapterClassic;
+class RawAddress;
+}
+}
+
+namespace OHOS {
 namespace Bluetooth {
 enum class ServiceRunningState { STATE_IDLE, STATE_RUNNING };
+
+struct TargetApiVersion;
 
 struct PairRecord {
     int64_t timestamp = {};
@@ -179,6 +189,15 @@ private:
     int32_t CheckPairingInitiator(const std::string &realAddr, bool isSystemHap,
         const std::string &appIdentifier, const std::string &pkgName);
     std::string GetPairedAppIdentifier(uint32_t tokenId);
+    bool IsDevicePaired(const bluetooth::RawAddress &device) const;
+    int32_t CheckRemovePairPermission(bool isSystemHap,
+        const TargetApiVersion &targetVersion) const;
+    void WriteRemovePairEvent(const bluetooth::RawAddress &realAddr) const;
+    int32_t RequestThirdPartyCancelPairDialog(const bluetooth::RawAddress &realAddr);
+    int32_t RemovePairForThirdParty(int32_t transport, const bluetooth::RawAddress &realAddr,
+        const std::shared_ptr<bluetooth::IAdapterClassic> &classicService);
+    int32_t RemovePairForSystem(int32_t transport, const bluetooth::RawAddress &realAddr,
+        const std::shared_ptr<bluetooth::IAdapterClassic> &classicService);
     static sptr<BluetoothHostServer> instance;
     static std::mutex instanceLock;
     int32_t transport_ = bluetooth::BT_TRANSPORT_BREDR;

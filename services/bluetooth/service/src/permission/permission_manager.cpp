@@ -178,6 +178,62 @@ int32_t PermissionManager::GetApiVersion(uint32_t tokenId)
     return apiVersion;
 }
 
+bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
+{
+    HITRACE_METER(BT_TRACE_TAG);
+    std::string bundleName = GetCallingName();
+    int32_t userId = GetCallingUserId();
+    if (bundleName.empty() || userId == INVALID_USER_ID) {
+        HILOGE("[PERMISSION] invalid bundleName or userId, bundleName(%{public}s), userId(%{public}d)",
+            bundleName.c_str(), userId);
+        return false;
+    }
+
+    auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    if (systemAbilityManager == nullptr) {
+        HILOGE("[PERMISSION] fail to get system ability manager");
+        return false;
+    }
+    auto remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
+    if (remoteObject == nullptr) {
+        HILOGE("[PERMISSION] fail to get bundle manager remote object");
+        return false;
+    }
+    sptr<AppExecFwk::IBundleMgr> bundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
+    if (bundleMgr == nullptr) {
+        HILOGE("[PERMISSION] fail to get bundle manager proxy");
+        return false;
+    }
+
+    AppExecFwk::BundleInfo bundleInfo;
+    int32_t flags = static_cast<int32_t>(AppExecFwk::GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_APPLICATION);
+    ErrCode ret = bundleMgr->GetBundleInfoV9(bundleName, flags, bundleInfo, userId);
+    if (ret != ERR_OK) {
+        HILOGE("[PERMISSION] GetBundleInfoV9 failed for %{public}s, errCode(%{public}d)",
+            bundleName.c_str(), ret);
+        return false;
+    }
+
+    version.major = bundleInfo.targetVersion;
+    version.minor = bundleInfo.targetMinorApiVersion;
+    version.patch = bundleInfo.targetPatchApiVersion;
+    HILOGI("[PERMISSION] target API version: %{public}d.%{public}d.%{public}d",
+        version.major, version.minor, version.patch);
+    return true;
+}
+
+bool PermissionManager::IsTargetApiVersionAtLeast(
+    const TargetApiVersion &version, int32_t major, int32_t minor, int32_t patch)
+{
+    if (version.major != major) {
+        return version.major > major;
+    }
+    if (version.minor != minor) {
+        return version.minor > minor;
+    }
+    return version.patch >= patch;
+}
+
 int32_t PermissionManager::GetCallingAppUid()
 {
     return IPCSkeleton::GetCallingAppUid();
