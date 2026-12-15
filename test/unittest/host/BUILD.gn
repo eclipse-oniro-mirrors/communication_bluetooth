@@ -43,6 +43,7 @@ config("module_private_config") {
     "$PART_DIR/service/src",
     "$PART_DIR/service/src/base",
     "$PART_DIR/service/src/permission",
+    "$PART_DIR/service/include",
     "$PART_DIR/common",
     "$PART_DIR/ipc/include",
     "$SUBSYSTEM_DIR/bluetooth/frameworks/inner/ipc/interface",
@@ -372,9 +373,11 @@ config("oob_private_config") {
   }
   include_dirs = [
     "mock/include",
+    "$SUBSYSTEM_DIR/bluetooth/frameworks/inner/ipc/common",
     "$PART_DIR/service/src",
     "$PART_DIR/service/src/base",
     "$PART_DIR/service/src/permission",
+    "$PART_DIR/service/include",
     "$PART_DIR/common",
     "$PART_DIR/ipc/include",
     "$PART_DIR/server/include",

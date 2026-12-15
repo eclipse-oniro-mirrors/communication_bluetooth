@@ -28,13 +28,8 @@
 #include "system_ability.h"
 #include "bluetooth_remote_device_info.h"
 #include "datetime_ex.h"
-
-namespace OHOS {
-namespace bluetooth {
-class IAdapterClassic;
-class RawAddress;
-}
-}
+#include "interface_adapter_classic.h"
+#include "raw_address.h"
 
 namespace OHOS {
 namespace Bluetooth {

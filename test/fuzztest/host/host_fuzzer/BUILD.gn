@@ -32,8 +32,10 @@ ohos_fuzztest("HostFuzzTest") {
   ]
   include_dirs = [
     "$SUBSYSTEM_DIR/bluetooth/frameworks/inner/include",
+    "$SUBSYSTEM_DIR/bluetooth/frameworks/inner/ipc/common",
     "$PART_DIR/ipc/include",
     "$PART_DIR/server/include",
+    "$PART_DIR/service/include",
     "$PART_DIR/service/src/permission",
   ]
 
