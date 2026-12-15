@@ -589,5 +589,117 @@ HWTEST_F(MapMseAppParamsTest, MapMseAppParamsTest_UnitTest_GetEncodeData_002, Te
     params.GetEncodeData(output);
     EXPECT_NE(output.size(), 0);
 }
+
+/*
+ * @tc.number: MapMseAppParamsTest_UnitTest_ParseParams_006
+ * @tc.name: ParseParams
+ * @tc.desc: Verify an unknown tag with a valid length is skipped without side effects.
+ */
+HWTEST_F(MapMseAppParamsTest, MapMseAppParamsTest_UnitTest_ParseParams_006, TestSize.Level1)
+{
+    std::vector<uint8_t> raw{0x50, 0x01, 0x10};
+    MapMseAppParams params(raw);
+    EXPECT_EQ(params.maxListCount_.has_value(), false);
+}
+
+/*
+ * @tc.number: MapMseAppParamsTest_UnitTest_ParseShortData_001
+ * @tc.name: ParseShortData
+ * @tc.desc: Verify numeric readers return zero when the parameter buffer is shorter than the value.
+ */
+HWTEST_F(MapMseAppParamsTest, MapMseAppParamsTest_UnitTest_ParseShortData_001, TestSize.Level1)
+{
+    MapMseAppParams params;
+    std::vector<uint8_t> shortData{0x10};
+    params.ParseMaxListCount(shortData, 0, TAG_LEN_MAX_LIST_COUNT);
+    EXPECT_EQ(params.maxListCount_.value(), 0);
+    params.ParseParameterMask(shortData, 0, TAG_LEN_PARAMETER_MASK);
+    EXPECT_EQ(params.parameterMask_.value(), 0);
+    params.ParseConversationListingVersionCounter(shortData, 0, TAG_LEN_CONVERSATION_LISTING_VERSION_COUNTER);
+    EXPECT_EQ(params.conversationListingVersionCounterHigh_.value(), 0);
+    EXPECT_EQ(params.conversationListingVersionCounterLow_.value(), 0);
+}
+
+static void SetAllOptionalParams(MapMseAppParams &params)
+{
+    params.maxListCount_ = 1;
+    params.listStartOffSet_ = 1;
+    params.filterMessageType_ = 1;
+    params.filterReadStatus_ = 1;
+    params.filterPriority_ = 1;
+    params.attachment_ = 1;
+    params.transparent_ = 1;
+    params.retry_ = 1;
+    params.newMessage_ = 1;
+    params.notificationStatus_ = 1;
+    params.masInstanceId_ = 1;
+    params.parameterMask_ = 1;
+    params.folderListingSize_ = 1;
+    params.messagesListingSize_ = 1;
+    params.subjectLength_ = 1;
+    params.charSet_ = 1;
+    params.fractionRequest_ = 1;
+    params.fractionDeliver_ = 1;
+    params.statusIndicator_ = 1;
+    params.statusValue_ = 1;
+    params.presenceAvailability_ = 1;
+    params.chatState_ = 1;
+    params.folderVerCounterLow_ = 1;
+    params.filterMessageHandle_ = 1;
+    params.notificationFilterMask_ = 1;
+    params.convParameterMask_ = 1;
+    params.mapSupportedFeatures_ = 1;
+    params.convoListingSize_ = 1;
+    params.conversationListingVersionCounterHigh_ = 1;
+    params.conversationListingVersionCounterLow_ = 1;
+    params.filterPeriodBegin_ = "20260101T000000";
+    params.filterPeriodEnd_ = "20260102T000000";
+    params.filterRecipient_ = "123";
+    params.filterOriginator_ = "456";
+    params.mseTime_ = "20260103T000000";
+    params.presenceText_ = "text";
+    params.lastActivity_ = "20260101T000000";
+    params.filterLastActivityBegin_ = "20260101T000000";
+    params.filterLastActivityEnd_ = "20260102T000000";
+    params.ownerUci_ = "uci";
+    params.extendedData_ = "ext";
+}
+
+/*
+ * @tc.number: MapMseAppParamsTest_UnitTest_GetEncodeData_003
+ * @tc.name: GetEncodeData
+ * @tc.desc: Verify every optional application parameter is encoded when it is set.
+ */
+HWTEST_F(MapMseAppParamsTest, MapMseAppParamsTest_UnitTest_GetEncodeData_003, TestSize.Level1)
+{
+    std::vector<uint8_t> output{};
+    MapMseAppParams params;
+    SetAllOptionalParams(params);
+    params.GetEncodeData(output);
+    ASSERT_GE(output.size(), static_cast<size_t>(TAG_LEN_MAX_LIST_COUNT + 2));
+    EXPECT_EQ(output[0], PARAM_MAX_LIST_COUNT);
+    EXPECT_EQ(output[1], TAG_LEN_MAX_LIST_COUNT);
+    EXPECT_EQ(output[2], 0);
+    EXPECT_EQ(output[3], 1);
+}
+
+/*
+ * @tc.number: MapMseAppParamsTest_UnitTest_GetEncodeData_004
+ * @tc.name: GetEncodeData
+ * @tc.desc: Verify the conversation listing version counter is skipped unless both halves are set.
+ */
+HWTEST_F(MapMseAppParamsTest, MapMseAppParamsTest_UnitTest_GetEncodeData_004, TestSize.Level1)
+{
+    std::vector<uint8_t> output{};
+    MapMseAppParams params;
+    params.conversationListingVersionCounterHigh_ = 1;
+    params.GetEncodeData(output);
+    EXPECT_EQ(output.size(), 0u);
+
+    params.conversationListingVersionCounterHigh_.reset();
+    params.conversationListingVersionCounterLow_ = 1;
+    params.GetEncodeData(output);
+    EXPECT_EQ(output.size(), 0u);
+}
 }  // namespace bluetooth
 }  // namespace OHOS

@@ -140,5 +140,19 @@ HWTEST_F(BtChrUtilTest, Test_GetLowercaseAddr_001, TestSize.Level1)
     HILOGI("Test_GetLowercaseAddr_001 end");
 }
 
+/**
+ * @tc.name: Test_GetAddrFromEventKey_001
+ * @tc.desc: Verify an event key without separator is returned as the address itself.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrUtilTest, Test_GetAddrFromEventKey_001, TestSize.Level1)
+{
+    HILOGI("Test_GetAddrFromEventKey_001 enter");
+    std::string eventKey = "BT_USER_DISCONNECT&74:0a:12:d4:56:d5";
+    EXPECT_EQ(GetAddrFromEventKey(eventKey), "74:0a:12:d4:56:d5");
+    EXPECT_EQ(GetAddrFromEventKey("BT_USER_DISCONNECT"), "BT_USER_DISCONNECT");
+    HILOGI("Test_GetAddrFromEventKey_001 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS
