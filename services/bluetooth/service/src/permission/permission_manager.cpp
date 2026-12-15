@@ -34,7 +34,12 @@ namespace Bluetooth {
 using namespace OHOS;
 using namespace Security::AccessToken;
 
-constexpr uint32_t TARGET_API_VERSION_MAJOR_MOD = 1000;
+constexpr uint32_t TARGET_API_VERSION_MAJOR_DIV = 10000000;
+constexpr uint32_t TARGET_API_VERSION_MINOR_DIV = 100000;
+constexpr uint32_t TARGET_API_VERSION_PATCH_DIV = 1000;
+constexpr uint32_t TARGET_API_VERSION_LEVEL_MOD = 1000;
+constexpr uint32_t TARGET_API_VERSION_MINOR_MOD = 100;
+constexpr uint32_t TARGET_API_VERSION_PATCH_MOD = 100;
 
 bool g_isAllGranted = false;
 
@@ -216,11 +221,27 @@ bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
         return false;
     }
 
-    version.major = static_cast<int32_t>(bundleInfo.targetVersion % TARGET_API_VERSION_MAJOR_MOD);
-    version.minor = bundleInfo.targetMinorApiVersion;
-    version.patch = bundleInfo.targetPatchApiVersion;
-    HILOGI("[PERMISSION] raw targetVersion(%{public}u), target API version: %{public}d.%{public}d.%{public}d",
-        bundleInfo.targetVersion, version.major, version.minor, version.patch);
+    uint32_t rawTargetVersion = bundleInfo.targetVersion;
+    int32_t apiLevel = static_cast<int32_t>(rawTargetVersion % TARGET_API_VERSION_LEVEL_MOD);
+    if (rawTargetVersion >= TARGET_API_VERSION_MAJOR_DIV) {
+        // Packed targetVersion: M*10^7 + m*10^5 + p*10^3 + API level (3 digits).
+        version.major = static_cast<int32_t>(rawTargetVersion / TARGET_API_VERSION_MAJOR_DIV);
+        version.minor = static_cast<int32_t>(
+            (rawTargetVersion / TARGET_API_VERSION_MINOR_DIV) % TARGET_API_VERSION_MINOR_MOD);
+        version.patch = static_cast<int32_t>(
+            (rawTargetVersion / TARGET_API_VERSION_PATCH_DIV) % TARGET_API_VERSION_PATCH_MOD);
+        if (version.minor == 0 && version.patch == 0) {
+            version.minor = bundleInfo.targetMinorApiVersion;
+            version.patch = bundleInfo.targetPatchApiVersion;
+        }
+    } else {
+        version.major = static_cast<int32_t>(rawTargetVersion);
+        version.minor = bundleInfo.targetMinorApiVersion;
+        version.patch = bundleInfo.targetPatchApiVersion;
+    }
+    HILOGI("[PERMISSION] raw targetVersion(%{public}u), target API version: %{public}d.%{public}d.%{public}d, "
+        "apiLevel(%{public}d)",
+        rawTargetVersion, version.major, version.minor, version.patch, apiLevel);
     return true;
 }
 
