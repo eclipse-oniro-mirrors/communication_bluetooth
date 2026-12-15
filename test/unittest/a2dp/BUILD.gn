@@ -52,6 +52,10 @@ config("module_private_config") {
 
 ohos_unittest("btfw_a2dp_snk_unit_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [ "a2dp_snk_test.cpp" ]
 

@@ -44,6 +44,9 @@ bool WriteDummyField(MessageParcel &data, const std::string &type)
     if (type == "ReadInt32") {
         return data.WriteInt32(0);
     }
+    if (type == "ReadInt32One") {
+        return data.WriteInt32(1);
+    }
     if (type == "ReadUint32") {
         return data.WriteUint32(0);
     }
@@ -263,13 +266,13 @@ void AppendHostStubCases5(std::vector<HostStubHandlerCase> &cases)
          {},
          BT_ERR_IPC_TRANS_FAILED, "SetDeviceCustomTypeInner/ReadString#1"},
         {&BluetoothHostStub::SetDeviceCustomTypeInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "SetDeviceCustomTypeInner/ReadInt32#1"},
         {&BluetoothHostStub::GetRemoteDeviceInfoInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "GetRemoteDeviceInfoInner/ReadString#1"},
         {&BluetoothHostStub::GetRemoteDeviceInfoInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "GetRemoteDeviceInfoInner/ReadInt32#1"},
         {&BluetoothHostStub::UpdateVirtualDeviceInner,
          {},
@@ -288,7 +291,7 @@ void AppendHostStubCases6(std::vector<HostStubHandlerCase> &cases)
 {
     const std::vector<HostStubHandlerCase> part = {
         {&BluetoothHostStub::SatelliteControlInner,
-         {"ReadInt32", "ReadInt32"},
+         {"ReadInt32"},
          BT_ERR_IPC_TRANS_FAILED, "SatelliteControlInner/ReadInt32#2"},
         {&BluetoothHostStub::IsSupportVirtualAutoConnectInner,
          {},
@@ -297,10 +300,10 @@ void AppendHostStubCases6(std::vector<HostStubHandlerCase> &cases)
          {},
          BT_ERR_IPC_TRANS_FAILED, "SetVirtualAutoConnectTypeInner/ReadString#1"},
         {&BluetoothHostStub::SetVirtualAutoConnectTypeInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "SetVirtualAutoConnectTypeInner/ReadInt32#1"},
         {&BluetoothHostStub::SetVirtualAutoConnectTypeInner,
-         {"ReadString", "ReadString", "ReadInt32", "ReadInt32"},
+         {"ReadString", "ReadInt32"},
          BT_ERR_IPC_TRANS_FAILED, "SetVirtualAutoConnectTypeInner/ReadInt32#2"},
         {&BluetoothHostStub::SetFastScanLevelInner,
          {},
@@ -309,13 +312,13 @@ void AppendHostStubCases6(std::vector<HostStubHandlerCase> &cases)
          {},
          BT_ERR_IPC_TRANS_FAILED, "ControlDeviceActionInner/ReadString#1"},
         {&BluetoothHostStub::ControlDeviceActionInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "ControlDeviceActionInner/ReadUint32#1"},
         {&BluetoothHostStub::ControlDeviceActionInner,
-         {"ReadString", "ReadString", "ReadUint32", "ReadUint32"},
+         {"ReadString", "ReadUint32"},
          BT_ERR_IPC_TRANS_FAILED, "ControlDeviceActionInner/ReadUint32#2"},
         {&BluetoothHostStub::ControlDeviceActionInner,
-         {"ReadString", "ReadString", "ReadUint32", "ReadUint32", "ReadUint32", "ReadUint32"},
+         {"ReadString", "ReadUint32", "ReadUint32"},
          BT_ERR_IPC_TRANS_FAILED, "ControlDeviceActionInner/ReadUint32#3"},
         {&BluetoothHostStub::GetLastConnectionTimeInner,
          {},
@@ -336,6 +339,7 @@ void AppendHostStubCases7(std::vector<HostStubHandlerCase> &cases)
         {&BluetoothHostStub::UpdateCloudBluetoothDeviceInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "UpdateCloudBluetoothDeviceInner/ReadInt32#1"},
+#ifdef BLUETOOTH_KIA_ENABLE
         {&BluetoothHostStub::UpdateRefusePolicyInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt32#1"},
@@ -345,11 +349,12 @@ void AppendHostStubCases7(std::vector<HostStubHandlerCase> &cases)
         {&BluetoothHostStub::UpdateRefusePolicyInner,
          {"ReadInt32", "ReadInt32", "ReadInt32", "ReadInt32"},
          BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt64#1"},
+#endif
         {&BluetoothHostStub::SetCarKeyCardDataInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "SetCarKeyCardDataInner/ReadString#1"},
         {&BluetoothHostStub::SetCarKeyCardDataInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "SetCarKeyCardDataInner/ReadInt32#1"},
         {&BluetoothHostStub::NotifyDialogResultInner,
          {},
@@ -364,13 +369,13 @@ void AppendHostStubCases7(std::vector<HostStubHandlerCase> &cases)
          {},
          BT_ERR_IPC_TRANS_FAILED, "SetCallingPackageNameInner/ReadString#1"},
         {&BluetoothHostStub::SetCallingPackageNameInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "SetCallingPackageNameInner/ReadString#2"},
         {&BluetoothHostStub::StartRemoteSdpSearchInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "StartRemoteSdpSearchInner/ReadString#1"},
         {&BluetoothHostStub::StartRemoteSdpSearchInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "StartRemoteSdpSearchInner/ReadString#2"},
     };
     cases.insert(cases.end(), part.begin(), part.end());
@@ -392,16 +397,16 @@ void AppendHostStubCases8(std::vector<HostStubHandlerCase> &cases)
          {},
          BT_ERR_IPC_TRANS_FAILED, "SetConnectionPriorityInner/ReadString#1"},
         {&BluetoothHostStub::SetConnectionPriorityInner,
-         {"ReadString", "ReadString"},
+         {"ReadString"},
          BT_ERR_IPC_TRANS_FAILED, "SetConnectionPriorityInner/ReadInt32#1"},
         {&BluetoothHostStub::VerifyMultiPermissionsInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "VerifyMultiPermissionsInner/ReadBool#1"},
         {&BluetoothHostStub::VerifyMultiPermissionsInner,
-         {"ReadBool", "ReadBool"},
+         {"ReadBool"},
          BT_ERR_IPC_TRANS_FAILED, "VerifyMultiPermissionsInner/ReadInt32#1"},
         {&BluetoothHostStub::VerifyMultiPermissionsInner,
-         {"ReadBool", "ReadBool", "ReadInt32", "ReadInt32"},
+         {"ReadBool", "ReadInt32One"},
          BT_ERR_IPC_TRANS_FAILED, "VerifyMultiPermissionsInner/ReadString#1"},
         {&BluetoothHostStub::UpdateSecondaryPhonePairModeInner,
          {},

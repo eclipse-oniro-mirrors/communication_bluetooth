@@ -1175,6 +1175,10 @@ ohos_unittest("btfw_bluetooth_hci_callback_test") {
 
 ohos_unittest("btfw_audio_framework_adapter_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
   sources = [ "bluetooth_audio_framework_adapter_test.cpp" ]
 
   configs = [

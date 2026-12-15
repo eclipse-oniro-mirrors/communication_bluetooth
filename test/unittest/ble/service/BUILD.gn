@@ -84,6 +84,10 @@ ohos_unittest("btfw_ble_service_scan_filter_unit_test") {
 
 ohos_unittest("btfw_ble_service_advertiser_impl_unit_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [ "ble_advertiser_impl_test.cpp", ]
 
