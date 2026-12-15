@@ -34,6 +34,8 @@ namespace Bluetooth {
 using namespace OHOS;
 using namespace Security::AccessToken;
 
+constexpr uint32_t TARGET_API_VERSION_MAJOR_MOD = 1000;
+
 bool g_isAllGranted = false;
 
 SafeMap<uint32_t, std::string> PermissionManager::callingNameCache_ {};
@@ -214,11 +216,11 @@ bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
         return false;
     }
 
-    version.major = bundleInfo.targetVersion;
+    version.major = static_cast<int32_t>(bundleInfo.targetVersion % TARGET_API_VERSION_MAJOR_MOD);
     version.minor = bundleInfo.targetMinorApiVersion;
     version.patch = bundleInfo.targetPatchApiVersion;
-    HILOGI("[PERMISSION] target API version: %{public}d.%{public}d.%{public}d",
-        version.major, version.minor, version.patch);
+    HILOGI("[PERMISSION] raw targetVersion(%{public}u), target API version: %{public}d.%{public}d.%{public}d",
+        bundleInfo.targetVersion, version.major, version.minor, version.patch);
     return true;
 }
 
