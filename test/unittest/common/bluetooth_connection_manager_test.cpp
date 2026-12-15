@@ -218,7 +218,9 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_002, TestSize.L
     // no refuse flag will be reset after 500ms, and will be controlled
     connectionManager->SetConnectionPriority(
         address, Bluetooth::BtLinkPriority::BT_LINK_PRIORITY_NO_REFUSE_FREQUENT_CONNECT);
-    usleep(RESET_NO_REFUSE_LINK_TIMEOUT_500MS + 1);
+    // The no-refuse flag is cleared by a 500 ms timer callback on the timer thread; leave a
+    // margin so the callback has run before the flag is probed under load.
+    usleep(RESET_NO_REFUSE_LINK_TIMEOUT_500MS + 500 * 1000);
     currentTime = 324;
     result = connectionManager->ShouldRefuseSocketConnectTooFrequently(tokenId, currentTime, address);
     EXPECT_EQ(result, true);

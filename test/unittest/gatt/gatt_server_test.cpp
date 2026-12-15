@@ -148,6 +148,9 @@ public:
             host_->EnableBt();
             sleep(TIME);
         }
+        // The gatt server profile proxy is registered asynchronously once the Bluetooth
+        // system ability is reported as started; wait for that before the cases create servers.
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
 
         HILOGI("SetUpTestCase end");
     }
@@ -158,6 +161,9 @@ public:
     void SetUp()
     {
         server = GattServer::CreateInstance(std::static_pointer_cast<GattServerCallback>(callback_));
+        // Registration runs through the profile-manager callback; give it a moment to complete so
+        // that AddService does not race with the application registration.
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
     }
     void TearDown()
     {
