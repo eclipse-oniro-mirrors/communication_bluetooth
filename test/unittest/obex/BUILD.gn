@@ -254,7 +254,10 @@ ohos_unittest("btfw_obex_server_socket_thread_unit_test") {
 ohos_unittest("btfw_obex_server_session_unit_test") {
   module_out_path = module_output_path
 
-  sources = [ "obex_server_session_test.cpp" ]
+  sources = [
+    "obex_server_session_test.cpp",
+    "opp_transfer_parcel_cov_test.cpp",
+  ]
 
   configs = [ ":module_private_config" ]
 
