@@ -1101,6 +1101,10 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_006, TestS
     auto future = std::async(
         std::launch::async,
         [clientIf, uuid]() {
+            // Let RegisterSharedApplication enqueue its registration before the client callback is
+            // reported; otherwise the callback can be handled before the waiter is installed and the
+            // call times out with GATT_FAILURE.
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
             g_btgattCallbacks->client->register_client_cb(0, clientIf, uuid);
         }
     );
@@ -1109,6 +1113,7 @@ HWTEST_F(GattClientServiceTest, gatt_client_RegisterSharedApplication_006, TestS
     auto future1 = std::async(
         std::launch::async,
         [clientIf1, uuid1]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
             g_btgattCallbacks->client->register_client_cb(0, clientIf1, uuid1);
         }
     );

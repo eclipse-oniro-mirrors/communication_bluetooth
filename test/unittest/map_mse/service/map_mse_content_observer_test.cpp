@@ -18,7 +18,10 @@
 #include <vector>
 #include <cstdint>
 #include <optional>
+#include <chrono>
+#include <future>
 #include "map_mse_content_observer.h"
+#include "thread_util.h"
 #include "bluetooth_host.h"
 #include "bluetooth_log.h"
 #include "../../map_mse/service/data_share_helper_impl_test.h"
@@ -35,10 +38,25 @@ using Message = MapMseContentObserver::Message;
 constexpr int32_t TIME = 4;
 static BluetoothHost *host_;
 
+// Data-share observer callbacks are forwarded onto the MAP thread capturing the observer; drain
+// that queue before the fixture destroys the observer/client so no task runs on a dead object.
+static void WaitMapThreadIdle(void)
+{
+    std::promise<void> done;
+    auto future = done.get_future();
+    DoInMapThread([&done]() { done.set_value(); });
+    if (future.wait_for(std::chrono::milliseconds(2000)) != std::future_status::ready) {
+        HILOGE("WaitMapThreadIdle timeout");
+    }
+}
+
 class MapMseContentObserverTest : public testing::Test {
 public:
     MapMseContentObserverTest() {}
-    ~MapMseContentObserverTest() {}
+    ~MapMseContentObserverTest()
+    {
+        WaitMapThreadIdle();
+    }
     MapMnsSdpFoundRecord record;
     MapMseServiceImpl mapMseServiceImpl;
     std::shared_ptr<MapMseMnsClient> mnsClient = nullptr;
@@ -81,11 +99,14 @@ void MapMseContentObserverTest::SetUp()
 }
 
 void MapMseContentObserverTest::TearDown() {
+    WaitMapThreadIdle();
     if (mapMseContentObserver) {
         mapMseContentObserver->UnSubscribeSmsEvent();
     }
+    WaitMapThreadIdle();
     mapMseContentObserver = nullptr;
     mnsClient = nullptr;
+    WaitMapThreadIdle();
 }
 
 HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_SetNotificationRegistration_001, TestSize.Level1)

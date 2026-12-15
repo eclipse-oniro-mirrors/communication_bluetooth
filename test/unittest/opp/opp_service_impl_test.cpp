@@ -15,6 +15,9 @@
 
 #include <gtest/gtest.h>
 #include <cstring>
+#include <chrono>
+#include <future>
+#include "thread_util.h"
 #include "adapter_device_config.h"
 #include "opp_service_impl.h"
 #include "bluetooth_host.h"
@@ -34,6 +37,18 @@ using namespace std;
 
 static BluetoothHost *host_;
 const int TIME = 4;
+
+// OppServiceImpl posts work onto the OPP thread capturing 'this'; drain that queue before the
+// fixture destroys the impl so a pending task cannot run on a dead object during teardown.
+static void WaitOppThreadIdle(void)
+{
+    std::promise<void> done;
+    auto future = done.get_future();
+    DoInOppThread([&done]() { done.set_value(); });
+    if (future.wait_for(std::chrono::milliseconds(2000)) != std::future_status::ready) {
+        HILOGE("WaitOppThreadIdle timeout");
+    }
+}
 static string filePath = "/data/service/el1/public/bluetooth/bluetooth_audio_manager_config.xml";
 
 class OppServiceImplTest : public testing::Test {
@@ -61,6 +76,7 @@ OppServiceImplTest::OppServiceImplTest()
 
 OppServiceImplTest::~OppServiceImplTest()
 {
+    WaitOppThreadIdle();
     if (OppServiceImplTest_) {
         OppServiceImplTest_->stateMachines_.clear();
     }
@@ -94,6 +110,7 @@ void OppServiceImplTest::SetUp()
 
 void OppServiceImplTest::TearDown()
 {
+    WaitOppThreadIdle();
 }
 
 /*
