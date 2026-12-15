@@ -62,7 +62,7 @@ public:
     std::vector<RawAddress> GetBtPairedDevices() const;
     bool CancelPairing(const RawAddress &device) const;
     std::shared_ptr<BluetoothDevice> GetBluetoothDeviceFromMap(const RawAddress &device) const;
-    bool RemovePair(const RawAddress &device);
+    bool RemovePair(const RawAddress &device, const std::string &callerName = "");
     std::vector<RawAddress> removeAllDevicesFromMap();
     int GetPairState(const RawAddress &device) const;
     int GetDeviceType(const RawAddress &device) const;

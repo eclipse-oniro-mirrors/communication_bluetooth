@@ -843,7 +843,7 @@ bool ClassicAdapter::CancelPairing(const RawAddress &device)
     return remoteDeviceProperties_->CancelPairing(device);
 }
 
-bool ClassicAdapter::RemovePair(int32_t transport, const RawAddress &device)
+bool ClassicAdapter::RemovePair(int32_t transport, const RawAddress &device, const std::string &callingName)
 {
     bool isConnected = (a2dpSrcService_ != nullptr &&
         a2dpSrcService_->GetDeviceState(device) != static_cast<int>(BTConnectState::DISCONNECTED)) ||
@@ -856,17 +856,19 @@ bool ClassicAdapter::RemovePair(int32_t transport, const RawAddress &device)
             REMOVEPAIR_BT_DISCONNECT_ACL);
         std::string taskName = "RemovePair-" + GetEncryptAddr((device).GetAddress());
         ThreadUtil::GetInstance().PostTask(
-            THREAD_ID_CLASSIC, [this, transport, device] {this->RemovePairInner(transport, device);},
+            THREAD_ID_CLASSIC, [this, transport, device, callingName] {
+                this->RemovePairInner(transport, device, callingName);
+            },
             DELAY_REMOVE_PAIR, taskName);
     } else {
-        return RemovePairInner(transport, device);
+        return RemovePairInner(transport, device, callingName);
     }
     return true;
 }
 
-bool ClassicAdapter::RemovePairInner(int32_t transport, const RawAddress &device) const
+bool ClassicAdapter::RemovePairInner(int32_t transport, const RawAddress &device, const std::string &callingName) const
 {
-    if (!remoteDeviceProperties_->RemovePair(device)) {
+    if (!remoteDeviceProperties_->RemovePair(device, callingName)) {
         return false;
     }
     if (transport == BT_TRANSPORT_NONE) {
