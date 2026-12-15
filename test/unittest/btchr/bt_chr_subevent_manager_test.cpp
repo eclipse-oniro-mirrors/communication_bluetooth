@@ -80,6 +80,19 @@ HWTEST_F(BtChrSubeventManagerTest, Test_GetDeviceInfoFromMap_001, TestSize.Level
 }
 
 /**
+ * @tc.name: Test_SetLocalDeviceNameNull_001
+ * @tc.desc: A null update keeps the existing local name in BTCOMMON.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrSubeventManagerTest, Test_SetLocalDeviceNameNull_001, TestSize.Level1)
+{
+    char name[] = "DeviceName";
+    BtChrSetLocalDeviceName(name);
+    BtChrSetLocalDeviceName(nullptr);
+    EXPECT_NE(BtChrGetBtCommonJsonStr("").find("\"LOCALDEVICENAME\":\"DeviceName\""), std::string::npos);
+}
+
+/**
  * @tc.name: Test_BtChrUpdateLinkType_001
  * @tc.desc: Verify the BtChrUpdateLinkType function.
  * @tc.type: FUNC

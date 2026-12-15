@@ -18,32 +18,12 @@
 
 #include "pbap_pce_state_machine.h"
 #include <cstdint>
-#include <ctime>
-#include <sys/time.h>
 #include <utility>
 #include <vector>
 #include "bt_def.h"
-#include "bt_chr_dft_exception.h"
-#include "bt_chr_ue_manager.h"
 #include "pbap_pce_app_params.h"
 #include "pbap_pce_service_impl.h"
 #include "power_manager.h"
-
-namespace {
-constexpr int64_t CHR_MS_PER_SEC = 1000;
-constexpr int64_t CHR_NS_PER_MS = 1000000;
-
-int64_t NowBoottimeMs()
-{
-    struct timespec ts = {};
-    if (clock_gettime(CLOCK_BOOTTIME, &ts) != 0) {
-        PBAP_PCE_LOG_ERROR("%{public}s clock_gettime failed", __PRETTY_FUNCTION__);
-        return 0;
-    }
-    return static_cast<int64_t>(ts.tv_sec) * CHR_MS_PER_SEC + ts.tv_nsec / CHR_NS_PER_MS;
-}
-
-}  // namespace
 
 // 合并为单文件后，各状态日志格式串加状态名前缀，便于按状态过滤
 #define PCE_DISCONNECTED_LOG_DEBUG(fmt, ...) PBAP_PCE_LOG_DEBUG("[Disconnected]" fmt, ##__VA_ARGS__)
@@ -65,15 +45,20 @@ int64_t NowBoottimeMs()
 
 namespace OHOS {
 namespace bluetooth {
+namespace {
+int ToSyncFailReason(int reason)
+{
+    return (reason > PBAP_PCE_SYNC_FAIL_NONE) ? reason : PBAP_PCE_SYNC_FAIL_OBEX_ERR;
+}
+}  // namespace
+
 PbapPceStateMachine::PbapPceStateMachine(const RawAddress &dev, PbapPceServiceImpl &pceService, PbapPceSdp &pbapPceSdp,
     std::shared_ptr<IPbapPceObserver> observer)
     : device_(dev),
       pceService_(&pceService),
       pbapPceSdp_(pbapPceSdp),
       observer_(std::move(observer)),
-      targetState_(PCE_TARGET_STATE_UNKNOWN),
-      connectFailReason_(PBAP_PCE_CONN_FAIL_NONE),
-      chrSyncFailReason_(PBAP_PCE_SYNC_FAIL_NONE)
+      targetState_(PCE_TARGET_STATE_UNKNOWN)
 {
     std::unique_ptr<State> disconnected =
         std::make_unique<PceDisconnectedState>(PCE_DISCONNECTED_STATE, *this, observer_);
@@ -288,75 +273,6 @@ int PbapPceStateMachine::GetConnectFailReason() const
     return connectFailReason_;
 }
 
-void PbapPceStateMachine::RecordContactsConnecting()
-{
-    chrConnConnectingTime_ = NowBoottimeMs();
-    chrConnConnectedTime_ = 0;
-    chrSyncStartTime_ = 0;
-    chrSyncEndTime_ = 0;
-    chrSyncStarted_ = false;
-    chrSyncFailed_ = false;
-    chrSyncFailReason_ = PBAP_PCE_SYNC_FAIL_NONE;
-}
-
-void PbapPceStateMachine::MarkChrConnConnected()
-{
-    if (chrConnConnectingTime_ == 0) {
-        chrConnConnectingTime_ = NowBoottimeMs();
-    }
-    chrConnConnectedTime_ = NowBoottimeMs();
-}
-
-void PbapPceStateMachine::RecordContactsConnectFailed(int reason)
-{
-    SetConnectFailReason(reason);
-}
-
-void PbapPceStateMachine::MarkChrSyncStart()
-{
-    chrSyncStarted_ = true;
-    chrSyncFailed_ = false;
-    chrSyncFailReason_ = PBAP_PCE_SYNC_FAIL_NONE;
-    chrSyncStartTime_ = NowBoottimeMs();
-    chrSyncEndTime_ = 0;
-}
-
-void PbapPceStateMachine::MarkChrSyncFinish(bool failed, int failReason)
-{
-    chrSyncFailed_ = failed;
-    chrSyncFailReason_ = failed ? failReason : PBAP_PCE_SYNC_FAIL_NONE;
-    chrSyncEndTime_ = NowBoottimeMs();
-}
-
-void PbapPceStateMachine::RecordContactsSyncFinish(bool failed, int failReason)
-{
-    MarkChrSyncFinish(failed, failReason);
-}
-
-void PbapPceStateMachine::ReportContactsSynUeEvent(bool connectFailed, int connectFailReason)
-{
-    if (chrConnConnectingTime_ == 0) {
-        return;
-    }
-    PBAP_PCE_LOG_INFO("%{public}s addr=%{public}s connectFailed=%{public}d connectFailReason=%{public}d "
-        "syncStarted=%{public}d syncFailed=%{public}d", __PRETTY_FUNCTION__,
-        GetEncryptAddr(device_.GetAddress()).c_str(), static_cast<int>(connectFailed),
-        connectFailReason, static_cast<int>(chrSyncStarted_), static_cast<int>(chrSyncFailed_));
-#ifdef BLUETOOTH_CAR_POLICY_FEATURE
-    OHOS::bluetooth::BtChrUeManager::GetInstance()->WriteContactsSynStatusRecordCarUe(
-        connectFailed, connectFailReason, chrConnConnectingTime_, chrConnConnectedTime_,
-        chrSyncStartTime_, chrSyncEndTime_, NowBoottimeMs(), chrSyncStarted_, chrSyncFailed_,
-        chrSyncFailReason_, device_.GetAddress());
-#endif
-    chrConnConnectingTime_ = 0;
-    chrConnConnectedTime_ = 0;
-    chrSyncStartTime_ = 0;
-    chrSyncEndTime_ = 0;
-    chrSyncStarted_ = false;
-    chrSyncFailed_ = false;
-    chrSyncFailReason_ = PBAP_PCE_SYNC_FAIL_NONE;
-}
-
 const RawAddress &PbapPceStateMachine::GetDevice() const
 {
     return this->device_;
@@ -462,8 +378,10 @@ void PceDisconnectedState::Entry()
     PCE_DISCONNECTED_LOG_INFO("%{public}s, observer->OnServiceConnectionStateChanged", __PRETTY_FUNCTION__);
     auto &device = stateMachine_.GetDevice();
     IPowerManager::GetInstance()->StatusUpdate(RequestStatus::CONNECT_OFF, PROFILE_NAME_PBAP_PCE, device);
-    stateMachine_.ReportContactsSynUeEvent(stateMachine_.IsConnectFailed(), stateMachine_.GetConnectFailReason());
     if (observer_) {
+        if (stateMachine_.IsConnectFailed()) {
+            observer_->OnConnectFailed(device, stateMachine_.GetConnectFailReason());
+        }
         observer_->OnConnectionStateChanged(device, static_cast<int>(BTConnectState::DISCONNECTED), 0);
     }
     // 连接尝试失败（对端拒绝/超时/SDP失败等）时，在 DISCONNECTED 通知之后将同步状态
@@ -523,7 +441,6 @@ PceConnectingState::PceConnectingState(
 void PceConnectingState::Entry()
 {
     PCE_CONNECTING_LOG_INFO("observer_ -> CONNECTING");
-    stateMachine_.RecordContactsConnecting();
     auto device = stateMachine_.GetDevice();
     if (observer_) {
         observer_->OnConnectionStateChanged(device, static_cast<int>(BTConnectState::CONNECTING), 0);
@@ -642,7 +559,7 @@ void PceConnectingState::ProcessSdpFinish(const utility::Message &msg)
     if (!createRet) {
         PCE_CONNECTING_LOG_ERROR("%{public}s CreateObexClient failed, transitioning to DISCONNECTING",
             __PRETTY_FUNCTION__);
-        stateMachine_.RecordContactsConnectFailed(PBAP_PCE_CONN_FAIL_SDP);
+        stateMachine_.SetConnectFailReason(PBAP_PCE_CONN_FAIL_SDP);
         stateMachine_.MarkConnectFailed();
         Transition(PCE_DISCONNECTING_STATE);
     } else {
@@ -792,7 +709,6 @@ PceConnectedState::PceConnectedState(
 void PceConnectedState::Entry()
 {
     PCE_CONNECTED_LOG_INFO("%{public}s, observer->OnConnectionStateChanged", __PRETTY_FUNCTION__);
-    stateMachine_.MarkChrConnConnected();
     auto &device = stateMachine_.GetDevice();
     IPowerManager::GetInstance()->StatusUpdate(RequestStatus::CONNECT_ON, PROFILE_NAME_PBAP_PCE, device);
     if (observer_) {
@@ -814,6 +730,7 @@ void PceConnectedState::Entry()
 
 void PceConnectedState::Exit()
 {
+    downloadPending_ = false;
     PCE_CONNECTED_LOG_DEBUG("%{public}s Exit", __PRETTY_FUNCTION__);
 }
 
@@ -904,11 +821,11 @@ bool PceConnectedState::Dispatch(const utility::Message &msg)
 
 void PceConnectedState::ProcessDownloadFailed(const utility::Message &msg)
 {
+    downloadPending_ = false;
     PCE_CONNECTED_LOG_WARN("%{public}s PCE_DOWNLOAD_FAILED received, failReason=%{public}d",
         __PRETTY_FUNCTION__, msg.arg1_);
-    int syncFailReason = (msg.arg1_ > 0) ? msg.arg1_ : PBAP_PCE_SYNC_FAIL_OBEX_ERR;
-    stateMachine_.RecordContactsSyncFinish(true, syncFailReason);
     if (observer_) {
+        observer_->OnSyncEvent(stateMachine_.GetDevice(), PbapPceSyncEvent::FINISHED, ToSyncFailReason(msg.arg1_));
         observer_->OnSyncStateChange(stateMachine_.GetDevice(),
             static_cast<int>(PBAP_PCE_PHONEBOOK_STATE_DOWNLOAD_ERROR));
     }
@@ -920,7 +837,7 @@ void PceConnectedState::ProcessReqDownload(const utility::Message &msg)
     // 统一的下载触发入口：Entry 自动触发与外部 Connect 手动触发均经此处理
     // 禁止在此处理中触发 Transition（Entry 调用栈内同步分发，递归 Transition 会破坏状态栈）
     auto &dev = stateMachine_.GetDevice();
-    if (stateMachine_.IsBusy()) {
+    if (downloadPending_ || stateMachine_.IsBusy()) {
         PCE_CONNECTED_LOG_INFO("PCE_REQ_DOWNLOAD ignored, already busy, addr=%{public}s",
             GetEncryptAddr(dev.GetAddress()).c_str());
         return;
@@ -933,7 +850,10 @@ void PceConnectedState::ProcessReqDownload(const utility::Message &msg)
     }
     PCE_CONNECTED_LOG_INFO("download triggered via PCE_REQ_DOWNLOAD, addr=%{public}s",
         GetEncryptAddr(dev.GetAddress()).c_str());
-    stateMachine_.MarkChrSyncStart();
+    downloadPending_ = true;
+    if (observer_) {
+        observer_->OnSyncEvent(dev, PbapPceSyncEvent::STARTED, PBAP_PCE_SYNC_FAIL_NONE);
+    }
     DoInPbapSyncThread([obexClient]() {
         obexClient->DownloadContactsAndCallLogs();
     });
@@ -941,9 +861,10 @@ void PceConnectedState::ProcessReqDownload(const utility::Message &msg)
 
 void PceConnectedState::ProcessDownloadComplete(const utility::Message &msg)
 {
+    downloadPending_ = false;
     PCE_CONNECTED_LOG_INFO("%{public}s PCE_DOWNLOAD_COMPLETE received", __PRETTY_FUNCTION__);
-    stateMachine_.RecordContactsSyncFinish(false, PBAP_PCE_SYNC_FAIL_NONE);
     if (observer_) {
+        observer_->OnSyncEvent(stateMachine_.GetDevice(), PbapPceSyncEvent::FINISHED, PBAP_PCE_SYNC_FAIL_NONE);
         observer_->OnSyncStateChange(stateMachine_.GetDevice(),
             static_cast<int>(PBAP_PCE_PHONEBOOK_STATE_DOWNLOADED));
     }
@@ -1008,17 +929,20 @@ bool PceDisconnectingState::Dispatch(const utility::Message &msg)
             Transition(PCE_DISCONNECTED_STATE);
             break;
         case PCE_DOWNLOAD_COMPLETE:
-            PCE_DISCONNECTING_LOG_INFO("%{public}s PCE_DOWNLOAD_COMPLETE ignored in DISCONNECTING",
+            PCE_DISCONNECTING_LOG_INFO("%{public}s PCE_DOWNLOAD_COMPLETE in DISCONNECTING",
                 __PRETTY_FUNCTION__);
-            stateMachine_.MarkChrSyncFinish(false, PBAP_PCE_SYNC_FAIL_NONE);
+            if (observer_) {
+                observer_->OnSyncEvent(stateMachine_.GetDevice(), PbapPceSyncEvent::FINISHED, PBAP_PCE_SYNC_FAIL_NONE);
+            }
             break;
-        case PCE_DOWNLOAD_FAILED: {
+        case PCE_DOWNLOAD_FAILED:
             PCE_DISCONNECTING_LOG_INFO("%{public}s PCE_DOWNLOAD_FAILED in DISCONNECTING, failReason=%{public}d",
                 __PRETTY_FUNCTION__, msg.arg1_);
-            int syncFailReason = (msg.arg1_ > 0) ? msg.arg1_ : PBAP_PCE_SYNC_FAIL_OBEX_ERR;
-            stateMachine_.MarkChrSyncFinish(true, syncFailReason);
+            if (observer_) {
+                observer_->OnSyncEvent(stateMachine_.GetDevice(),
+                    PbapPceSyncEvent::FINISHED, ToSyncFailReason(msg.arg1_));
+            }
             break;
-        }
         case PCE_DISCONNECT_TIMEOUT:
             PCE_DISCONNECTING_LOG_DEBUG("%{public}s handling PCE_DISCONNECT_TIMEOUT", __PRETTY_FUNCTION__);
             OnDisconnectTimeout();

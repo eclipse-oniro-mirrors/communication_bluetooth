@@ -25,8 +25,8 @@
 #include <endian.h>
 #include "pbap_pce_obex_client.h"
 #include "pbap_pce_service_impl.h"
+#include "interface_profile_pbap_pce.h"
 #include "interface_profile_socket.h"
-#include "bt_chr_dft_exception.h"
 #include "profile_service_manager.h"
 #include "raw_address.h"
 #include "service_util.h"
@@ -52,6 +52,8 @@ const std::string PATH_MCH = "telecom/mch";    // 未接来电
 const std::string PATH_ICH = "telecom/ich";    // 已接来电
 const std::string PATH_OCH = "telecom/och";    // 已拨电话
 const std::string VCARD_FILE_SUFFIX = ".vcf";
+// 本地会话已失效时无有效的对端响应码，由状态机按传输失败归因
+constexpr int RESPONSE_CODE_NONE = 0;
 
 size_t MemoryBodyObject::Write(const uint8_t *buf, size_t bufLen)
 {
@@ -384,7 +386,9 @@ void PbapPceObexClient::OnConnectResp(ObexHeader &reply, uint8_t responseCode)
     auto session = GetClientSessionLocked();
     if (session == nullptr) {
         HILOGE("[PbapPceObexClient] OnConnectResp: clientSession_ is null");
-        NotifyConnectFailed(responseCode);
+        // 本地会话已失效：保留对端明确失败码，成功响应按传输失败处理
+        int failCode = (responseCode == OBEX_HTTP_OK) ? RESPONSE_CODE_NONE : responseCode;
+        NotifyConnectFailed(failCode);
         return;
     }
 

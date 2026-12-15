@@ -24,6 +24,7 @@
 #include <set>
 #include <queue>
 #include <functional>
+#include <mutex>
 #include "safe_map.h"
 #include "safe_vector.h"
 #include "securec.h"
@@ -93,6 +94,7 @@ SafeMap<uint8_t, PowerLevelStatistics> g_powerLevelStat;
 
 std::mutex g_connectedDeviceSetMutex {};
 std::set<std::string> g_ConnectedDeviceSet;
+std::mutex g_localDeviceNameMutex;
 std::string g_localDeviceName;
 
 PowerLevelStatistics::PowerLevelStatistics()
@@ -103,6 +105,10 @@ PowerLevelStatistics::PowerLevelStatistics()
 
 void BtChrSetLocalDeviceName(char *deviceName)
 {
+    if (deviceName == nullptr) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(g_localDeviceNameMutex);
     g_localDeviceName = deviceName;
 }
 
@@ -271,8 +277,13 @@ static cJSON* GetDeviceInfoJsonValue(const std::string& peerAddr, BtChrDeviceInf
 
 std::string BtChrGetBtCommonJsonStr(const std::string& peerAddr)
 {
+    std::string localDeviceName;
+    {
+        std::lock_guard<std::mutex> lock(g_localDeviceNameMutex);
+        localDeviceName = g_localDeviceName;
+    }
     cJSON *root = cJSON_CreateObject();
-    cJSON_AddStringToObject(root, "LOCALDEVICENAME", g_localDeviceName.c_str());
+    cJSON_AddStringToObject(root, "LOCALDEVICENAME", localDeviceName.c_str());
     if (!peerAddr.empty()) {
         BtChrDeviceInfo deviceInfo;
         if (GetDeviceInfoFromMap(peerAddr, deviceInfo)) {

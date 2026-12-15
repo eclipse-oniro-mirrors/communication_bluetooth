@@ -370,9 +370,7 @@ static void WriteUeEvent(const char *domain, const std::string& eventName,
     if (hiSysEventParams.size() == 0) {
         return;
     }
-    HiSysEventParam eventParamArr[hiSysEventParams.size()];
-    std::copy(hiSysEventParams.begin(), hiSysEventParams.end(), eventParamArr);
-    OH_HiSysEvent_Write(domain, eventName.c_str(), HISYSEVENT_BEHAVIOR, eventParamArr,
+    OH_HiSysEvent_Write(domain, eventName.c_str(), HISYSEVENT_BEHAVIOR, hiSysEventParams.data(),
         hiSysEventParams.size());
 }
 

@@ -79,8 +79,13 @@ public:
     void OnBtSettingsUiChanged(int newStatus);
     void OnCallChanged(const std::string &addr, int callState);
     void OnScoSwitchChanged(const std::string &addr, int scoState);
-    /// PBAP PCE Action 完成回调（电话簿拉取完成等），由 PbapPceObserverImpl 转发。
-    void OnPbapActionCompleted(const std::string &addr, int syncState);
+    /// PBAP 连接失败原因（PbapPceConnFailReason），由 PbapPceObserverImpl 转发，先于 DISCONNECTED 到达。
+    void OnPbapConnectFailed(const std::string &addr, int reason);
+    /// PBAP 下载触发；与连接时点一样在 car policy 线程取时，保证时序不倒挂。
+    void OnPbapSyncStarted(const std::string &addr);
+    /// PBAP 同步结束（failReason 为 PbapPceSyncFailReason，NONE 表示成功），由 PbapPceObserverImpl 转发，
+    /// 先于 DOWNLOADED / DOWNLOAD_ERROR 到达；断开中结束的同步只有此回调。
+    void OnPbapSyncFinished(const std::string &addr, int failReason);
     /// 经典蓝牙扫描状态变化（STARTED/STOPED），由 ClassicAdapterObserverImpl 转发。
     void OnDiscoveryStateChanged(int discoveryState);
     /// 扫描中发现设备（首个设备触发上报），由 ClassicAdapterObserverImpl 转发。
@@ -141,6 +146,8 @@ private:
     /// 用于决定是否需要开启可配对广播（已有设备连接时无需广播）。
     bool IsCarConnectedOrConnecting() const;
 
+    /// Profile CONNECTED 处理：HFP 联动 A2DP，并终止回连引擎。
+    void HandleProfileConnected(const std::string &addr, ProfileType profile);
     /// Profile 链路打点处理（HFP/A2DP 三时点 + 回连标记）。
     void HandleProfileLinkRecord(const std::string &addr, ProfileType profile, int nextState);
     /// PBAP 通讯录同步打点处理（CONNECTING/CONNECTED 记时点，DISCONNECTED 上报）。
@@ -172,11 +179,8 @@ private:
     std::unordered_map<std::string, int> prevA2dpState_;
     // per-device PBAP 上次状态缓存（用于判定全部 Profile 断开 + PBAP sync 指标起止时间）
     std::unordered_map<std::string, int> prevPbapState_;
-    // per-device PBAP 通讯录同步打点时点（value=GetCurrentTimeMs() 格式化串）
-    std::unordered_map<std::string, std::string> pbapConnectingTime_;
-    std::unordered_map<std::string, std::string> pbapConnectedTime_;
-    std::unordered_map<std::string, std::string> pbapSyncStartTime_;
-    std::unordered_map<std::string, std::string> pbapSyncEndTime_;
+    // per-device PBAP 通讯录同步打点（CONNECTING 时新建，DISCONNECTED 时上报并移除）
+    std::unordered_map<std::string, PbapSyncRecord> pbapSyncRecords_;
 
     // Profile 链路打点采集（BT_CALL_MUSIC_LINK_STATUS_RECORD，key=addr|profileType）
     std::unordered_map<std::string, std::string> profileConnectingTime_;
