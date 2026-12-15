@@ -34,7 +34,6 @@
 #include "audio_system_client_policy_manager.h"
 #include "raw_address.h"
 #include "audio_stream_manager.h"
-#include "audio_stream_client_policy.h"
 #endif
 
 namespace OHOS {

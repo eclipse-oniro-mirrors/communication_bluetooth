@@ -474,7 +474,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
         nullptr,
     };
     std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
-    EXPECT_EQ(uidList.size(), 2u);
+    EXPECT_EQ(uidList.size(), 3u);
 
     // RUNNING 与 PAUSED 均纳入，其它状态（如 PREPARED）不纳入
     rendererInfos = {

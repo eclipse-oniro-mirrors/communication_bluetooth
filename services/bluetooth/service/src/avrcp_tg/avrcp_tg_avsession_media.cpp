@@ -40,7 +40,7 @@
 #include "avsession_pixel_map_adapter.h"
 #include "avrcp_cover_art_storage.h"
 #include "system_ability_subscriber.h"
-#include "audio_stream_client_policy.h"
+#include "audio_stream_manager.h"
 #ifdef AUDIO_FRAMEWORK
 #include "play_helper.h"
 #endif
@@ -61,22 +61,21 @@ static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs
         [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
 }
 
-// 从音频播放流信息中筛选出「正在本耳机（指定 mac的A2DP设备）上播放/暂停的应用uid，并去重。
+// 从音频播放流信息中筛选出正在本耳机（指定 mac 的 A2DP 设备）上播放/暂停的应用 uid
 static std::vector<int32_t> CollectUidsOnBtDevice(
     const std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> &rendererInfos,
     const std::string &macAddress)
 {
     std::vector<int32_t> uidList;
-    std::set<int32_t> uidSet;
     for (const auto &info : rendererInfos) {
-        // 只收集输出到本耳机分流 A2DP 设备、处于播放/暂停状态的流，并按应用 uid 去重
+        // 只收集输出到本耳机分流 A2DP 设备、处于播放/暂停状态的流
         bool isTargetRenderer = info != nullptr &&
             info->outputDeviceInfo.deviceType_ == AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP &&
             info->outputDeviceInfo.isSplitDevice_ &&
             IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress) &&
             (info->rendererState == AudioStandard::RendererState::RENDERER_RUNNING ||
             info->rendererState == AudioStandard::RendererState::RENDERER_PAUSED);
-        if (isTargetRenderer && uidSet.insert(info->clientUID).second) {
+        if (isTargetRenderer) {
             uidList.push_back(info->clientUID);
         }
     }
@@ -824,7 +823,6 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
 // 按本耳机上播放的应用 uid 下发按键对应的控制命令；返回false：退化到原有流程
 bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std::string &macAddress)
 {
-    auto commandIter = avrcpToAvSessionCommondMap_.find(key);
     if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
         HILOGW("invalid device mac, fallback to common path");
         return false;
@@ -832,7 +830,7 @@ bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std:
 
     // 查询当前所有音频播放流，用于获取每个流所属的应用 uid 和输出设备
     std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
-    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRendererChangeInfos(rendererInfos);
+    int32_t ret = AudioStandard::AudioStreamManager::GetInstance()->GetCurrentRendererChangeInfos(rendererInfos);
     if (ret != 0) {
         HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
         return false;
@@ -845,6 +843,7 @@ bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std:
     }
     // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的session
     AVSession::AVControlCommand command;
+    auto commandIter = avrcpToAvSessionCommondMap_.find(key);
     command.SetCommand(commandIter->second);
     int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
     HILOGI("send command for key %{public}x to %{public}zu uid, result: %{public}d", key, uidList.size(), result);

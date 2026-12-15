@@ -939,7 +939,7 @@ bool BluetoothAudioFrameworkAdapter::IsPausedSplitMediaOnDevice(const std::strin
     HITRACE_METER(BT_TRACE_TAG);
 #ifdef AUDIO_FRAMEWORK
     std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
-    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRendererChangeInfos(rendererInfos);
+    int32_t ret = AudioStandard::AudioStreamManager::GetInstance()->GetCurrentRendererChangeInfos(rendererInfos);
     if (ret != 0) {
         HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
         return false;
@@ -964,7 +964,7 @@ bool BluetoothAudioFrameworkAdapter::IsActiveSplitMediaOnDevice(const std::strin
     HITRACE_METER(BT_TRACE_TAG);
 #ifdef AUDIO_FRAMEWORK
     std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
-    int32_t ret = AudioStandard::AudioStreamPolicyClient::GetInstance().GetCurrentRendererChangeInfos(rendererInfos);
+    int32_t ret = AudioStandard::AudioStreamManager::GetInstance()->GetCurrentRendererChangeInfos(rendererInfos);
     if (ret != 0) {
         HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
         return false;
