@@ -242,7 +242,8 @@ HWTEST_F(AvrcpTgVolumeTest, AvrcpTgVolumeTest_UnitTest_setVolumeOfDevice_001, Te
     g_volumeInterface.setVolumeOfDevice(50, addr);
     int32_t storeVolume = PreferencesManager::Get(addr.ToString(), g_volumeInterface.GetDefaultVolume(),
         PreferencesManagerType::ABS_VOLUME);
-    EXPECT_EQ(storeVolume, 7);
+    // TEST_MAX_VOLUME is 15, AVRCP_MAX_VOL is 127: round(50 * 15 / 127) == 6.
+    EXPECT_EQ(storeVolume, 6);
     HILOGI("AvrcpTgVolumeTest_UnitTest_setVolumeOfDevice_001 end");
 }
 
