@@ -97,6 +97,7 @@ group("fuzz_test") {
     "fuzztest/pbap_pce:fuzztest",
     "fuzztest/socket:fuzztest",
     "fuzztest/hearingaid:fuzztest",
+    "fuzztest/inner:fuzztest",
     "fuzztest/sensorhub_collaboration:fuzztest",
     "fuzztest/sdp:fuzztest",
   ]
