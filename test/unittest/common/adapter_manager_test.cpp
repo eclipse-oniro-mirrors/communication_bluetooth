@@ -108,6 +108,9 @@ public:
     }
     void TearDown()
     {
+        // Cancel timers scheduled by the manager before it is released so no callback
+        // fires into a deleted AdapterManager.
+        utility::CloseAllTimer();
         sleep(TIME_1S);
         delete g_adapterManager;
         g_adapterManager = nullptr;
@@ -260,9 +263,13 @@ HWTEST_F(AdapterManagerTest, AdapterManager_UnitTest_StateChangedCb_004, TestSiz
 HWTEST_F(AdapterManagerTest, AdapterManager_UnitTest_ReleaseWakeLock_001, TestSize.Level1)
 {
     HILOGI("AdapterManager_UnitTest_ReleaseWakeLock_001 enter");
+#ifndef COMMUNICATION_L2
+    GTEST_SKIP() << "COMMUNICATION_L2 wake lock APIs are not built in this target";
+#else
     char *lockName = new char[10];
-    EXPECT_EQ(g_adapterManager->ReleaseWakeLock(lockName), BT_STATUS_SUCCESS);
+    EXPECT_EQ(AdapterManager::ReleaseWakeLock(lockName), BT_STATUS_SUCCESS);
     free(lockName);
+#endif
     HILOGI("AdapterManager_UnitTest_ReleaseWakeLock_001 end");
 }
 

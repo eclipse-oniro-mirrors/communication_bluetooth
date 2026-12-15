@@ -676,7 +676,7 @@ if (bluetooth_pc_ability_enhance) {
 ohos_unittest("btfw_adapter_manager_test") {
   module_out_path = module_output_path
   sources = [
-    #"adapter_manager_test.cpp",
+    "adapter_manager_test.cpp",
     "connect_strategy_manager_test.cpp",
   ]
 
