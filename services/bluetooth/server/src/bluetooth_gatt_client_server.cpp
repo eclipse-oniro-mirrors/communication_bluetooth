@@ -72,8 +72,7 @@ struct BluetoothGattClientServer::impl {
     }
 };
 
-class BluetoothGattClientServer::impl::SystemStateObserver : public ISystemStateObserver,
-    public IAdapterStateObserver {
+class BluetoothGattClientServer::impl::SystemStateObserver : public ISystemStateObserver {
 public:
     explicit SystemStateObserver(BluetoothGattClientServer::impl *impl) : impl_(impl){};
     ~SystemStateObserver() override = default;
@@ -87,29 +86,11 @@ public:
                 break;
             case BTSystemState::OFF:
                 impl_->clientService_ = nullptr;
-                impl_->callbacks_.clear();
                 break;
             default:
                 break;
         }
     }
-
-    void OnStateChange(const BTTransport transport, const BTStateID state) override
-    {
-        if (state != BTStateID::STATE_TURN_OFF) {
-            return;
-        }
-        IAdapterManager *adapterManager = IAdapterManager::GetInstance();
-        if (adapterManager == nullptr ||
-            adapterManager->GetState(BTTransport::ADAPTER_BREDR) != BTStateID::STATE_TURN_OFF ||
-            adapterManager->GetState(BTTransport::ADAPTER_BLE) != BTStateID::STATE_TURN_OFF) {
-            return;
-        }
-        std::lock_guard<std::mutex> lck(impl_->registerMutex_);
-        impl_->callbacks_.clear();
-    }
-
-    void OnBluetoothStateChanged(int state) override {}
 
 private:
     BluetoothGattClientServer::impl *impl_;
@@ -366,11 +347,11 @@ BluetoothGattClientServer::impl::GattClientCallbackImpl::CallbackDeathRecipient:
 void BluetoothGattClientServer::impl::GattClientCallbackImpl::CallbackDeathRecipient::OnRemoteDied(
     const wptr<IRemoteObject> &remote)
 {
-    if (owner_.pimpl == nullptr) {
-        HILOGE("gattClientServerImpl is null.");
+    std::lock_guard<std::mutex> lck(owner_.pimpl->registerMutex_);
+    if (owner_.pimpl == nullptr || owner_.pimpl->clientService_ == nullptr) {
+        HILOGE("gattClientServerImpl clientService_ is not support.");
         return;
     }
-    std::lock_guard<std::mutex> lck(owner_.pimpl->registerMutex_);
     for (auto it = owner_.pimpl->callbacks_.begin(); it != owner_.pimpl->callbacks_.end(); ++it) {
         if ((*it)->GetCallback()->AsObject() == remote) {
             HILOGI("callback is found from callbacks");
@@ -379,24 +360,22 @@ void BluetoothGattClientServer::impl::GattClientCallbackImpl::CallbackDeathRecip
                 HILOGE("Failed to unlink death recipient from callback");
             }
             HILOGI("App id is %{public}d", (*it)->GetAppId());
-            if (owner_.pimpl->clientService_ != nullptr) {
-                owner_.pimpl->clientService_->Disconnect((*it)->GetAppId());
-                owner_.pimpl->clientService_->DeregisterApplication((*it)->GetAppId());
+            owner_.pimpl->clientService_->Disconnect((*it)->GetAppId());
+            owner_.pimpl->clientService_->DeregisterApplication((*it)->GetAppId());
 #ifdef RES_SCHED_SUPPORT
-                std::unordered_map<std::string, std::string> payload = {
-                    {"ACTION", "deregister"},
-                    {"SIDE", "client"},
-                    {"ADDRESS", "empty"},
-                    {"PID", std::to_string((*it)->GetPid())},
-                    {"UID", std::to_string((*it)->GetUid())},
-                    {"APPID", std::to_string((*it)->GetAppId())},
-                };
-                ResourceSchedule::ResSchedClient::GetInstance().ReportData(
-                    OHOS::ResourceSchedule::ResType::RES_TYPE_BT_SERVICE_EVENT,
-                    OHOS::ResourceSchedule::ResType::BtServiceEvent::GATT_APP_REGISTER,
-                    payload);
+            std::unordered_map<std::string, std::string> payload = {
+                {"ACTION", "deregister"},
+                {"SIDE", "client"},
+                {"ADDRESS", "empty"},
+                {"PID", std::to_string((*it)->GetPid())},
+                {"UID", std::to_string((*it)->GetUid())},
+                {"APPID", std::to_string((*it)->GetAppId())},
+            };
+            ResourceSchedule::ResSchedClient::GetInstance().ReportData(
+                OHOS::ResourceSchedule::ResType::RES_TYPE_BT_SERVICE_EVENT,
+                OHOS::ResourceSchedule::ResType::BtServiceEvent::GATT_APP_REGISTER,
+                payload);
 #endif
-            }
             owner_.pimpl->callbacks_.erase(it);
             return;
         }
@@ -407,12 +386,10 @@ void BluetoothGattClientServer::impl::GattClientCallbackImpl::CallbackDeathRecip
 BluetoothGattClientServer::impl::impl() : clientService_(nullptr), systemStateObserver_(new SystemStateObserver(this))
 {
     IAdapterManager::GetInstance()->RegisterSystemStateObserver(*systemStateObserver_);
-    IAdapterManager::GetInstance()->RegisterStateObserver(*systemStateObserver_);
 }
 
 BluetoothGattClientServer::impl::~impl()
 {
-    IAdapterManager::GetInstance()->DeregisterStateObserver(*systemStateObserver_);
     IAdapterManager::GetInstance()->DeregisterSystemStateObserver(*systemStateObserver_);
 }
 
