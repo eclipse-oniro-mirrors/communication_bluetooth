@@ -13,13 +13,19 @@
  * limitations under the License.
  */
 
-// Host interaction paths are not exercised until issue #2051 is fixed: adapter switches and the
-// event callbacks they trigger abort the unittest process, which also keeps the coverage data
-// from being written. Only the parameter checks that return before the host is touched run here.
+// Adapter switch and scan-mode interfaces are exercised against the bluetooth host service.
+// The classic adapter cannot be switched back on from the test process, so only the
+// already-enabled paths are checked here.
 
 #include <gtest/gtest.h>
+#include <chrono>
 #include <string>
+#include <thread>
 
+#include "bluetooth_access_token_mock.h"
+#include "bluetooth_def.h"
+#include "bluetooth_errorcode.h"
+#include "bluetooth_host.h"
 #include "ohos_bt_gap.h"
 #include "ohos_bt_gatt_utils.h"
 
@@ -35,7 +41,10 @@ public:
     void TearDown();
 };
 
-void CAdapterGapTest::SetUpTestCase(void) {}
+void CAdapterGapTest::SetUpTestCase(void)
+{
+    BluetoothAccessTokenMock::SetHapTokenInfo();
+}
 
 void CAdapterGapTest::TearDownTestCase(void) {}
 
@@ -44,6 +53,8 @@ void CAdapterGapTest::SetUp() {}
 void CAdapterGapTest::TearDown() {}
 
 static constexpr int INVALID_TRANSPORT = 99;
+static constexpr int WAIT_RETRY_COUNT = 100;
+static constexpr int WAIT_INTERVAL_MS = 100;
 
 static BdAddr MakeZeroAddr(void)
 {
@@ -53,20 +64,26 @@ static BdAddr MakeZeroAddr(void)
 
 /*
  * @tc.name: CAdapterGapTest_001
- * @tc.desc: Test the adapter switch interfaces are not exercised while the host path is blocked
+ * @tc.desc: Test the adapter switch interfaces on the enabled path
  * @tc.type: FUNC
  */
 HWTEST_F(CAdapterGapTest, CAdapterGapTest_001, TestSize.Level1)
 {
-    // The switch interfaces go through the bluetooth host service and change the global adapter
-    // state; they are left to the integration tests until issue #2051 is fixed.
-    GTEST_SKIP() << "adapter switch path is blocked by issue #2051";
-    (void)EnableBle();
-    (void)DisableBle();
-    (void)EnableBt();
-    (void)DisableBt();
-    (void)IsBleEnabled();
-    (void)GetBtState();
+    // Enabling an already enabled BLE adapter returns through the early check; when BLE is off the
+    // enable request is sent to the host service.
+    bool bleWasEnabled = IsBleEnabled();
+    EXPECT_TRUE(EnableBle());
+    if (!bleWasEnabled) {
+        for (int i = 0; i < WAIT_RETRY_COUNT && !IsBleEnabled(); i++) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_INTERVAL_MS));
+        }
+    }
+    EXPECT_TRUE(IsBleEnabled());
+    EXPECT_TRUE(EnableBle());
+
+    // Enabling an already enabled classic adapter returns through the early state check.
+    ASSERT_EQ(GetBtState(), BTStateID::STATE_TURN_ON);
+    EXPECT_TRUE(EnableBt());
 }
 
 /*
@@ -96,15 +113,18 @@ HWTEST_F(CAdapterGapTest, CAdapterGapTest_003, TestSize.Level1)
 
 /*
  * @tc.name: CAdapterGapTest_004
- * @tc.desc: Test the scan mode and fast scan interfaces are not exercised while the host path is blocked
+ * @tc.desc: Test the scan mode and fast scan interfaces against the host service
  * @tc.type: FUNC
  */
 HWTEST_F(CAdapterGapTest, CAdapterGapTest_004, TestSize.Level1)
 {
-    // The interfaces have no local validation and go straight to the bluetooth host service.
-    GTEST_SKIP() << "adapter scan mode path is blocked by issue #2051";
-    (void)SetBtScanMode(OHOS_GAP_SCAN_MODE_NONE, 0);
-    (void)SetFastScan(false);
+    // The scan mode and fast scan interfaces go through the bluetooth host service.
+    EXPECT_TRUE(SetBtScanMode(OHOS_GAP_SCAN_MODE_CONNECTABLE, 0));
+    EXPECT_TRUE(SetFastScan(false));
+    EXPECT_TRUE(SetFastScan(true));
+    EXPECT_TRUE(SetBtScanMode(OHOS_GAP_SCAN_MODE_NONE, 0));
+    EXPECT_EQ(GetBtState(), BTStateID::STATE_TURN_ON);
+    EXPECT_TRUE(SetFastScan(false));
 }
 
 /*
@@ -136,8 +156,8 @@ HWTEST_F(CAdapterGapTest, CAdapterGapTest_006, TestSize.Level1)
  */
 HWTEST_F(CAdapterGapTest, CAdapterGapTest_007, TestSize.Level1)
 {
-    // A registered callback table would be invoked from the host service later, which aborts the
-    // unittest process; only the null parameter check runs here.
+    // The callback function pointers stay empty in this suite because a test callback invoked from
+    // the host library aborts the process; only the null parameter check runs here.
     EXPECT_EQ(GapRegisterCallbacks(nullptr), OHOS_BT_STATUS_PARM_INVALID);
 }
 
@@ -173,5 +193,28 @@ HWTEST_F(CAdapterGapTest, CAdapterGapTest_009, TestSize.Level1)
     }
     RemoveTimeoutAdvAddr();
 }
+
+/*
+ * @tc.name: CAdapterGapTest_010
+ * @tc.desc: Test local address, local name and the vlink scene query against the host service
+ * @tc.type: FUNC
+ */
+HWTEST_F(CAdapterGapTest, CAdapterGapTest_010, TestSize.Level1)
+{
+    BluetoothHost *host = &BluetoothHost::GetDefaultHost();
+    std::string originalName = host->GetLocalName();
+    unsigned char mac[OHOS_BD_ADDR_LEN] = {0};
+    EXPECT_TRUE(GetLocalAddr(mac, OHOS_BD_ADDR_LEN));
+
+    unsigned char localName[] = "c_adapter_gap";
+    EXPECT_TRUE(SetLocalName(localName, sizeof(localName) - 1));
+    EXPECT_EQ(host->SetLocalName(originalName), static_cast<int>(BT_NO_ERROR));
+
+    // No paired vlink device is present on the test device, so a valid transport is not in a
+    // connection-optimization scene.
+    EXPECT_FALSE(IsBtVlinkDeviceConnectOptimScene(OHOS_BT_TRANSPORT_BR_EDR));
+    EXPECT_FALSE(IsBtVlinkDeviceConnectOptimScene(OHOS_BT_TRANSPORT_LE));
+}
+
 }  // namespace Bluetooth
 }  // namespace OHOS

@@ -26,6 +26,8 @@
 #include "bluetooth_profile_manager.h"
 #include "hands_free_unit_calls.h"
 #include "bluetooth_access_token_mock.h"
+#include "bluetooth_def.h"
+#include "bluetooth_errorcode.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -1239,5 +1241,110 @@ HWTEST_F(HandsFreeUnitTest, HandsFreeUnitCalls_UnitTest_SetMultiParty, TestSize.
     calls.SetMultiParty(false);
     HILOGI("HandsFreeUnitCalls_UnitTest_SetMultiParty end");
 }
+
+/*
+ * @tc.number: HandsFreeUnitCallControl01
+ * @tc.name: HfCallControl
+ * @tc.desc: Check the call control interfaces reach the service for a valid device and reject an invalid device
+*/
+HWTEST_F(HandsFreeUnitTest, HandsFreeUnit_UnitTest_HfCallControl, TestSize.Level1)
+{
+    HILOGI("HandsFreeUnit_UnitTest_HfCallControl start");
+    profile_ = HandsFreeUnit::GetProfile();
+    ASSERT_NE(profile_, nullptr);
+    ASSERT_NE(host_, nullptr);
+    ASSERT_TRUE(host_->IsBrEnabled());
+    BluetoothRemoteDevice device("11:22:33:44:55:66", BT_TRANSPORT_BREDR);
+    BluetoothRemoteDevice invalidDevice("", BT_TRANSPORT_BREDR);
+
+    // An invalid remote device is rejected locally for every call control interface.
+    EXPECT_FALSE(profile_->SendKeyPressed(invalidDevice));
+    EXPECT_FALSE(profile_->HandleIncomingCall(invalidDevice, 0));
+    EXPECT_FALSE(profile_->HandleMultiCall(invalidDevice, 0, 0));
+    EXPECT_FALSE(profile_->DialLastNumber(invalidDevice));
+    EXPECT_FALSE(profile_->DialMemory(invalidDevice, 1));
+    EXPECT_FALSE(profile_->SendVoiceTag(invalidDevice, 1));
+    EXPECT_FALSE(profile_->AcceptIncomingCall(invalidDevice, 0));
+    EXPECT_FALSE(profile_->HoldActiveCall(invalidDevice));
+    EXPECT_FALSE(profile_->RejectIncomingCall(invalidDevice));
+    EXPECT_FALSE(profile_->FinishActiveCall(invalidDevice, HandsFreeUnitCall()));
+
+    // A valid device request is forwarded to the HFP HF service; no call is active in the test setup.
+    EXPECT_FALSE(profile_->SendKeyPressed(device));
+    EXPECT_FALSE(profile_->HandleIncomingCall(device, 0));
+    EXPECT_FALSE(profile_->HandleMultiCall(device, 0, 0));
+    EXPECT_FALSE(profile_->DialLastNumber(device));
+    EXPECT_FALSE(profile_->DialMemory(device, 1));
+    EXPECT_FALSE(profile_->SendVoiceTag(device, 1));
+    EXPECT_FALSE(profile_->AcceptIncomingCall(device, 0));
+    EXPECT_FALSE(profile_->HoldActiveCall(device));
+    EXPECT_FALSE(profile_->RejectIncomingCall(device));
+    EXPECT_FALSE(profile_->FinishActiveCall(device, HandsFreeUnitCall()));
+    HILOGI("HandsFreeUnit_UnitTest_HfCallControl end");
+}
+
+
+/*
+ * @tc.number: HandsFreeUnitCallControl02
+ * @tc.name: HfInvalidDeviceCalls
+ * @tc.desc: Check that the remaining interfaces reject an invalid remote device locally
+*/
+HWTEST_F(HandsFreeUnitTest, HandsFreeUnit_UnitTest_HfInvalidDeviceCalls, TestSize.Level1)
+{
+    HILOGI("HandsFreeUnit_UnitTest_HfInvalidDeviceCalls start");
+    profile_ = HandsFreeUnit::GetProfile();
+    ASSERT_NE(profile_, nullptr);
+    ASSERT_NE(host_, nullptr);
+    ASSERT_TRUE(host_->IsBrEnabled());
+    BluetoothRemoteDevice invalidDevice("", BT_TRANSPORT_BREDR);
+
+    EXPECT_FALSE(profile_->ConnectSco(invalidDevice));
+    EXPECT_FALSE(profile_->DisconnectSco(invalidDevice));
+    EXPECT_FALSE(profile_->SendDTMFTone(invalidDevice, 0));
+    EXPECT_FALSE(profile_->OpenVoiceRecognition(invalidDevice));
+    EXPECT_FALSE(profile_->CloseVoiceRecognition(invalidDevice));
+    EXPECT_EQ(profile_->GetDeviceState(invalidDevice), static_cast<int>(BTConnectState::DISCONNECTED));
+    EXPECT_EQ(profile_->GetScoState(invalidDevice), static_cast<int>(BTConnectState::DISCONNECTED));
+    EXPECT_TRUE(profile_->GetExistingCalls(invalidDevice).empty());
+    std::optional<HandsFreeUnitCall> call = profile_->StartDial(invalidDevice, "10086");
+    EXPECT_FALSE(call.has_value());
+    HILOGI("HandsFreeUnit_UnitTest_HfInvalidDeviceCalls end");
+}
+
+/*
+ * @tc.number: HandsFreeUnitCallControl03
+ * @tc.name: HfConnectStrategy
+ * @tc.desc: Check the connection strategy interfaces for invalid devices and strategy values
+*/
+HWTEST_F(HandsFreeUnitTest, HandsFreeUnit_UnitTest_HfConnectStrategy, TestSize.Level1)
+{
+    HILOGI("HandsFreeUnit_UnitTest_HfConnectStrategy start");
+    profile_ = HandsFreeUnit::GetProfile();
+    ASSERT_NE(profile_, nullptr);
+    ASSERT_NE(host_, nullptr);
+    ASSERT_TRUE(host_->IsBrEnabled());
+    BluetoothRemoteDevice device("11:22:33:44:55:66", BT_TRANSPORT_BREDR);
+    BluetoothRemoteDevice invalidDevice("", BT_TRANSPORT_BREDR);
+    int strategy = 0;
+
+    // An invalid device or strategy is rejected by the local parameter validation.
+    EXPECT_EQ(profile_->SetConnectStrategy(invalidDevice, static_cast<int>(BTStrategyType::CONNECTION_ALLOWED)),
+        BT_ERR_INVALID_PARAM);
+    EXPECT_EQ(profile_->SetConnectStrategy(invalidDevice, static_cast<int>(BTStrategyType::CONNECTION_FORBIDDEN)),
+        BT_ERR_INVALID_PARAM);
+    EXPECT_EQ(profile_->SetConnectStrategy(device, -1), BT_ERR_INVALID_PARAM);
+    EXPECT_EQ(profile_->SetConnectStrategy(device, static_cast<int>(BTStrategyType::CONNECTION_UNKNOWN)),
+        BT_ERR_INVALID_PARAM);
+    EXPECT_EQ(profile_->GetConnectStrategy(invalidDevice, strategy), BT_ERR_INVALID_PARAM);
+
+    // The allowed and forbidden strategies pass the local validation and reach the service.
+    EXPECT_NE(profile_->SetConnectStrategy(device, static_cast<int>(BTStrategyType::CONNECTION_ALLOWED)),
+        BT_ERR_INVALID_PARAM);
+    EXPECT_NE(profile_->SetConnectStrategy(device, static_cast<int>(BTStrategyType::CONNECTION_FORBIDDEN)),
+        BT_ERR_INVALID_PARAM);
+    EXPECT_NE(profile_->GetConnectStrategy(device, strategy), BT_ERR_INVALID_PARAM);
+    HILOGI("HandsFreeUnit_UnitTest_HfConnectStrategy end");
+}
+
 }  // namespace Bluetooth
 }  // namespace OHOS
