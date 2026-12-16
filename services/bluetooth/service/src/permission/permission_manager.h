@@ -23,6 +23,12 @@
 #include "safe_map.h"
 #include "tokenid_kit.h"
 
+namespace OHOS {
+namespace AppExecFwk {
+struct BundleInfo;
+}
+}
+
 #ifdef CHECK_PERM
 #undef CHECK_PERM
 #endif
@@ -316,6 +322,10 @@ public:
 #endif
 
 private:
+    static bool GetCallingBundleInfo(const std::string &bundleName, int32_t userId,
+        AppExecFwk::BundleInfo &bundleInfo);
+    static void DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
+        TargetApiVersion &version);
     static bool IsPermissionsGranted(const std::set<std::string> &permissions);
     static SafeMap<uint32_t, std::string> callingNameCache_;
     static SafeMap<int32_t, ApiVersionCacheEntry> apiVersionCache_;

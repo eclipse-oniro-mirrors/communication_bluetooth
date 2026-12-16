@@ -185,7 +185,7 @@ int32_t PermissionManager::GetApiVersion(uint32_t tokenId)
     return apiVersion;
 }
 
-static bool GetCallingBundleInfo(const std::string &bundleName, int32_t userId,
+bool PermissionManager::GetCallingBundleInfo(const std::string &bundleName, int32_t userId,
     AppExecFwk::BundleInfo &bundleInfo)
 {
     auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
@@ -213,7 +213,7 @@ static bool GetCallingBundleInfo(const std::string &bundleName, int32_t userId,
     return true;
 }
 
-static void DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
+void PermissionManager::DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
     TargetApiVersion &version)
 {
     uint32_t rawTargetVersion = bundleInfo.targetVersion;
