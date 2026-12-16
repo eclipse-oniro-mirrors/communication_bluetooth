@@ -1422,6 +1422,9 @@ void ClassicAdapter::SaveRemoteDeviceUuids(
         uuidsToSet = mergedUuids;
     }
     remote->SetDeviceUuids(uuidsToSet);
+    // Pairing may complete before SDP returns HFP/A2DP UUIDs. Retry the CoD-based custom type
+    // once the peer newly reports HFP/A2DP capability, when no custom type has been set yet.
+    TrySetCustomTypeOnAudioUuidAdded(RawAddress(remote->GetAddress()), prevUuids, uuidsToSet);
     SendRemoteUuidChanged(RawAddress(remote->GetAddress()), uuidsToSet);
     BluetoothHelper::BluetoothCommonEventHelper::PublishRemoteUuidsChangedEvent(remote->GetAddress(),
         ServiceUtil::UuidsToUuidStrs(uuidsToSet));
@@ -1508,15 +1511,7 @@ void ClassicAdapter::SendPairStatusChanged(const BTTransport transport, const Ra
 #ifdef BLUETOOTH_FASTSCAN_ENABLE
         DoInLowPriorityThread([]() {BluetoothFastScanManagerLoader::GetInstance().Init();});
 #endif
-        int majorMinorClass = 0; //0代表默认值
-        if (remoteDevice != nullptr) {
-            majorMinorClass = remoteDevice->GetMajorMinorClass();
-        }
-        int32_t deviceCustomType = remoteDeviceProperties_->GetCustomType(device);
-        auto it = codToCustomType.find(majorMinorClass);
-        if (it != codToCustomType.end() && deviceCustomType == DeviceType::DEVICE_TYPE_DEFAULT) {
-            SetDeviceCustomType(device, it->second);
-        }
+        TrySetCustomTypeByCod(device);
     }
     if (status == PAIR_NONE) {
         if (remoteDeviceProperties_->CheckPairWhiteList(device)) {
@@ -1532,6 +1527,37 @@ void ClassicAdapter::SendPairStatusChanged(const BTTransport transport, const Ra
         (IClassicRemoteDeviceObserver &observer) {
             observer.OnPairStatusChanged(transport, device, status, cause, causeMessage);
     });
+}
+
+void ClassicAdapter::TrySetCustomTypeByCod(const RawAddress &device) const
+{
+    std::shared_ptr<BluetoothDevice> remoteDevice = remoteDeviceProperties_->GetBluetoothDeviceFromMap(device);
+    if (remoteDevice == nullptr) {
+        return;
+    }
+    int32_t deviceCustomType = remoteDeviceProperties_->GetCustomType(device);
+    auto it = codToCustomType.find(remoteDevice->GetMajorMinorClass());
+    if (it != codToCustomType.end() && deviceCustomType == DeviceType::DEVICE_TYPE_DEFAULT) {
+        SetDeviceCustomType(device, it->second);
+    }
+}
+
+void ClassicAdapter::TrySetCustomTypeOnAudioUuidAdded(const RawAddress &device,
+    const std::vector<Uuid> &prevUuids, const std::vector<Uuid> &currUuids)
+{
+    std::vector<Uuid> oldUuids = prevUuids;
+    std::vector<Uuid> newUuids = currUuids;
+    bool hfpAdded = (IsUuidSupport(newUuids, BLUETOOTH_UUID_HFP_HF) &&
+        !IsUuidSupport(oldUuids, BLUETOOTH_UUID_HFP_HF)) ||
+        (IsUuidSupport(newUuids, BLUETOOTH_UUID_HSP_HS) &&
+        !IsUuidSupport(oldUuids, BLUETOOTH_UUID_HSP_HS));
+    bool a2dpAdded = (IsUuidSupport(newUuids, BLUETOOTH_UUID_A2DP_SINK) &&
+        !IsUuidSupport(oldUuids, BLUETOOTH_UUID_A2DP_SINK)) ||
+        (IsUuidSupport(newUuids, ADV_AUDIO_DIST) &&
+        !IsUuidSupport(oldUuids, ADV_AUDIO_DIST));
+    if (hfpAdded || a2dpAdded) {
+        TrySetCustomTypeByCod(device);
+    }
 }
 
 void ClassicAdapter::SendDiscoveryStateChanged(int discoveryState) const
