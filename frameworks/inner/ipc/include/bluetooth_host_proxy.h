@@ -140,6 +140,8 @@ public:
     int32_t SetBtChannelScan(bool isEnable, uint32_t interval) override;
     int32_t GetBrAddressByBleAddress(const std::string &bleAddr, std::string &brAddr) override;
     int32_t GetBleMacByBrMac(const std::string &brMac, std::string &bleMac) override;
+    int32_t StartSnoopCapture(int &fd) override;
+    int32_t StopSnoopCapture() override;
 private:
     int32_t InnerTransact(uint32_t code, MessageOption &flags, MessageParcel &data, MessageParcel &reply);
     static inline BrokerDelegator<BluetoothHostProxy> delegator_;

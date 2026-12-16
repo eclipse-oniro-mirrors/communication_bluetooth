@@ -28,6 +28,7 @@ enum ThreadId {
     THREAD_ID_GATT,
     THREAD_ID_AVRCP_TG,
     THREAD_ID_AVRCP_CT,
+    THREAD_ID_AVRCP_TG_MEDIA,
     THREAD_ID_CLASSIC,
     THREAD_ID_A2DP,
     THREAD_ID_A2DP_SNK,
@@ -81,6 +82,13 @@ void DoInAvrcpTgThread(const ThreadUtilFunc &func, uint64_t delayTime = 0);
  * @param delayTime Process the event after 'delayTime' milliseconds.
  */
 void DoInAvrcpCtThread(const ThreadUtilFunc &func, uint64_t delayTime = 0);
+
+/**
+ * @brief Post the task to the avrcp tg media (avsession) thread.
+ * @param func The task to be executed.
+ * @param delayTime Process the event after 'delayTime' milliseconds.
+ */
+void DoInAvrcpTgMediaThread(const ThreadUtilFunc &func, uint64_t delayTime = 0);
 
 /**
  * @brief Post the task to the classic thread.

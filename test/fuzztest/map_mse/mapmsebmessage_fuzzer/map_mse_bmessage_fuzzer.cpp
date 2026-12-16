@@ -52,6 +52,10 @@ namespace {
     constexpr size_t MAX_STRUCTURED_LINES = 24;
     constexpr size_t BMESSAGE_HEADER_LINES = 2;
 
+    constexpr uint8_t SELECTOR_FLAG_MASK = 0x01;
+    constexpr uint8_t CHARSET_NATIVE = 0x00;
+    constexpr int MAX_RAW_DATA_LEN = 40;
+
     // 前向选择子：按下标读输入字节，越界返回 0——种子文件就是一段可读的选择子串。
     class FuzzSelector {
     public:
@@ -66,7 +70,7 @@ namespace {
         }
         bool Flag()
         {
-            return (Next() & 0x01) != 0;
+            return (Next() & SELECTOR_FLAG_MASK) != 0;
         }
     private:
         const uint8_t *data_;
@@ -75,13 +79,11 @@ namespace {
     };
 }
 
-    bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+    // 随机字节路径：保留原驱动的 ParseMessage + 5 个 Parse* 直调。
+    void RunRawBytePaths(FuzzedDataProvider &provider, const std::shared_ptr<bluetooth::MapMseBMessageSms> &message)
     {
-        HILOGI("start");
-        FuzzedDataProvider provider(data, size);
-        std::shared_ptr<bluetooth::MapMseBMessageSms> message = std::make_shared<bluetooth::MapMseBMessageSms>();
         std::vector<uint8_t> rawData;
-        int rawDataSize = provider.ConsumeIntegralInRange<int>(1, 40);
+        int rawDataSize = provider.ConsumeIntegralInRange<int>(1, MAX_RAW_DATA_LEN);
         for (int i = 0; i < rawDataSize; i++) {
             rawData.push_back(provider.ConsumeIntegral<uint8_t>());
         }
@@ -96,9 +98,12 @@ namespace {
         message->ParseRecipient(src, pos);
         message->ParseBody(src, pos);
         message->ParseMsgContent(src, pos);
+    }
 
-        // 结构化行：上面的随机字节路径保留不动；这里按目录拼出真正的 bMessage，
-        // 否则 ParseMessage 过不了首行校验，后面的解析与 Encode 永远执行不到。
+    // 结构化行：按目录拼出真正的 bMessage，否则 ParseMessage 过不了首行校验。
+    void RunStructuredPaths(const uint8_t *data, size_t size,
+        const std::shared_ptr<bluetooth::MapMseBMessageSms> &message)
+    {
         FuzzSelector selector(data, size);
         std::vector<std::string> lines;
         size_t lineCount = selector.Pick(MAX_STRUCTURED_LINES + 1);
@@ -119,11 +124,11 @@ namespace {
             bmessage += lines[i] + "\r\n";
         }
         std::vector<uint8_t> structured(bmessage.begin(), bmessage.end());
-        // charset 0x00 是 CHARSET_NATIVE：TYPE 不是 SMS_GSM/CDMA 时走拒绝分支（map_mse_bmessage.cpp:97-103）
-        uint8_t structuredCharset = selector.Flag() ? 0x00 : selector.Next();
+        // charset 0x00 是 CHARSET_NATIVE：TYPE 不是 SMS_GSM/CDMA 时走拒绝分支（:97-103）
+        uint8_t structuredCharset = selector.Flag() ? CHARSET_NATIVE : selector.Next();
         message->ParseMessage(structured, structuredCharset);
         if (selector.Flag()) {
-            message->SetVersion("1.1");  // Encode 的 EXTENDEDDATA 分支（map_mse_bmessage.cpp:49-52）
+            message->SetVersion("1.1");  // Encode 的 EXTENDEDDATA 分支（:49-52）
         }
 
         uint32_t structuredPos = static_cast<uint32_t>(selector.Pick(lines.size() + 1));
@@ -136,9 +141,13 @@ namespace {
         message->ParseRecipient(lines, structuredPos);
         message->ParseBody(lines, structuredPos);
         message->ParseMsgContent(lines, structuredPos);
+    }
 
-        // vCard 2.1 的构造函数全仓没有调用方（ParseVcard 恒构造 3.0），这里直接构造后挂到收发人，
-        // 再走一遍 Encode / ToVcardString。
+    // vCard 2.1 的构造函数全仓没有调用方（ParseVcard 恒构造 3.0），直接构造后挂到收发人再 Encode。
+    void RunVcardPaths(const uint8_t *data, size_t size,
+        const std::shared_ptr<bluetooth::MapMseBMessageSms> &message)
+    {
+        FuzzSelector selector(data, size);
         bluetooth::MapMseBMessage::MapMseVcard::VcardVer2 vcardVer2;
         vcardVer2.name = "N2";
         vcardVer2.version = selector.Flag() ? "3.0" : "2.1";
@@ -158,6 +167,16 @@ namespace {
         message->AddOriginator(bluetooth::MapMseBMessage::MapMseVcard(vcardVer3));
         message->AddRecipient(bluetooth::MapMseBMessage::MapMseVcard(vcardVer3));
         message->Encode();
+    }
+
+    bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+    {
+        HILOGI("start");
+        FuzzedDataProvider provider(data, size);
+        std::shared_ptr<bluetooth::MapMseBMessageSms> message = std::make_shared<bluetooth::MapMseBMessageSms>();
+        RunRawBytePaths(provider, message);
+        RunStructuredPaths(data, size, message);
+        RunVcardPaths(data, size, message);
         HILOGI("OnRemoteRequest success");
         return true;
     }

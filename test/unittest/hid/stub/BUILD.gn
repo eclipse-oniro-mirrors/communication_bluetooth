@@ -79,6 +79,10 @@ ohos_unittest("btfw_hid_stub_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",

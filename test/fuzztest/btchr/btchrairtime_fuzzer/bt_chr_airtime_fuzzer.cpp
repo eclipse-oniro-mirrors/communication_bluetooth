@@ -77,7 +77,6 @@ constexpr int32_t FUZZ_CHR_PARAM_COUNT = 9;
 constexpr int32_t FUZZ_CAR_KEY_INVALID_ACTION_MIN = 2;
 constexpr int32_t FUZZ_CAR_KEY_INVALID_ACTION_RANGE = 7;
 constexpr uint8_t FUZZ_PAIR_TYPE_MASK = 0x0F;
-constexpr int32_t FUZZ_DISC_PROCEDURE_MAX = 4;
 constexpr int32_t FUZZ_BUSINESS_TYPE_MAX = 2;
 // Offsets used to pick the other members of the shared address pool.
 constexpr size_t FUZZ_GROUP_OFFSET_A = 3;
@@ -88,94 +87,89 @@ std::string ConsumeOptionalString(FuzzedDataProvider &provider)
     return provider.ConsumeRandomLengthString(FUZZ_STRING_MAX_LEN);
 }
 
+// BLE scan and classic discovery airtime points were removed together with the car UE API rewrite,
+// so only the remaining 2G4 airtime entry points are fuzzed here.
 void FuzzMediaAirtime(const std::string &addr, FuzzedDataProvider &provider)
 {
-    int32_t value = provider.ConsumeIntegral<int32_t>();
-    BtChr2g4BleConnInterval(addr, provider.ConsumeIntegral<uint16_t>());
-    BtChr2g4A2dpStart(addr);
-    BtChr2g4A2dpActive(addr, value, value, value);
-    BtChr2g4A2dpSinkCodec(addr, value, value);
-    BtChr2g4A2dpStop(addr);
-    BtChr2g4A2dpFail(addr, value, value);
-    BtChr2g4ScoStart(addr);
-    BtChr2g4ScoActive(addr, value, value, value);
-    BtChr2g4ScoStop(addr, value, value);
-    BtChr2g4ScoFail(addr, value, value);
+    int32_t codecIndex = provider.ConsumeIntegral<int32_t>();
+    int32_t bitrateBps = provider.ConsumeIntegral<int32_t>();
+    int32_t role = provider.ConsumeIntegral<int32_t>();
+    int32_t status = provider.ConsumeIntegral<int32_t>();
+    int32_t failScene = provider.ConsumeIntegral<int32_t>();
+    int32_t codec = provider.ConsumeIntegral<int32_t>();
+    int32_t pktType = provider.ConsumeIntegral<int32_t>();
+    int32_t tScoUs = provider.ConsumeIntegral<int32_t>();
+    BtChrUe2g4BleConnInterval(addr, provider.ConsumeIntegral<uint16_t>());
+    BtChrUe2g4A2dpStart(addr);
+    BtChrUe2g4A2dpActive(addr, codecIndex, bitrateBps, role);
+    BtChrUe2g4A2dpSinkCodec(addr, codecIndex, bitrateBps);
+    BtChrUe2g4A2dpStop(addr);
+    BtChrUe2g4A2dpFail(addr, status, failScene);
+    BtChrUe2g4ScoStart(addr);
+    BtChrUe2g4ScoActive(addr, codec, pktType, tScoUs);
+    BtChrUe2g4ScoStop(addr, status, failScene);
+    BtChrUe2g4ScoFail(addr, status, failScene);
 }
 
 void FuzzHidAirtime(const std::string &addr, FuzzedDataProvider &provider)
 {
-    int32_t value = provider.ConsumeIntegral<int32_t>();
+    int32_t status = provider.ConsumeIntegral<int32_t>();
     int32_t len = provider.ConsumeIntegralInRange<int32_t>(FUZZ_LEN_MIN, FUZZ_LEN_MAX);
-    BtChr2g4BrHidStart(addr);
-    BtChr2g4BrHidActive(addr);
-    BtChr2g4BrHidReportData(addr, len);
-    BtChr2g4BrHidStop(addr, value);
-    BtChr2g4BrHidFail(addr, value);
-    BtChr2g4BleHogpStart(addr);
-    BtChr2g4BleHogpActive(addr);
-    BtChr2g4BleHogpReportData(addr, len);
-    BtChr2g4BleHogpStop(addr, value);
-    BtChr2g4BleHogpFail(addr, value);
+    BtChrUe2g4BrHidStart(addr);
+    BtChrUe2g4BrHidActive(addr);
+    BtChrUe2g4BrHidReportData(addr, len);
+    BtChrUe2g4BrHidStop(addr, status);
+    BtChrUe2g4BrHidFail(addr, status);
+    BtChrUe2g4BleHogpStart(addr);
+    BtChrUe2g4BleHogpActive(addr);
+    BtChrUe2g4BleHogpReportData(addr, len);
+    BtChrUe2g4BleHogpStop(addr, status);
+    BtChrUe2g4BleHogpFail(addr, status);
 }
 
 void FuzzSocketAirtime(const std::string &addr, FuzzedDataProvider &provider)
 {
     int32_t handle = provider.ConsumeIntegralInRange<int32_t>(0, FUZZ_HANDLE_MAX);
-    int32_t value = provider.ConsumeIntegral<int32_t>();
+    int32_t channel = provider.ConsumeIntegral<int32_t>();
+    int32_t serviceType = provider.ConsumeIntegral<int32_t>();
+    int32_t status = provider.ConsumeIntegral<int32_t>();
+    int32_t failScene = provider.ConsumeIntegral<int32_t>();
     int32_t len = provider.ConsumeIntegralInRange<int32_t>(FUZZ_LEN_MIN, FUZZ_LEN_MAX);
-    BtChr2g4BrSocketStart(handle, addr, value, value);
-    BtChr2g4BrSocketActive(handle, addr);
-    BtChr2g4BrSocketData(handle, len);
-    BtChr2g4BrSocketStop(handle, value);
-    BtChr2g4BrSocketFail(addr, value, value);
+    BtChrUe2g4BrSocketStart(handle, addr, channel, serviceType);
+    BtChrUe2g4BrSocketActive(handle, addr);
+    BtChrUe2g4BrSocketData(handle, len);
+    BtChrUe2g4BrSocketStop(handle, status);
+    BtChrUe2g4BrSocketFail(handle, addr, status, failScene);
 }
 
 void FuzzGattAirtime(const std::string &addr, FuzzedDataProvider &provider)
 {
-    int32_t value = provider.ConsumeIntegral<int32_t>();
+    int32_t status = provider.ConsumeIntegral<int32_t>();
+    int32_t failScene = provider.ConsumeIntegral<int32_t>();
     int32_t len = provider.ConsumeIntegralInRange<int32_t>(FUZZ_LEN_MIN, FUZZ_LEN_MAX);
     std::string pkgName = ConsumeOptionalString(provider);
-    BtChr2g4BleGattPkgNameSet(addr, pkgName);
-    BtChr2g4BleGattStart(addr, pkgName);
-    BtChr2g4BleGattActive(addr);
-    BtChr2g4BleGattTx(addr, len);
-    BtChr2g4BleGattRx(addr, len);
-    BtChr2g4BleGattStop(addr, value);
-    BtChr2g4BleGattFail(addr, value, value);
-}
-
-void FuzzScanAirtime(FuzzedDataProvider &provider)
-{
-    int32_t value = provider.ConsumeIntegral<int32_t>();
-    std::string pkgName = ConsumeOptionalString(provider);
-    BtChr2g4BleScanPkgNameSet(pkgName);
-    BtChr2g4BleScanParams(value, value, value, pkgName);
-    BtChr2g4BleScanEnable(provider.ConsumeBool(), pkgName);
-    BtChr2g4BleScanDisable();
-    BtChr2g4BleScanFlush();
+    BtChrUe2g4BleGattPkgNameSet(addr, pkgName);
+    BtChrUe2g4BleGattStart(addr, pkgName);
+    BtChrUe2g4BleGattActive(addr);
+    BtChrUe2g4BleGattTx(addr, len);
+    BtChrUe2g4BleGattRx(addr, len);
+    BtChrUe2g4BleGattStop(addr, status);
+    BtChrUe2g4BleGattFail(addr, status, failScene);
 }
 
 void FuzzAdvAirtime(FuzzedDataProvider &provider)
 {
     int32_t handle = provider.ConsumeIntegralInRange<int32_t>(0, FUZZ_HANDLE_MAX);
-    int32_t value = provider.ConsumeIntegral<int32_t>();
+    int32_t interval = provider.ConsumeIntegral<int32_t>();
+    int32_t advType = provider.ConsumeIntegral<int32_t>();
+    int32_t payloadLen = provider.ConsumeIntegral<int32_t>();
+    int32_t failScene = provider.ConsumeIntegral<int32_t>();
     std::string pkgName = ConsumeOptionalString(provider);
-    BtChr2g4BleAdvPkgNameSet(handle, pkgName);
-    BtChr2g4BleAdvStart(handle, value, value, value, pkgName);
-    BtChr2g4BleAdvActive(handle);
-    BtChr2g4BleAdvStop(handle);
-    BtChr2g4BleAdvFail(handle, value);
-}
-
-void FuzzDiscAirtime(FuzzedDataProvider &provider)
-{
-    // the product only accepts procedure types 1..4
-    int32_t value = provider.ConsumeIntegralInRange<int32_t>(1, FUZZ_DISC_PROCEDURE_MAX);
-    BtChr2g4DiscStart(value, value, value);
-    BtChr2g4DiscActive(value);
-    BtChr2g4DiscStop(value, value);
-    BtChr2g4DiscFlushAll();
+    BtChrUe2g4BleAdvPkgNameSet(handle, pkgName);
+    BtChrUe2g4BleAdvStart(handle, interval, advType, payloadLen, pkgName);
+    BtChrUe2g4BleAdvActive(handle);
+    BtChrUe2g4BleAdvStop(handle);
+    BtChrUe2g4BleAdvFail(handle, failScene);
 }
 
 // ---- sub event statistics and per-device json assembly ----
@@ -280,7 +274,14 @@ void FuzzUeMediaWriters(BtChrUeManager &ueManager, FuzzedDataProvider &provider,
     ueManager.WriteAbnormalStreamUe(addr, extra, pkgName, value, value);
     ueManager.WriteCallMusicLinkStatusRecordUe(value, value, pkgName, extra, pkgName);
     ueManager.WriteCallServiceStatusRecordUe(pkgName, extra, pkgName, extra);
-    ueManager.WriteContactsSynStatusRecordUe(pkgName, extra, pkgName, extra, pkgName);
+    ContactsSynStatusRecord contactsRecord;
+    contactsRecord.addr = addr;
+    contactsRecord.pbapConnecting = pkgName;
+    contactsRecord.pbapConnected = extra;
+    contactsRecord.syncStart = pkgName;
+    contactsRecord.syncEnd = extra;
+    contactsRecord.pbapDisconnected = pkgName;
+    ueManager.WriteContactsSynStatusRecordUe(contactsRecord);
     ueManager.WriteScanDelayUe(pkgName, extra, pkgName);
 }
 
@@ -463,9 +464,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     FuzzHidAirtime(addr, provider);
     FuzzSocketAirtime(addr, provider);
     FuzzGattAirtime(addr, provider);
-    FuzzScanAirtime(provider);
     FuzzAdvAirtime(provider);
-    FuzzDiscAirtime(provider);
     RunSelectedGroups(addr, provider);
     BtChrBaseReleaseAll({});
     BtChrSubEventReleaseAll({});

@@ -17,183 +17,68 @@
 #define BT_CHR_AIRTIME_H
 
 #include <cstdint>
-#include <map>
 #include <string>
-#include <utility>
+
+// CAR_BLUETOOTH_UE 域 2.4G airtime 事件，定义见 hisysevent_car_ue.yaml
+#define CHR_UE_BT_2G4_A2DP_AIRTIME "BT_2G4_A2DP_AIRTIME"
+#define CHR_UE_BT_2G4_SCO_AIRTIME "BT_2G4_SCO_AIRTIME"
+#define CHR_UE_BT_2G4_BR_HID_AIRTIME "BT_2G4_BR_HID_AIRTIME"
+#define CHR_UE_BT_2G4_BR_SOCKET_AIRTIME "BT_2G4_BR_SOCKET_AIRTIME"
+#define CHR_UE_BT_2G4_BLE_HOGP_AIRTIME "BT_2G4_BLE_HOGP_AIRTIME"
+#define CHR_UE_BT_2G4_BLE_GATT_AIRTIME "BT_2G4_BLE_GATT_AIRTIME"
+#define CHR_UE_BT_2G4_BLE_ADV_AIRTIME "BT_2G4_BLE_ADV_AIRTIME"
 
 namespace OHOS {
 namespace bluetooth {
 
-void BtChr2g4BleConnInterval(const std::string &addr, uint16_t interval);
+// 仅车机产品（bluetooth_car_policy_feature_switch）编译 bt_chr_airtime.cpp，
+// 其他产品链接 bt_chr_airtime_empty.cpp 的空实现，保留符号供协议栈调用。
+void BtChrUe2g4BleConnInterval(const std::string &addr, uint16_t interval);
+void BtChrUe2g4BleLinkDisconnected(const std::string &addr);
 
-void BtChr2g4A2dpStart(const std::string &addr);
-void BtChr2g4A2dpActive(const std::string &addr, int codecIndex, int bitrateBps, int role);
-void BtChr2g4A2dpSinkCodec(const std::string &addr, int codecIndex, int bitrateBps);
-void BtChr2g4A2dpStop(const std::string &addr);
-void BtChr2g4A2dpFail(const std::string &addr, int status, int failScene);
+void BtChrUe2g4A2dpStart(const std::string &addr);
+void BtChrUe2g4A2dpActive(const std::string &addr, int codecIndex, int bitrateBps, int role);
+void BtChrUe2g4A2dpSinkCodec(const std::string &addr, int codecIndex, int bitrateBps);
+void BtChrUe2g4A2dpStop(const std::string &addr);
+void BtChrUe2g4A2dpFail(const std::string &addr, int status, int failScene);
 
-void BtChr2g4ScoStart(const std::string &addr);
-void BtChr2g4ScoActive(const std::string &addr, int codec, int pktType, int tScoUs);
-void BtChr2g4ScoStop(const std::string &addr, int hciStatus, int failScene);
-void BtChr2g4ScoFail(const std::string &addr, int hciStatus, int failScene);
+void BtChrUe2g4ScoStart(const std::string &addr);
+void BtChrUe2g4ScoActive(const std::string &addr, int codec, int pktType, int tScoUs);
+void BtChrUe2g4ScoStop(const std::string &addr, int hciStatus, int failScene);
+void BtChrUe2g4ScoFail(const std::string &addr, int hciStatus, int failScene);
 
-void BtChr2g4BrHidStart(const std::string &addr);
-void BtChr2g4BrHidActive(const std::string &addr);
-void BtChr2g4BrHidReportData(const std::string &addr, int len);
-void BtChr2g4BrHidStop(const std::string &addr, int status);
-void BtChr2g4BrHidFail(const std::string &addr, int status);
+void BtChrUe2g4BrHidStart(const std::string &addr);
+void BtChrUe2g4BrHidActive(const std::string &addr);
+void BtChrUe2g4BrHidReportData(const std::string &addr, int len);
+void BtChrUe2g4BrHidStop(const std::string &addr, int status);
+void BtChrUe2g4BrHidFail(const std::string &addr, int status);
 
-void BtChr2g4BrSocketStart(int32_t handle, const std::string &addr, int channel, int serviceType);
-void BtChr2g4BrSocketActive(int32_t handle, const std::string &addr);
-void BtChr2g4BrSocketData(int32_t handle, int len);
-void BtChr2g4BrSocketStop(int32_t handle, int status);
-void BtChr2g4BrSocketFail(const std::string &addr, int status, int failScene);
+void BtChrUe2g4BrSocketStart(int32_t handle, const std::string &addr, int channel, int serviceType);
+void BtChrUe2g4BrSocketActive(int32_t handle, const std::string &addr);
+void BtChrUe2g4BrSocketData(int32_t handle, int len);
+void BtChrUe2g4BrSocketStop(int32_t handle, int status);
+void BtChrUe2g4BrSocketFail(int32_t handle, const std::string &addr, int status, int failScene);
 
-void BtChr2g4BleHogpStart(const std::string &addr);
-void BtChr2g4BleHogpActive(const std::string &addr);
-void BtChr2g4BleHogpReportData(const std::string &addr, int len);
-void BtChr2g4BleHogpStop(const std::string &addr, int status);
-void BtChr2g4BleHogpFail(const std::string &addr, int status);
+void BtChrUe2g4BleHogpStart(const std::string &addr);
+void BtChrUe2g4BleHogpActive(const std::string &addr);
+void BtChrUe2g4BleHogpReportData(const std::string &addr, int len);
+void BtChrUe2g4BleHogpStop(const std::string &addr, int status);
+void BtChrUe2g4BleHogpFail(const std::string &addr, int status);
 
-void BtChr2g4BleGattStart(const std::string &addr, const std::string &pkgName);
-void BtChr2g4BleGattActive(const std::string &addr);
-void BtChr2g4BleGattTx(const std::string &addr, int len);
-void BtChr2g4BleGattRx(const std::string &addr, int len);
-void BtChr2g4BleGattStop(const std::string &addr, int status);
-void BtChr2g4BleGattFail(const std::string &addr, int status, int failScene);
+void BtChrUe2g4BleGattStart(const std::string &addr, const std::string &pkgName);
+void BtChrUe2g4BleGattActive(const std::string &addr);
+void BtChrUe2g4BleGattTx(const std::string &addr, int len);
+void BtChrUe2g4BleGattRx(const std::string &addr, int len);
+void BtChrUe2g4BleGattStop(const std::string &addr, int status);
+void BtChrUe2g4BleGattFail(const std::string &addr, int status, int failScene);
 
-void BtChr2g4BleScanParams(int scanWindow, int scanInterval, int scanType, const std::string &pkgName);
-void BtChr2g4BleScanEnable(bool success, const std::string &pkgName);
-void BtChr2g4BleScanDisable();
-void BtChr2g4BleScanFlush();
+void BtChrUe2g4BleAdvStart(int advertiserId, int advInterval, int advType, int payloadLenB, const std::string &pkgName);
+void BtChrUe2g4BleAdvActive(int advertiserId);
+void BtChrUe2g4BleAdvStop(int advertiserId);
+void BtChrUe2g4BleAdvFail(int advertiserId, int failScene);
 
-void BtChr2g4BleAdvStart(int advertiserId, int advInterval, int advType, int payloadLenB, const std::string &pkgName);
-void BtChr2g4BleAdvActive(int advertiserId);
-void BtChr2g4BleAdvStop(int advertiserId);
-void BtChr2g4BleAdvFail(int advertiserId, int failScene);
-
-void BtChr2g4BleGattPkgNameSet(const std::string &addr, const std::string &pkgName);
-void BtChr2g4BleScanPkgNameSet(const std::string &pkgName);
-void BtChr2g4BleAdvPkgNameSet(int advertiserId, const std::string &pkgName);
-
-void BtChr2g4DiscStart(int procedureType, int scanWindowSlots, int scanIntervalSlots);
-void BtChr2g4DiscActive(int procedureType);
-void BtChr2g4DiscStop(int procedureType, int failReason);
-void BtChr2g4DiscFlushAll();
-struct A2dpAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int32_t codecIndex {-1};
-    int32_t bitrateBps {0};
-    int32_t status {0};
-    int32_t failScene {0};
-    int32_t role {0};
-    bool reported {false};
-};
-
-struct ScoAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int32_t scoCodec {0};
-    int32_t pktType {0};
-    int32_t tScoUs {0};
-    int32_t hciStatus {0};
-    int32_t failScene {0};
-    bool reported {false};
-};
-
-struct HidAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int64_t activeSteadyMs {0};
-    int32_t reportCount {0};
-    int64_t reportBytes {0};
-    int32_t notifCount {0};
-    int32_t connInterval {0};
-    int32_t status {0};
-    int32_t failScene {0};
-    bool isLe {false};
-    bool reported {false};
-};
-
-struct SocketAirtimeRecord {
-    uint32_t sessionId {};
-    std::string addr;
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    int32_t channel {0};
-    int32_t serviceType {0};
-    int64_t activeSteadyMs {0};
-    int64_t txBytes {0};
-    int64_t rxBytes {0};
-    int32_t status {0};
-    int32_t failScene {0};
-};
-
-struct GattAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    std::string pkgName;
-    int64_t activeSteadyMs {0};
-    int64_t txBytes {0};
-    int64_t rxBytes {0};
-    int32_t connInterval {0};
-    int32_t status {0};
-    int32_t failScene {0};
-    bool reported {false};
-};
-
-struct ScanAirtimeRecord {
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    std::string pkgName;
-    int32_t scanWindowSlot {0};
-    int32_t scanIntervalSlot {0};
-    int32_t scanType {0};
-    int32_t failStat {-1};
-    bool reported {false};
-};
-
-struct AdvAirtimeRecord {
-    uint32_t sessionId {};
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t stopTs {0};
-    int64_t failTs {0};
-    std::string pkgName;
-    int32_t advIntervalSlot {0};
-    int32_t advType {0};
-    int32_t payloadLenB {0};
-    int32_t failScene {0};
-    bool reported {false};
-};
-
-struct DiscAirtimeRecord {
-    int64_t startTs {0};
-    int64_t activeTs {0};
-    int64_t failTs {0};
-    int64_t stopTs {0};
-    int32_t scanWindowSlots {0};
-    int32_t scanIntervalSlots {0};
-    int32_t failReason {-1};
-    bool reported {false};
-};
+void BtChrUe2g4BleGattPkgNameSet(const std::string &addr, const std::string &pkgName);
+void BtChrUe2g4BleAdvPkgNameSet(int advertiserId, const std::string &pkgName);
 
 }
 }

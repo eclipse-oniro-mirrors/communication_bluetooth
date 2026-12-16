@@ -30,6 +30,7 @@
 #include "classic_adapter.h"
 #include "common_util.h"
 #include "hands_free_unit_calls.h"
+#include "interface_profile_pbap_pce.h"
 #include "raw_address.h"
 
 #include "reconnect/reconnect_predicates.h"
@@ -63,6 +64,9 @@ constexpr const char *SWITCH_BLUETOOTH_CARD_EXTRA_KEY = "switch_bluetooth_card";
 constexpr int SWITCH_BLUETOOTH_CARD_VALUE_ON = 1;
 constexpr int SWITCH_BLUETOOTH_CARD_VALUE_OFF = 0;
 
+// CONTACTS_SYN_STATUS_RECORD 同步失败时 SYNCENDTIME 填写的标记
+constexpr const char *PBAP_SYNC_FAIL_MARK = "Failed to add account";
+
 // BT 设置界面状态：1=活跃（UI 显示），其他=非活跃
 constexpr int BT_SETTING_STATUS_ON = 1;
 
@@ -71,10 +75,6 @@ constexpr int RECORD_PROFILE_HFP = 0;            // PROFILE_TYPE_HEADSET_CLIENT
 constexpr int RECORD_PROFILE_A2DP_SINK = 1;      // PROFILE_TYPE_A2DP_SINK
 constexpr int RECONNECT_OTHER = 0;
 constexpr int RECONNECT_CAR_POLICY = 1;
-// PbapPcePhoneBookStateType（pbap_pce_app_params.h:27）
-constexpr int PBAP_SYNC_STATE_DOWNLOADING = 4;
-constexpr int PBAP_SYNC_STATE_DOWNLOADED = 5;
-constexpr int PBAP_SYNC_STATE_DOWNLOAD_ERROR = 6;
 
 // Uninit 排空 car policy 线程队列的栅栏等待上限，超时告警并继续（对齐旧行为）
 constexpr uint32_t UNINIT_QUEUE_DRAIN_TIMEOUT_MS = 2000;
@@ -147,7 +147,6 @@ void CarPolicyManager::Init()
     // ── 注册所有 Observer（Profile + FA/BtMusic 广播 + SCT DataShare + 账号子空间订阅
     //     + user_config_update_finished 广播订阅）──
     dispatcher_->RegisterAll();
-
     initialized_ = true;
 
     // ── 读取当前前台 subProfileId 建立比较基线 ──
@@ -193,10 +192,7 @@ void CarPolicyManager::Uninit()
     prevHfpState_.clear();
     prevA2dpState_.clear();
     prevPbapState_.clear();
-    pbapConnectingTime_.clear();
-    pbapConnectedTime_.clear();
-    pbapSyncStartTime_.clear();
-    pbapSyncEndTime_.clear();
+    pbapSyncRecords_.clear();
     profileConnectingTime_.clear();
     profileConnectedTime_.clear();
     reconnectFlag_.clear();
@@ -530,16 +526,8 @@ void CarPolicyManager::OnProfileStateChanged(const std::string &addr, ProfileTyp
     }
 
     // ── HFP/A2DP 任一 CONNECTED → 终止回连引擎 ──
-    // 任何设备占用 SinkLimit 名额后，回连其他设备无意义且会引发"断开→重连→又断开"
-    // 循环冲突，故直接终止回连引擎。不区分是否为回连目标。并且若HFP_HF连接成功，立刻连接A2DP_SINK
     if (nextState == static_cast<int>(BTConnectState::CONNECTED)) {
-        if (profile == ProfileType::HFP_HF && reconnectEngine_ != nullptr
-        && reconnectEngine_->IsActive() && connectionGuard_->IsAllowConnA2dp()) {
-            CarProfileService::Connect(ProfileType::A2DP_SINK, addr);
-        }
-        if (reconnectEngine_) {
-            reconnectEngine_->Terminate();
-        }
+        HandleProfileConnected(addr, profile);
     }
 
     // ── Profile 链路打点 + PBAP 同步打点 ──
@@ -554,6 +542,20 @@ void CarPolicyManager::OnProfileStateChanged(const std::string &addr, ProfileTyp
     // ── 转发给 ProfileCoordinator 处理协同动作 ──
     if (profileCoordinator_) {
         profileCoordinator_->OnProfileStateChanged(addr, profile, nextState, resolvedPrev);
+    }
+}
+
+void CarPolicyManager::HandleProfileConnected(const std::string &addr, ProfileType profile)
+{
+    // 任何设备占用 SinkLimit 名额后，回连其他设备无意义且会引发"断开→重连→又断开"
+    // 循环冲突，故直接终止回连引擎。不区分是否为回连目标。
+    // 若 HFP_HF 连接成功，立刻联动连接 A2DP_SINK。
+    if (profile == ProfileType::HFP_HF && reconnectEngine_ != nullptr && connectionGuard_ != nullptr &&
+        reconnectEngine_->IsActive() && connectionGuard_->IsAllowConnA2dp()) {
+        CarProfileService::Connect(ProfileType::A2DP_SINK, addr);
+    }
+    if (reconnectEngine_) {
+        reconnectEngine_->Terminate();
     }
 }
 
@@ -597,27 +599,31 @@ void CarPolicyManager::HandlePbapSyncRecord(const std::string &addr, ProfileType
         return;
     }
     if (nextState == static_cast<int>(BTConnectState::CONNECTING)) {
-        pbapConnectingTime_[addr] = GetCurrentTimeMs();
+        auto &record = pbapSyncRecords_[addr];
+        if (record.connecting.empty()) {
+            record.connecting = GetCurrentTimeMs();
+        }
         HILOGI("PBAP CONNECTING: record for %{public}s", GetEncryptAddr(addr).c_str());
-    } else if (nextState == static_cast<int>(BTConnectState::CONNECTED)) {
-        pbapConnectedTime_[addr] = GetCurrentTimeMs();
+        return;
+    }
+    if (nextState == static_cast<int>(BTConnectState::CONNECTED)) {
+        auto it = pbapSyncRecords_.find(addr);
+        if (it == pbapSyncRecords_.end()) {
+            return;
+        }
+        if (it->second.connected.empty()) {
+            it->second.connected = GetCurrentTimeMs();
+        }
         HILOGI("PBAP CONNECTED: record for %{public}s", GetEncryptAddr(addr).c_str());
     } else if (nextState == static_cast<int>(BTConnectState::DISCONNECTED)) {
-        if (pbapConnectingTime_.count(addr) > 0) {
-            if (metricsReporter_) {
-                metricsReporter_->ReportPbapSync(
-                    pbapConnectingTime_[addr],
-                    pbapConnectedTime_.count(addr) > 0 ? pbapConnectedTime_[addr] : "",
-                    pbapSyncStartTime_.count(addr) > 0 ? pbapSyncStartTime_[addr] : "",
-                    pbapSyncEndTime_.count(addr) > 0 ? pbapSyncEndTime_[addr] : "",
-                    GetCurrentTimeMs());
-            }
-            HILOGI("PBAP DISCONNECTED: report contacts syn for %{public}s", GetEncryptAddr(addr).c_str());
+        auto record = pbapSyncRecords_.extract(addr);
+        if (record.empty()) {
+            return;
         }
-        pbapConnectingTime_.erase(addr);
-        pbapConnectedTime_.erase(addr);
-        pbapSyncStartTime_.erase(addr);
-        pbapSyncEndTime_.erase(addr);
+        if (metricsReporter_) {
+            metricsReporter_->ReportPbapSync(addr, record.mapped(), GetCurrentTimeMs());
+        }
+        HILOGI("PBAP DISCONNECTED: report contacts syn for %{public}s", GetEncryptAddr(addr).c_str());
     }
 }
 
@@ -909,25 +915,49 @@ void CarPolicyManager::OnScoSwitchChanged(const std::string &addr, int scoState)
            GetEncryptAddr(addr).c_str(), scoState, static_cast<long long>(switchSec));
 }
 
-void CarPolicyManager::OnPbapActionCompleted(const std::string &addr, int syncState)
+void CarPolicyManager::OnPbapConnectFailed(const std::string &addr, int reason)
+{
+    if (!initialized_ || reason == PBAP_PCE_CONN_FAIL_NONE) {
+        return;
+    }
+    auto it = pbapSyncRecords_.find(addr);
+    if (it != pbapSyncRecords_.end()) {
+        it->second.connFailReason = reason;
+    }
+}
+
+void CarPolicyManager::OnPbapSyncStarted(const std::string &addr)
 {
     if (!initialized_) {
         return;
     }
-    HILOGI("OnPbapActionCompleted: addr=%{public}s, syncState=%{public}d",
-           GetEncryptAddr(addr).c_str(), syncState);
-    // 通讯录同步拉取起止时点（CONTACTS_SYN_STATUS_RECORD），对齐 processSyncStateChanged
-    if (syncState == PBAP_SYNC_STATE_DOWNLOADING) {
-        pbapSyncStartTime_[addr] = GetCurrentTimeMs();
-        HILOGI("PBAP sync start: %{public}s", GetEncryptAddr(addr).c_str());
-    } else if (syncState == PBAP_SYNC_STATE_DOWNLOADED) {
-        pbapSyncEndTime_[addr] = GetCurrentTimeMs();
-        HILOGI("PBAP sync end: %{public}s", GetEncryptAddr(addr).c_str());
-    } else if (syncState == PBAP_SYNC_STATE_DOWNLOAD_ERROR) {
-        // 对齐：同步失败往 SYNCENDTIME 写错误标记
-        pbapSyncEndTime_[addr] = "Failed to add account";
-        HILOGW("PBAP sync error: %{public}s", GetEncryptAddr(addr).c_str());
+    auto it = pbapSyncRecords_.find(addr);
+    if (it == pbapSyncRecords_.end()) {
+        return;
     }
+    PbapSyncRecord &record = it->second;
+    if (!record.syncStart.empty() && record.syncEnd.empty()) {
+        return;
+    }
+    record.syncStart = GetCurrentTimeMs();
+    record.syncEnd.clear();
+    record.syncFailed = false;
+    record.syncFailReason = PBAP_PCE_SYNC_FAIL_NONE;
+}
+
+void CarPolicyManager::OnPbapSyncFinished(const std::string &addr, int failReason)
+{
+    if (!initialized_) {
+        return;
+    }
+    auto it = pbapSyncRecords_.find(addr);
+    if (it == pbapSyncRecords_.end() || !it->second.syncEnd.empty()) {
+        return;
+    }
+    PbapSyncRecord &record = it->second;
+    record.syncFailed = (failReason != PBAP_PCE_SYNC_FAIL_NONE);
+    record.syncFailReason = failReason;
+    record.syncEnd = record.syncFailed ? PBAP_SYNC_FAIL_MARK : GetCurrentTimeMs();
 }
 
 }  // namespace bluetooth

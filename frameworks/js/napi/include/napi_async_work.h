@@ -109,6 +109,7 @@ private:
     std::shared_ptr<NapiHaEventUtils> haUtils_; // HA report tool, which is transferred fron the original API interface
     std::vector<int32_t> validErrCodes_ {}; // Indicates valid error codes.
     int qos_ = -1;
+    std::function<void(void)> releaseFunc_; // Erase the async work from its map on timeout or error completion.
 };
 
 class NapiAsyncWorkFactory {

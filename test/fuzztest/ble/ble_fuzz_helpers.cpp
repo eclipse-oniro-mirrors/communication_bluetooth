@@ -32,6 +32,7 @@
 #include "bluetooth_bt_uuid.h"
 #include "bluetooth_log.h"
 #include "fuzzer/FuzzedDataProvider.h"
+#include "interface_adapter_manager.h"
 #include "message_parcel.h"
 #include "message_option.h"
 #include "raw_address.h"
@@ -98,6 +99,7 @@ enum class AdvOp : uint8_t {
     GET_ADVERTISER_HANDLE,
     GET_ADVPOWER_FOR_RANGING,
     RESTORE_RANGING_ANT_SWITCH,
+    START_ADVERTISING_WITH_NAME,
     COUNT,
 };
 
@@ -503,68 +505,93 @@ void CheckDeviceSetters(FuzzedDataProvider &provider, bluetooth::BlePeripheralDe
     }
 }
 
+// Parcel shapes REGISTER_CALLBACK / DE_REGISTER_CALLBACK.
+bool BuildAdvOpParcelRegister(AdvOp op, MessageParcel &datas, const sptr<IRemoteObject> &callbackObject,
+    uint32_t &code)
+{
+    datas.WriteRemoteObject(callbackObject);
+    if (op == AdvOp::REGISTER_CALLBACK) {
+        code = BluetoothBleAdvertiserInterfaceCode::BLE_REGISTER_BLE_ADVERTISER_CALLBACK;
+    } else {
+        code = BluetoothBleAdvertiserInterfaceCode::BLE_DE_REGISTER_BLE_ADVERTISER_CALLBACK;
+    }
+    return true;
+}
+
+// Parcel shapes START_ADVERTISING / START_ADVERTISING_WITH_NAME.
+bool BuildAdvOpParcelStart(AdvOp op, FuzzedDataProvider &provider, MessageParcel &datas, uint32_t &code)
+{
+    BluetoothBleAdvertiserSettings settings;
+    BuildAdvertiserSettings(provider, settings);
+    BluetoothBleAdvertiserData advData;
+    BuildAdvertiserData(provider, advData);
+    if (op == AdvOp::START_ADVERTISING_WITH_NAME) {
+        // Deterministic advertiseName: StartAdvertising checks MANAGE_BLUETOOTH_ADVERTISER_NAME
+        // before the BLE half-state gate, which is reachable with no adapter.
+        advData.SetAdvertiseName(provider.ConsumeRandomLengthString(MAX_NAME_LEN));
+    }
+    BluetoothBleAdvertiserData scanResponse;
+    BuildAdvertiserData(provider, scanResponse);
+    int32_t advHandle = provider.ConsumeIntegral<int32_t>();
+    uint16_t duration = provider.ConsumeIntegral<uint16_t>();
+    bool isRawData = provider.ConsumeBool();
+    if (!datas.WriteParcelable(&settings) || !datas.WriteParcelable(&advData) ||
+        !datas.WriteParcelable(&scanResponse) || !datas.WriteInt32(advHandle) ||
+        !datas.WriteUint16(duration) || !datas.WriteBool(isRawData)) {
+        return false;
+    }
+    code = BluetoothBleAdvertiserInterfaceCode::BLE_START_ADVERTISING;
+    return true;
+}
+
+// Parcel shape SET_ADVERTISING_DATA.
+bool BuildAdvOpParcelSetData(FuzzedDataProvider &provider, MessageParcel &datas, uint32_t &code)
+{
+    BluetoothBleAdvertiserData advData;
+    BuildAdvertiserData(provider, advData);
+    BluetoothBleAdvertiserData scanResponse;
+    BuildAdvertiserData(provider, scanResponse);
+    int32_t advHandle = provider.ConsumeIntegral<int32_t>();
+    // The stub only accepts SET_ADV_DATA_BOTH..SET_ADV_DATA_ONLY_RSP (0..2); an occasional
+    // out-of-range value keeps the rejection branch reachable as well.
+    uint8_t typeSelector = provider.ConsumeIntegral<uint8_t>();
+    int32_t advType = (typeSelector % ADV_DATA_TYPE_REJECT_MOD == 0) ? -1 :
+        static_cast<int32_t>(typeSelector % ADV_DATA_TYPE_COUNT);
+    if (!datas.WriteParcelable(&advData) || !datas.WriteParcelable(&scanResponse) ||
+        !datas.WriteInt32(advHandle) || !datas.WriteInt32(advType)) {
+        return false;
+    }
+    code = BluetoothBleAdvertiserInterfaceCode::BLE_SET_ADVERTISING_DATA;
+    return true;
+}
+
+// Parcel shape CHANGE_ADVERTISING_PARAMS.
+bool BuildAdvOpParcelChange(FuzzedDataProvider &provider, MessageParcel &datas, uint32_t &code)
+{
+    BluetoothBleAdvertiserSettings settings;
+    BuildAdvertiserSettings(provider, settings);
+    uint8_t advHandle = provider.ConsumeIntegral<uint8_t>();
+    if (!datas.WriteUint8(advHandle) || !datas.WriteParcelable(&settings)) {
+        return false;
+    }
+    code = BluetoothBleAdvertiserInterfaceCode::BLE_CHANGE_ADVERTISING_PARAMS;
+    return true;
+}
+
 // Parcel shapes 0..4 of the advertiser stub. Returns false when a parcel write failed (skip the call).
 bool BuildAdvOpParcelFirst(AdvOp op, FuzzedDataProvider &provider, MessageParcel &datas,
     const sptr<IRemoteObject> &callbackObject, uint32_t &code)
 {
-    switch (op) {
-        case AdvOp::REGISTER_CALLBACK:
-            datas.WriteRemoteObject(callbackObject);
-            code = BluetoothBleAdvertiserInterfaceCode::BLE_REGISTER_BLE_ADVERTISER_CALLBACK;
-            break;
-        case AdvOp::DE_REGISTER_CALLBACK:
-            datas.WriteRemoteObject(callbackObject);
-            code = BluetoothBleAdvertiserInterfaceCode::BLE_DE_REGISTER_BLE_ADVERTISER_CALLBACK;
-            break;
-        case AdvOp::START_ADVERTISING: {
-            BluetoothBleAdvertiserSettings settings;
-            BuildAdvertiserSettings(provider, settings);
-            BluetoothBleAdvertiserData advData;
-            BuildAdvertiserData(provider, advData);
-            BluetoothBleAdvertiserData scanResponse;
-            BuildAdvertiserData(provider, scanResponse);
-            int32_t advHandle = provider.ConsumeIntegral<int32_t>();
-            uint16_t duration = provider.ConsumeIntegral<uint16_t>();
-            bool isRawData = provider.ConsumeBool();
-            if (!datas.WriteParcelable(&settings) || !datas.WriteParcelable(&advData) ||
-                !datas.WriteParcelable(&scanResponse) || !datas.WriteInt32(advHandle) ||
-                !datas.WriteUint16(duration) || !datas.WriteBool(isRawData)) {
-                return false;
-            }
-            break;
-        }
-        case AdvOp::SET_ADVERTISING_DATA: {
-            BluetoothBleAdvertiserData advData;
-            BuildAdvertiserData(provider, advData);
-            BluetoothBleAdvertiserData scanResponse;
-            BuildAdvertiserData(provider, scanResponse);
-            int32_t advHandle = provider.ConsumeIntegral<int32_t>();
-            // The stub only accepts SET_ADV_DATA_BOTH..SET_ADV_DATA_ONLY_RSP (0..2); an occasional
-            // out-of-range value keeps the rejection branch reachable as well.
-            uint8_t typeSelector = provider.ConsumeIntegral<uint8_t>();
-            int32_t advType = (typeSelector % ADV_DATA_TYPE_REJECT_MOD == 0) ? -1 :
-                static_cast<int32_t>(typeSelector % ADV_DATA_TYPE_COUNT);
-            if (!datas.WriteParcelable(&advData) || !datas.WriteParcelable(&scanResponse) ||
-                !datas.WriteInt32(advHandle) || !datas.WriteInt32(advType)) {
-                return false;
-            }
-            code = BluetoothBleAdvertiserInterfaceCode::BLE_SET_ADVERTISING_DATA;
-            break;
-        }
-        case AdvOp::CHANGE_ADVERTISING_PARAMS: {
-            BluetoothBleAdvertiserSettings settings;
-            BuildAdvertiserSettings(provider, settings);
-            uint8_t advHandle = provider.ConsumeIntegral<uint8_t>();
-            if (!datas.WriteUint8(advHandle) || !datas.WriteParcelable(&settings)) {
-                return false;
-            }
-            code = BluetoothBleAdvertiserInterfaceCode::BLE_CHANGE_ADVERTISING_PARAMS;
-            break;
-        }
-        default:
-            break;
+    if (op <= AdvOp::DE_REGISTER_CALLBACK) {
+        return BuildAdvOpParcelRegister(op, datas, callbackObject, code);
     }
-    return true;
+    if (op <= AdvOp::START_ADVERTISING_WITH_NAME) {
+        return BuildAdvOpParcelStart(op, provider, datas, code);
+    }
+    if (op == AdvOp::SET_ADVERTISING_DATA) {
+        return BuildAdvOpParcelSetData(provider, datas, code);
+    }
+    return BuildAdvOpParcelChange(provider, datas, code);
 }
 
 // Parcel shapes 5..11 of the advertiser stub.
@@ -1091,18 +1118,29 @@ void FuzzBlePeripheralDeviceParse(FuzzedDataProvider &provider)
 
 // ---- PR5-003 + PR5-005: parcel shapes and stub observers for the BLE stubs ---------------------
 
+static BluetoothBleAdvertiserServer &BleAdvertiserFuzzServer()
+{
+    // Process-lifetime instance: the server keeps the callback in its own observer list.
+    static BluetoothBleAdvertiserServer *server = new BluetoothBleAdvertiserServer();
+    return *server;
+}
+
+static sptr<FuzzBleAdvertiseCallbackStub> &BleAdvertiseFuzzCallback()
+{
+    // One callback for the whole process keeps observers_/applications bounded across inputs.
+    static sptr<FuzzBleAdvertiseCallbackStub> callback = new FuzzBleAdvertiseCallbackStub();
+    return callback;
+}
+
 void FuzzBleAdvertiserOps(FuzzedDataProvider &provider)
 {
-    // Registering attaches a death recipient that holds a raw reference to the server's container, so the
-    // server and the stub share one scope and the callback is always deregistered before the scope ends.
-    // The stub is heap allocated and held by an sptr: a stack RefBase must never enter an sptr.
-    BluetoothBleAdvertiserServer advServer;
-    sptr<FuzzBleAdvertiseCallbackStub> callback = new FuzzBleAdvertiseCallbackStub();
+    BluetoothBleAdvertiserServer &advServer = BleAdvertiserFuzzServer();
+    sptr<FuzzBleAdvertiseCallbackStub> callback = BleAdvertiseFuzzCallback();
     sptr<IRemoteObject> callbackObject = callback->AsObject();
     const std::u16string descriptor = BluetoothBleAdvertiserStub::GetDescriptor();
     CheckRemoteObjectRoundTrip(callbackObject, descriptor);
     for (uint8_t round = 0; round < BLE_OPS_PER_INPUT && provider.remaining_bytes() > 0; round++) {
-        AdvOp op = static_cast<AdvOp>(provider.ConsumeIntegral<uint8_t>() % BLE_ADV_OP_COUNT);
+        AdvOp op = static_cast<AdvOp>(provider.ConsumeIntegralInRange<uint8_t>(0, BLE_ADV_OP_COUNT - 1));
         MessageParcel datas;
         MessageParcel reply;
         datas.WriteInterfaceToken(descriptor);
@@ -1113,7 +1151,7 @@ void FuzzBleAdvertiserOps(FuzzedDataProvider &provider)
         BuildAdvOpParcelSecond(op, provider, datas, callbackObject, code);
         Invoke(advServer, code, datas, reply);
     }
-    // Leave no registration behind: the container dies with advServer at the end of this function.
+    // Leave no registration behind on the process-lifetime server: the next input registers it again.
     MessageParcel datas;
     MessageParcel reply;
     datas.WriteInterfaceToken(descriptor);
@@ -1129,7 +1167,7 @@ void FuzzBleCentralOps(FuzzedDataProvider &provider)
     const std::u16string descriptor = BluetoothBleCentralManagerStub::GetDescriptor();
     CheckRemoteObjectRoundTrip(callbackObject, descriptor);
     for (uint8_t round = 0; round < BLE_OPS_PER_INPUT && provider.remaining_bytes() > 0; round++) {
-        CentralOp op = static_cast<CentralOp>(provider.ConsumeIntegral<uint8_t>() % BLE_CENTRAL_OP_COUNT);
+        CentralOp op = static_cast<CentralOp>(provider.ConsumeIntegralInRange<uint8_t>(0, BLE_CENTRAL_OP_COUNT - 1));
         MessageParcel datas;
         MessageParcel reply;
         MessageOption option;
@@ -1147,6 +1185,24 @@ BluetoothBleCentralManagerServer &BleCentralFuzzServer()
 {
     // Function-local static: built lazily on first use and intentionally never deleted.
     static BluetoothBleCentralManagerServer *server = new BluetoothBleCentralManagerServer();
+    // Init only builds the scanner state machine and its timer; it does not touch the adapter or stack.
+    // Without it SendMessage() drops every event (isStarted_ is false), so the STOP_EVENT path is dead.
+    static bool stateMachineInitialized = [](BluetoothBleCentralManagerServer *instance) {
+        wptr<BluetoothBleCentralManagerServer> owner;
+        instance->Init(owner);
+        return true;
+    }(server);
+    (void)stateMachineInitialized;
+    static bool probed = []() {
+        auto adapterManager = bluetooth::IAdapterManager::GetInstance();
+        HILOGI("pr6 ble probe: ble=%{public}d classic=%{public}d bleState=%{public}d brState=%{public}d",
+            adapterManager->GetBleAdapterInterface() != nullptr ? 1 : 0,
+            adapterManager->GetClassicAdapterInterface() != nullptr ? 1 : 0,
+            static_cast<int>(adapterManager->GetState(bluetooth::BTTransport::ADAPTER_BLE)),
+            static_cast<int>(adapterManager->GetState(bluetooth::BTTransport::ADAPTER_BREDR)));
+        return true;
+    }();
+    (void)probed;
     return *server;
 }
 

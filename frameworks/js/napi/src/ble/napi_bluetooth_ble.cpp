@@ -1406,6 +1406,8 @@ int32_t GetConnectedDevicesWithoutParam(napi_env env, napi_value &result)
 
 napi_value GetConnectedBLEDevices(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetConnectedBLEDevices", validErrCodes);
     HILOGD("enter");
     napi_value result = nullptr;
     napi_create_array(env, &result);

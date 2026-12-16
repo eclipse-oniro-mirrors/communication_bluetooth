@@ -35,6 +35,8 @@ namespace OHOS {
 namespace {
     constexpr size_t MESSAGE_TYPE_COUNT = 6;  // TYPE_NONE~TYPE_IM 共 6 个合法值
     constexpr size_t SUBJECT_TEXT_LENGTH = 60;  // 超过 16*3，配合小 subjectLength_ 走截断分支
+    constexpr uint8_t SELECTOR_FLAG_MASK = 0x01;
+    constexpr uint8_t BYTE_SHIFT = 8;
     // 设置方法的字符串取值：空串 / 短串 / 需要 XML 转义的字符 / 超长主题
     const std::vector<std::string> ELEMENT_TEXTS = {
         "", "a", "subject-16-chars", "name=\"quoted\"<tag>&amp", std::string(SUBJECT_TEXT_LENGTH, 'x'),
@@ -54,13 +56,13 @@ namespace {
         }
         bool Flag()
         {
-            return (Next() & 0x01) != 0;
+            return (Next() & SELECTOR_FLAG_MASK) != 0;
         }
         int64_t NextI64()
         {
             uint64_t value = 0;
             for (size_t i = 0; i < sizeof(int64_t); i++) {
-                value |= static_cast<uint64_t>(Next()) << (i * 8);
+                value |= static_cast<uint64_t>(Next()) << (i * BYTE_SHIFT);
             }
             return static_cast<int64_t>(value);
         }
@@ -71,10 +73,9 @@ namespace {
     };
 }
 
-bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+// 驱动 MapMseContent：构造/查询接口 + AppParams 设置。
+void CheckMapMseContent(FuzzedDataProvider &provider)
 {
-    HILOGI("start");
-    FuzzedDataProvider provider(data, size);
     bluetooth::MapMseContent content;
     std::shared_ptr<bluetooth::MapMseAppParams> appParams = std::make_shared<bluetooth::MapMseAppParams>();
     int64_t highData = provider.ConsumeIntegral<int64_t>();
@@ -91,21 +92,13 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     content.GetMessageListingSize(folderName, appParams, result);
     content.GetMessage(folderName, appParams, folderName);
     content.GetConversationListing();
+}
 
-    // 直驱 MseMessageElement（证据：docs/技术证据.md §1.2）：它是全公开的纯内存类，
-    // 但上面的 MapMseContent 在入口就返回，这个类此前从未被构造过。
-    FuzzSelector selector(data, size);
-    std::shared_ptr<bluetooth::MapMseAppParams> elementParams = std::make_shared<bluetooth::MapMseAppParams>();
-    if (selector.Flag()) {
-        elementParams->parameterMask_ = static_cast<int32_t>(selector.NextI64());
-    }
-    if (selector.Flag()) {
-        elementParams->subjectLength_ = static_cast<uint8_t>(selector.Pick(SUBJECT_TEXT_LENGTH));
-    }
-    bluetooth::MseMessageElement element(elementParams, selector.Flag());
-    // 契约：GetEncodeData 无条件读 handle_（map_mse_message_element.cpp:31、33），必须先 SetHandle
-    element.SetHandle(selector.NextI64());
-    auto pickText = [&selector]() { return ELEMENT_TEXTS[selector.Pick(ELEMENT_TEXTS.size())]; };
+// Address/type 字段：subject 到 recipientAddressing，以及 MessageType。
+void SetElementAddressFields(bluetooth::MseMessageElement &element, FuzzSelector &selector,
+    const std::vector<std::string> &texts)
+{
+    auto pickText = [&texts, &selector]() { return texts[selector.Pick(texts.size())]; };
     if (selector.Flag()) {
         element.SetSubject(pickText());
     }
@@ -135,6 +128,13 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     if (typeSet && selector.Flag()) {
         element.SetMsgTypeAppParamSet(true);
     }
+}
+
+// 内容/状态字段：size 到 reportRead。
+void SetElementContentFields(bluetooth::MseMessageElement &element, FuzzSelector &selector,
+    const std::vector<std::string> &texts)
+{
+    auto pickText = [&texts, &selector]() { return texts[selector.Pick(texts.size())]; };
     if (selector.Flag()) {
         element.SetSize(static_cast<int32_t>(selector.NextI64()));
     }
@@ -177,10 +177,11 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     if (selector.Flag()) {
         element.SetReportRead(selector.Flag());
     }
-    std::string xml;
-    element.GetEncodeData(xml);
+}
 
-    // 静态工具函数：0~5 是合法枚举值，6 落到 default 分支
+// 静态工具函数：0~5 是合法枚举值，6 落到 default 分支。
+void CheckElementStatics(FuzzSelector &selector)
+{
     for (size_t type = 0; type <= MESSAGE_TYPE_COUNT; type++) {
         auto messageType = static_cast<bluetooth::MessageType>(type);
         bluetooth::MseMessageElement::GetMessageTypeStr(messageType);
@@ -188,6 +189,36 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     }
     bluetooth::MseMessageElement::GetMessageTypeFromHandle(selector.NextI64());
     bluetooth::MseMessageElement::GetParsedMessageHandle(static_cast<uint64_t>(selector.NextI64()));
+}
+
+// 直驱 MseMessageElement（证据：docs/技术证据.md §1.2）：它是全公开的纯内存类，
+// 但上面的 MapMseContent 在入口就返回，这个类此前从未被构造过。
+void FuzzMseMessageElement(const uint8_t *data, size_t size)
+{
+    FuzzSelector selector(data, size);
+    std::shared_ptr<bluetooth::MapMseAppParams> elementParams = std::make_shared<bluetooth::MapMseAppParams>();
+    if (selector.Flag()) {
+        elementParams->parameterMask_ = static_cast<int32_t>(selector.NextI64());
+    }
+    if (selector.Flag()) {
+        elementParams->subjectLength_ = static_cast<uint8_t>(selector.Pick(SUBJECT_TEXT_LENGTH));
+    }
+    bluetooth::MseMessageElement element(elementParams, selector.Flag());
+    // 契约：GetEncodeData 无条件读 handle_（map_mse_message_element.cpp:31、33），必须先 SetHandle
+    element.SetHandle(selector.NextI64());
+    SetElementAddressFields(element, selector, ELEMENT_TEXTS);
+    SetElementContentFields(element, selector, ELEMENT_TEXTS);
+    std::string xml;
+    element.GetEncodeData(xml);
+    CheckElementStatics(selector);
+}
+
+bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+{
+    HILOGI("start");
+    FuzzedDataProvider provider(data, size);
+    CheckMapMseContent(provider);
+    FuzzMseMessageElement(data, size);
     return true;
 }
 }

@@ -54,6 +54,7 @@ static constexpr int FUZZ_SOCKET_TYPE_MAX = static_cast<int>(SocketType::TYPE_L2
 static constexpr unsigned int FUZZ_FLAGS_RD = static_cast<unsigned int>(OBEX_SOCK_THREAD_FD_RD);
 static constexpr unsigned int FUZZ_FLAGS_WR = static_cast<unsigned int>(OBEX_SOCK_THREAD_FD_WR);
 static constexpr unsigned int FUZZ_FLAGS_SYNC = static_cast<unsigned int>(OBEX_SOCK_THREAD_ADD_FD_SYNC);
+static constexpr int FDS_PAIR_LEN = 2;
 static constexpr int FUZZ_FD_MIN = -1;
 static constexpr int FUZZ_FD_MAX = 20;
 static constexpr int FUZZ_POLL_SLOT_MIN = 0;
@@ -178,7 +179,7 @@ static sock_connect_info_t MakeSocketConnectInfo()
 static int PickClosedFd(FuzzedDataProvider &provider)
 {
     int closedFd = FUZZ_FD_MIN;
-    int fds[2] = {-1, -1};
+    int fds[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0) {
         close(fds[0]);
         close(fds[1]);
@@ -206,7 +207,7 @@ static void TestRemoveOnHandleMsgFailure(ObexServerSocketThread &thread, int slo
 {
     struct pollfd pfds[MAX_POLL] = {};
     thread.PreparePollFds(pfds, MAX_POLL);
-    int fds[2] = {-1, -1};
+    int fds[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) {
         return;
     }
@@ -245,7 +246,7 @@ static void TestCmdSockShortRead(ObexServerSocketThread &thread)
 static void TestRecvSocketDeviceWithoutFd()
 {
     ObexServerSocketThread thread;
-    int sv[2] = {-1, -1};
+    int sv[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) {
         return;
     }
@@ -269,8 +270,8 @@ static void TestHandleMsgSuccess(int socketType)
 {
     ObexServerSocketThread thread;
     auto observer = std::make_shared<FuzzSocketObserver>();
-    int sv[2] = {-1, -1};
-    int carried[2] = {-1, -1};
+    int sv[FDS_PAIR_LEN] = {-1, -1};
+    int carried[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) {
         return;
     }
@@ -342,7 +343,7 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
         provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX),
         FUZZ_FLAGS_RD, nullptr);  // null callback, early return
 
-    int syncFd[2] = {-1, -1};
+    int syncFd[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, syncFd) == 0) {
         thread.ThreadAddFd(syncFd[0],
             provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX),
@@ -351,7 +352,7 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
         close(syncFd[1]);
     }
 
-    int asyncFd[2] = {-1, -1};
+    int asyncFd[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, asyncFd) == 0) {
         thread.ThreadAddFd(asyncFd[0],
             provider.ConsumeIntegralInRange<int>(FUZZ_SOCKET_TYPE_MIN, FUZZ_SOCKET_TYPE_MAX),
@@ -366,7 +367,7 @@ static void TestThreadAddRemoveFd(FuzzedDataProvider &provider, ObexServerSocket
 }
 
 // Poll internals — no poll thread running (InitCmdFd only)
-static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+static void TestPollSlotOps(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
     ResetPollState(thread);
     thread.InitCmdFd();
@@ -377,7 +378,7 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
     thread.AddPoll(FUZZ_FD_MIN, provider.ConsumeIntegralInRange<int>(FUZZ_POLL_SLOT_MIN, FUZZ_POLL_SLOT_MAX),
         FUZZ_FLAGS_RD);
 
-    int sv[2] = {-1, -1};
+    int sv[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0) {
         thread.AddPoll(sv[0],
             provider.ConsumeIntegralInRange<int>(FUZZ_POLL_SLOT_MIN, FUZZ_POLL_SLOT_MAX),
@@ -407,7 +408,7 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
     constexpr int FUZZ_EXTRA_FD_COUNT = MAX_POLL + 1;
     int extraFds[FUZZ_EXTRA_FD_COUNT] = {-1};
     for (int i = 0; i < FUZZ_EXTRA_FD_COUNT; i++) {
-        int pair[2] = {-1, -1};
+        int pair[FDS_PAIR_LEN] = {-1, -1};
         if (socketpair(AF_UNIX, SOCK_STREAM, 0, pair) == 0) {
             extraFds[i] = pair[0];
             thread.AddPoll(pair[0], i % (FUZZ_POLL_SLOT_MAX + 1), FUZZ_FLAGS_RD | FUZZ_FLAGS_WR);
@@ -423,7 +424,11 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
             close(extraFds[i]);
         }
     }
+}
 
+// PreparePollFds() and the command socket command handlers.
+static void TestPollCmdSock(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+{
     struct pollfd pfds[MAX_POLL];
     if (memset_s(pfds, sizeof(pfds), 0, sizeof(pfds)) == 0) {
         size_t prepareSize = provider.ConsumeIntegralInRange<size_t>(FUZZ_PREPARE_SIZE_MIN, MAX_POLL);
@@ -431,7 +436,7 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
     }
 
     if (thread.cmdFdw_ != -1) {
-        int addFd[2] = {-1, -1};
+        int addFd[FDS_PAIR_LEN] = {-1, -1};
         if (socketpair(AF_UNIX, SOCK_STREAM, 0, addFd) == 0) {
             SockCmd addCmd = {FUZZ_CMD_ADD_FD, addFd[0],
                 provider.ConsumeIntegralInRange<int>(FUZZ_POLL_SLOT_MIN, FUZZ_POLL_SLOT_MAX),
@@ -464,7 +469,11 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
             thread.ProcessCmdSock();
         }
     }
+}
 
+// ProcessDataSock() plus the short-read command socket path.
+static void TestPollDataSock(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+{
     struct pollfd dataPfds[MAX_POLL] = {};
     int dataCount = provider.ConsumeIntegralInRange<int>(FUZZ_FD_VALID_MIN, MAX_POLL);
     for (int i = 0; i < MAX_POLL; i++) {
@@ -487,6 +496,13 @@ static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThre
     thread.CloseCmdFd();
 }
 
+static void TestPollInternals(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
+{
+    TestPollSlotOps(provider, thread);
+    TestPollCmdSock(provider, thread);
+    TestPollDataSock(provider, thread);
+}
+
 // RecvSocketDevice() + HandleMsg(), called directly: no poll thread involved.
 static void TestHandleMsgAndRecv(FuzzedDataProvider &provider, ObexServerSocketThread &thread)
 {
@@ -494,7 +510,7 @@ static void TestHandleMsgAndRecv(FuzzedDataProvider &provider, ObexServerSocketT
     const int recvFd = PickClosedFd(provider);
     thread.RecvSocketDevice(recvFd, static_cast<SocketType>(recvType));  // closed fd, recvmsg error
 
-    int sv[2] = {-1, -1};
+    int sv[FDS_PAIR_LEN] = {-1, -1};
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0) {
         sock_connect_info_t info = {};
         info.status = provider.ConsumeBool();

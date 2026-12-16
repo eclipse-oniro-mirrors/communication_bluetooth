@@ -107,6 +107,41 @@ config("workspace_manager_test_config") {
   ]
 }
 
+config("hci_snoop_manager_test_config") {
+  visibility = [ ":*" ]
+  cflags = [
+    "-Werror",
+    "-Wno-macro-redefined",
+    "-Wno-non-c-typedef-for-linkage",
+    "-Wno-unused-const-variable",
+    "-Wno-deprecated-builtins",
+    "-Wno-defaulted-function-deleted",
+    "-Woverloaded-virtual",
+  ]
+  if (target_cpu == "arm") {
+    cflags += [ "-DBINDER_IPC_32BIT" ]
+  }
+  include_dirs = [
+    "$PART_DIR/common",
+    "$PART_DIR/common/include",
+    "$PART_DIR/stack_interface/include",
+    "$BT_SERVICE_DIR/include",
+    "$BT_SERVICE_DIR/src",
+    "$BT_SERVICE_DIR/src/base",
+    "$BT_SERVICE_DIR/src/common",
+    "$BT_SERVICE_DIR/src/util",
+    "$BT_SERVICE_DIR/src/permission",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/include",
+    "$FRAMWORK_DIR/bluetooth/interfaces/inner_api/include",
+  ]
+  defines = [
+    "BTFW_LOG_TAG = \"bluetooth_test\"",
+    "BTFW_LOG_DOMAIN = 0xD000103",
+    "private = public",
+    "protected = public",
+  ]
+}
+
 ohos_unittest("btfw_power_state_machine_unit_test") {
   module_out_path = module_output_path
   sources = [ "power_state_machine_test.cpp" ]
@@ -138,6 +173,9 @@ ohos_unittest("btfw_power_state_machine_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -174,6 +212,9 @@ ohos_unittest("btfw_adapter_state_machine_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -204,6 +245,9 @@ ohos_unittest("btfw_btdevice_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -239,6 +283,9 @@ ohos_unittest("btfw_sys_state_machine_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
     "access_token:libaccesstoken_sdk",
@@ -273,6 +320,9 @@ ohos_unittest("btfw_device_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -304,6 +354,7 @@ ohos_unittest("btfw_highpower_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -346,6 +397,7 @@ ohos_unittest("btfw_fastscan_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -392,6 +444,7 @@ ohos_unittest("btfw_service_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -434,6 +487,7 @@ ohos_unittest("btfw_remote_device_properties_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -474,6 +528,7 @@ ohos_unittest("btfw_bluetooth_connection_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -514,6 +569,7 @@ ohos_unittest("btfw_bluetooth_state_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -551,6 +607,7 @@ if (bluetooth_pc_ability_enhance) {
     ]
 
     external_deps = [
+      "ipc:ipc_core",
       "ability_base:want",
       "ability_runtime:abilitykit_native",
       "ability_runtime:extension_manager",
@@ -567,6 +624,48 @@ if (bluetooth_pc_ability_enhance) {
       "samgr:samgr_proxy",
       "hisysevent:libhisysevent",
     ]
+
+    if (bluetooth_ffrt_enable) {
+      external_deps += [ "ffrt:libffrt" ]
+    }
+  }
+
+  ohos_unittest("btfw_hci_snoop_manager_test") {
+    module_out_path = module_output_path
+    sources = [ "hci_snoop_manager_test.cpp" ]
+
+    sanitize = {
+      cfi = true  # Enable/disable control flow integrity detection
+      cfi_cross_dso = true  # Cross-SO CFI Checks
+      debug = false
+    }
+    configs = [
+      ":hci_snoop_manager_test_config",
+      "${bluetooth_unittest_utils_path}:unittest_utils_config",
+    ]
+
+    deps = [
+      "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+      "//foundation/communication/bluetooth/frameworks/inner:btframework",
+      "${bluetooth_unittest_utils_path}:unittest_utils_static",
+      "$PART_DIR/service:btservice_static",
+      "$PART_DIR/stack_interface:stack_interface",
+    ]
+
+    external_deps = [
+      "c_utils:utils",
+      "hilog:libhilog",
+      "ipc:ipc_single",
+      "googletest:gmock_main",
+      "googletest:gtest_main",
+      "resource_management:global_resmgr",
+      "bounds_checking_function:libsec_shared",
+      "libxml2:libxml2",
+    ]
+
+    if (bluetooth_os_account) {
+      external_deps += [ "os_account:authorization_innerkits" ]
+    }
 
     if (bluetooth_ffrt_enable) {
       external_deps += [ "ffrt:libffrt" ]
@@ -597,6 +696,7 @@ ohos_unittest("btfw_adapter_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -660,6 +760,8 @@ ohos_unittest("btfw_common_param_update_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "c_utils:utils",
     "hilog:libhilog",
     "ability_base:want",
@@ -694,6 +796,7 @@ ohos_unittest("btfw_power_device_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -739,6 +842,7 @@ ohos_unittest("btfw_adapter_properties_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -779,6 +883,7 @@ ohos_unittest("btfw_service_util_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -818,6 +923,7 @@ ohos_unittest("btfw_profile_config_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -858,6 +964,7 @@ ohos_unittest("btfw_power_spec_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -898,6 +1005,7 @@ ohos_unittest("btfw_compat_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -938,6 +1046,7 @@ ohos_unittest("btfw_adapter_device_info_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -976,6 +1085,9 @@ ohos_unittest("btfw_raw_address_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -1006,6 +1118,9 @@ ohos_unittest("btfw_bluetooth_hdi_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -1041,6 +1156,9 @@ ohos_unittest("btfw_bluetooth_hci_callback_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "googletest:gmock_main",
     "googletest:gtest_main",
@@ -1073,6 +1191,9 @@ ohos_unittest("btfw_audio_framework_adapter_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "ability_base:want",
     "ability_base:zuri",
     "c_utils:utils",
@@ -1111,6 +1232,9 @@ ohos_unittest("btfw_preferences_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "hitrace:hitrace_meter",
@@ -1141,6 +1265,9 @@ ohos_unittest("btfw_common_util_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -1171,6 +1298,7 @@ ohos_unittest("btfw_bluetooth_device_battery_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -1211,6 +1339,7 @@ ohos_unittest("btfw_bluetooth_common_event_subscriber_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -1256,6 +1385,8 @@ if (bluetooth_edm_service_enable) {
       "$PART_DIR/service:btservice_static",
     ]
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
       "ability_base:want",
       "common_event_service:cesfwk_innerkits",
       "hilog:libhilog",
@@ -1300,6 +1431,9 @@ if(bluetooth_ble_mouse_fast){
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "hilog:libhilog",
       "googletest:gmock_main",
       "googletest:gtest_main",
@@ -1332,6 +1466,9 @@ if (bluetooth_kia_enable) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "hilog:libhilog",
       "init:libbegetutil",
       "googletest:gmock_main",
@@ -1372,6 +1509,8 @@ ohos_unittest("btfw_bluetooth_hw_interface_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
@@ -1436,6 +1575,9 @@ ohos_unittest("btfw_satellite_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -1474,6 +1616,7 @@ ohos_unittest("btfw_switch_dependency_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
     "ability_base:want",
     "ability_runtime:abilitykit_native",
     "ability_runtime:extension_manager",
@@ -1506,7 +1649,6 @@ ohos_unittest("btfw_bluetooth_switch_module_test") {
   }
   sources = [
     "bluetooth_switch_module_test.cpp",
-    "$FRAMWORK_DIR/bluetooth/frameworks/inner/src/bluetooth_switch_module.cpp",
   ]
 
   configs = [
@@ -1515,10 +1657,13 @@ ohos_unittest("btfw_bluetooth_switch_module_test") {
   ]
 
   deps = [
-    "//foundation/communication/bluetooth/frameworks/inner:btcommon"
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
   ]
 
   external_deps = [
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -1601,6 +1746,8 @@ ohos_unittest("btfw_channel_rssi_manager_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -1608,6 +1755,79 @@ ohos_unittest("btfw_channel_rssi_manager_test") {
     "samgr:samgr_proxy",
     "googletest:gmock_main",
     "googletest:gtest_main",
+    "hisysevent:libhisysevent",
+  ]
+
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+}
+
+config("mock_harness_public_config") {
+  visibility = [ "//foundation/communication/bluetooth/test/unittest/*" ]
+  cflags = [
+    "-Wno-unused-parameter",
+    "-Wno-unused-variable",
+    "-Wno-unused-function",
+  ]
+  cflags_cc = cflags
+  include_dirs = [
+    "mock",
+    "$PART_DIR/stack_interface/include",
+    "$PART_DIR/stack_interface/include/hardware",
+    "$PART_DIR/stack_interface/include/types",
+    "$PART_DIR/common",
+    "$PART_DIR/ipc/common",
+    "$BT_SERVICE_DIR/include",
+    "$BT_SERVICE_DIR/src",
+    "$BT_SERVICE_DIR/src/base",
+    "$BT_SERVICE_DIR/src/common",
+    "$BT_SERVICE_DIR/src/hfp_ag",
+    "$FRAMWORK_DIR/bluetooth/interfaces/inner_api/include",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/include",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/common",
+    "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/parcel",
+  ]
+  defines = [
+    "private = public",
+    "protected = public",
+  ]
+}
+
+# S0 harness smoke test: proves that the reusable stack/profile fakes can be
+# installed into product singletons and that captured callbacks are invocable.
+ohos_unittest("btfw_mock_harness_smoke_test") {
+  module_out_path = module_output_path
+  sources = [
+    "fake_bt_interface_smoke_test.cpp",
+    "mock/fake_bt_interface.cpp",
+  ]
+
+  configs = [
+    ":btservice_public_config",
+    ":mock_harness_public_config",
+    "${bluetooth_unittest_utils_path}:unitest_common_config",
+  ]
+
+  deps = [
+    "$PART_DIR/server:bluetooth_server_static",
+    "$PART_DIR/service:btservice_static",
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "//foundation/communication/bluetooth/services/bluetooth/stack_interface:stack_interface",
+  ]
+
+  external_deps = [
+    "ability_base:want",
+    "ability_runtime:abilitykit_native",
+    "access_token:libaccesstoken_sdk",
+    "access_token:libtokenid_sdk",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "samgr:samgr_proxy",
     "hisysevent:libhisysevent",
   ]
 
@@ -1632,7 +1852,7 @@ group("unittest") {
       ":btfw_service_manager_test",
       ":btfw_remote_device_properties_test",
       ":btfw_bluetooth_connection_manager_test",
-      #":btfw_adapter_manager_test",
+      ":btfw_adapter_manager_test",
       ":btfw_adapter_properties_test",
       ":btfw_common_param_update_manager_test",
       ":btfw_power_device_test",
@@ -1656,11 +1876,15 @@ group("unittest") {
       ":btfw_switch_dependency_test",
       ":btfw_bluetooth_switch_module_test",
       ":btfw_bluetooth_state_manager_test",
+      ":btfw_mock_harness_smoke_test",
       ]
   }
 
   if (bluetooth_pc_ability_enhance) {
-    deps += [ ":btfw_bluetooth_workspace_manager_test" ]
+    deps += [
+      ":btfw_bluetooth_workspace_manager_test",
+      ":btfw_hci_snoop_manager_test",
+    ]
   }
 
   if (bluetooth_comm_protocol_resource_manager) {

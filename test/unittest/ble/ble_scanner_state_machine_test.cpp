@@ -2619,3 +2619,73 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_058, TestSiz
     EXPECT_FALSE(stateMachine_->optimalParam_.legacy);
     HILOGI("ble_scanner_state_machine_test_058 end");
 }
+
+/**
+ * @tc.name: ble_scanner_state_machine_test_059
+ * @tc.desc: Verify the BleScannerStateMachine:
+ *           Start(app2 60/600)->StartSuccess->Start(app4 1000/1000)->StopSuccess->
+ *           Start(app4)->StartSuccess->(app4 stopped scan)->Stop(app4) with the
+ *           resume START_EVENT(app4) pending. The stale pending START_EVENT is not counted in
+ *           the optimal parameter calculation, so the parameter re-negotiation is triggered and
+ *           the scan is restarted with the parameters of the apps which all still scanning instead
+ *           of keeping the parameters of the stopped app.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_059, TestSize.Level0)
+{
+    HILOGI("ble_scanner_state_machine_test_059 enter");
+    NiceMock<BleScannerInterfaceMock> interface;
+    appActiveScan_ = true;
+    InitStateMachine(interface, true);
+    {
+        InSequence s;
+        EXPECT_CALL(interface, StartScan(GetTestScanSetting(T_START_EVENT_2)));
+        EXPECT_CALL(interface, ReportStartedEvent(20, 20, 2, 0)).Times(1);
+        EXPECT_CALL(interface, StopScan());
+        EXPECT_CALL(interface, StartScan(GetTestScanSetting(T_START_EVENT_4)));
+        EXPECT_CALL(interface, ReportStartedEvent(40, 40, 4, 0)).Times(1);
+        EXPECT_CALL(interface, ReportStoppedEvent(40, 40, 4, 0)).Times(1);
+        EXPECT_CALL(interface, StopScan());
+        EXPECT_CALL(interface, StartScan(GetTestScanSetting(T_START_EVENT_2)));
+    }
+
+    /* app2(60/600) is scanning */
+    CHECK_STATE_STOPPED();
+    StartCycleInit(T_START_EVENT_2);
+    CHECK_STATE_STARTED();
+
+    /* app4(1000/1000, larger duty cycle) joins and thescan is restarted for re-negotiation,
+       then app4 stops and starts again quickly, so the events are pending in the queue:
+       [inner Start(app4), Stop(app4), Start(app4)] */
+    stateMachine_->SendMessage(T_START_EVENT_4);
+    CHECK_STATE_INNER_STOPPING();
+    stateMachine_->SendMessage(T_STOP_EVENT_4);
+    stateMachine_->SendMessage(T_START_EVENT_4);
+    CHECK_STATE_INNER_STOPPING();
+    EXPECT_EQ(stateMachine_->priorityEventQueue_.size(), 3);
+
+    /* the inner Start(app4) is dispatched and app4 becomes the current app*/
+    stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
+    CHECK_STATE_STARTING();
+
+    /* app4 stopped scan before its pending resume START_EVENT is dispatched*/
+    stoppedScannerIds_.insert(4);
+    stateMachine_->SendMessage(T_START_SUCCESS_EVENT);
+    CHECK_STATE_STOPPING();
+
+    /* the stale pending Start(app4) is not counted, the optimal parameter is changed and
+       the scan is restarted with the parameters of app2 which is still scanning */
+    EXPECT_EQ(stateMachine_->appQueue_.size(), 1);
+    EXPECT_EQ(stateMachine_->priorityEventQueue_.size(), 2);
+    stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
+    CHECK_STATE_STARTING();
+    stateMachine_->SendMessage(T_START_SUCCESS_EVENT);
+    CHECK_STATE_STARTED();
+
+    /* the pending resume START_EVENT(app4) is discarded and no parameter of app4 remains */
+    EXPECT_EQ(stateMachine_->appQueue_.size(), 1);
+    EXPECT_EQ(stateMachine_->priorityEventQueue_.size(), 0);
+    EXPECT_EQ(stateMachine_->optimalParam_.scanWindow, BLE_SCAN_MODE_OP_P10_60_600_WINDOW_MS);
+    EXPECT_EQ(stateMachine_->optimalParam_.scanInterval, BLE_SCAN_MODE_OP_P10_60_600_INTERVAL_MS);
+    HILOGI("ble_scanner_state_machine_test_059 end");
+}

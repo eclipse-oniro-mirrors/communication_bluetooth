@@ -331,6 +331,7 @@ btservice_sources += ServiceRecoverSrc
 if (bluetooth_pc_ability_enhance) {
   btservice_sources += [
     "src/common/bluetooth_workspace_manager.cpp",
+    "src/common/hci_snoop_manager.cpp",
   ]
 }
 
@@ -606,6 +607,9 @@ if (bluetooth_os_account) {
     "os_account:libaccountkits",
     "os_account:os_account_innerkits",
   ]
+  if (bluetooth_pc_ability_enhance) {
+    btservice_external_deps += [ "os_account:authorization_innerkits" ]
+  }
 }
 
 if (bluetooth_edm_service_enable) {
@@ -1139,7 +1143,6 @@ if (bluetooth_pbap_pce_feature) {
   ]
 
   btpbap_pce_deps = [
-    "$PART_DIR/btchr:btchr",
     "$PART_DIR/common:btservice_common",
     "$BT_SERVICE_DIR/src/obex:bt_obex",
     "$PART_DIR/service:btservice",

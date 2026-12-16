@@ -244,6 +244,34 @@ bool IsBluetoothSupported()
     completeUuid = completeUuidCheck;
     return completeUuid;
 }
+
+int32_t StartSnoopCapture()
+{
+    HILOGI("enter");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_SNOOP_SESSION_IN_PROGRESS, BT_ERR_INTERNAL_ERROR
+    };
+    TAIHE_BT_CONTEXT_HA(taihe::get_env(), "access.StartSnoopCapture", validErrCodes);
+    int fd = -1;
+    int32_t ret = BluetoothHost::GetDefaultHost().StartSnoopCapture(fd);
+    HILOGI("StartSnoopCapture ret: %{public}d", ret);
+    TAIHE_BT_HA_ASSERT_RETURN_VERIFY(ret == BT_NO_ERROR, ret, -1);
+    return fd;
+}
+
+void StopSnoopCapture()
+{
+    HILOGI("enter");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,
+        BT_ERR_INVALID_STATE, BT_ERR_SNOOP_INITIATED_BY_ANOTHER, BT_ERR_INTERNAL_ERROR
+    };
+    TAIHE_BT_CONTEXT_HA(taihe::get_env(), "access.StopSnoopCapture", validErrCodes);
+    int32_t ret = BluetoothHost::GetDefaultHost().StopSnoopCapture();
+    HILOGI("StopSnoopCapture ret: %{public}d", ret);
+    TAIHE_BT_HA_ASSERT_RETURN_VOID_VERIFY(ret == BT_NO_ERROR, ret);
+}
 }  // Bluetooth
 }  // OHOS
 
@@ -266,4 +294,6 @@ TH_EXPORT_CPP_API_NotifyDialogResult(OHOS::Bluetooth::NotifyDialogResult);
 TH_EXPORT_CPP_API_FactoryResetSync(OHOS::Bluetooth::FactoryResetSync);
 TH_EXPORT_CPP_API_IsBluetoothSupported(OHOS::Bluetooth::IsBluetoothSupported);
 TH_EXPORT_CPP_API_ConvertUuid(OHOS::Bluetooth::ConvertUuid);
+TH_EXPORT_CPP_API_StartSnoopCapture(OHOS::Bluetooth::StartSnoopCapture);
+TH_EXPORT_CPP_API_StopSnoopCapture(OHOS::Bluetooth::StopSnoopCapture);
 // NOLINTEND

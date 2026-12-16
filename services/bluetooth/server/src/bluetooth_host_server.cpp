@@ -83,6 +83,9 @@
 #include "interface_profile_manager.h"
 #include "ipc_skeleton.h"
 #include "../../common/log.h"
+#ifdef BLUETOOTH_SNOOP_CAPTURE
+#include "hci_snoop_manager.h"
+#endif
 #include "permission_manager.h"
 #include "raw_address.h"
 #include "remote_observer_list.h"
@@ -3081,6 +3084,51 @@ int32_t BluetoothHostServer::GetBleMacByBrMac(const std::string &brMac, std::str
     }
     HILOGI("no BLE association, brMac: %{public}s", GetEncryptAddr(brMac).c_str());
     return BT_ERR_NO_BLE_ASSOCIATION;
+}
+
+int32_t BluetoothHostServer::StartSnoopCapture(int &fd)
+{
+#ifndef BLUETOOTH_SNOOP_CAPTURE
+    HILOGE("snoop capture is not supported on this product");
+    return BT_ERR_API_NOT_SUPPORT;
+#else
+    int32_t callerUid = IPCSkeleton::GetCallingAppUid();
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(callerPid)) {
+        HILOGE("caller has no privilege to start snoop capture, pid=%{public}d", callerPid);
+        return BT_ERR_ACCESS_DENIED;
+    }
+    // Start requires exact STATE_ON; half states (TURNING_*, BLE_ON, BLE_OWNER_MODE)
+    // are not ready for a full HCI capture and return 2900003.
+    if (!IsBtEnabled()) {
+        HILOGE("adapter is not fully on, reject start snoop capture");
+        return BT_ERR_INVALID_STATE;
+    }
+    int32_t ret = HciSnoopManager::GetInstance()->StartCapture(fd, callerUid, callerPid);
+    return ret;
+#endif
+}
+
+int32_t BluetoothHostServer::StopSnoopCapture()
+{
+#ifndef BLUETOOTH_SNOOP_CAPTURE
+    HILOGE("snoop capture is not supported on this product");
+    return BT_ERR_API_NOT_SUPPORT;
+#else
+    int32_t callerUid = IPCSkeleton::GetCallingAppUid();
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(callerPid)) {
+        HILOGE("caller has no privilege to stop snoop capture, pid=%{public}d", callerPid);
+        return BT_ERR_ACCESS_DENIED;
+    }
+    // Both start and stop require the adapter to be fully on. Any other state
+    // (OFF, TURNING_*, BLE_ON, BLE_OWNER_MODE) returns 2900003.
+    if (!IsBtEnabled()) {
+        HILOGE("adapter is not fully on, reject stop snoop capture");
+        return BT_ERR_INVALID_STATE;
+    }
+    return HciSnoopManager::GetInstance()->StopCapture(callerUid, callerPid);
+#endif
 }
 }  // namespace Bluetooth
 }  // namespace OHOS

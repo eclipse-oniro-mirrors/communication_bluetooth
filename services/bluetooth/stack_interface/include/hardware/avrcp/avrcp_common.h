@@ -208,6 +208,8 @@ class AttributeEntry {
 
   AttributeEntry(const AttributeEntry&) = default;
 
+  AttributeEntry& operator=(const AttributeEntry&) = default;
+
   Attribute attribute() const { return attribute_; } /* 获取属性ID */
 
   std::string value() const { return value_; } /* 获取属性值字符串 */

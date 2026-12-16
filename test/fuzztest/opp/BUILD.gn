@@ -20,6 +20,7 @@ group("fuzztest") {
     deps += [
       "oppobexclient_fuzzer:OppObexClientFuzzTest",
       "oppobexserver_fuzzer:OppObexServerFuzzTest",
+      "opptransfer_fuzzer:OppTransferFuzzTest",
     ]
   }
 }

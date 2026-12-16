@@ -285,5 +285,22 @@ HWTEST_F(BtChrBaseTest, Test_BtChrUeEventWrite_UnsupportedType_002, TestSize.Lev
     EXPECT_NE(GetCurrentTime(), "");
     HILOGI("Test_BtChrUeEventWrite_UnsupportedType_002 end");
 }
+
+/**
+ * @tc.name: Test_BtChrCarUeEventWrite_001
+ * @tc.desc: Verify the BtChrCarUeEventWrite function including a string array parameter.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrBaseTest, Test_BtChrCarUeEventWrite_001, TestSize.Level1)
+{
+    HILOGI("Test_BtChrCarUeEventWrite_001 enter");
+    std::vector<BtChrEventParam> params;
+    params.push_back(BtChrEventParam("SESSION_ID", 1));
+    std::vector<std::string> strArray = {"pkg_aaa", "pkg_bbb"};
+    params.push_back(BtChrEventParam("PKG_ARRAY", strArray));
+    BtChrCarUeEventWrite("BT_2G4_BLE_GATT_AIRTIME", params);
+    EXPECT_NE(GetCurrentTime(), "");
+    HILOGI("Test_BtChrCarUeEventWrite_001 end");
+}
 }  // namespace bluetooth
 }  // namespace OHOS

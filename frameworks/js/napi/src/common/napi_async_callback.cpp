@@ -52,27 +52,57 @@ napi_value NapiAsyncCallback::GetRet(void)
 }
 
 /*************************** env_cleanup_hook ********************************/
-void NapiCallbackEnvCleanupHook(void *data)
+namespace {
+std::mutex g_envValidityMutex;
+std::map<napi_env, std::shared_ptr<NapiEnvValidity>> g_envValidityMap;
+
+void NapiEnvCleanupHook(void *data)
 {
     CHECK_AND_RETURN_LOG(data, "data is nullptr");
 
-    NapiCallback *callback = static_cast<NapiCallback *>(data);
-    callback->SetNapiEnvValidity(false);
+    NapiEnvValidity *envValidity = static_cast<NapiEnvValidity *>(data);
+    envValidity->Invalidate();
+
+    std::lock_guard<std::mutex> lock(g_envValidityMutex);
+    for (auto it = g_envValidityMap.begin(); it != g_envValidityMap.end(); ++it) {
+        if (it->second.get() == envValidity) {
+            g_envValidityMap.erase(it);
+            break;
+        }
+    }
+}
+}  // namespace
+
+std::shared_ptr<NapiEnvValidity> NapiEnvValidity::GetOrCreate(napi_env env)
+{
+    std::lock_guard<std::mutex> lock(g_envValidityMutex);
+    auto it = g_envValidityMap.find(env);
+    if (it != g_envValidityMap.end()) {
+        return it->second;
+    }
+
+    auto envValidity = std::make_shared<NapiEnvValidity>();
+    auto status = napi_add_env_cleanup_hook(env, NapiEnvCleanupHook, envValidity.get());
+    if (status != napi_ok) {
+        HILOGE("napi_add_env_cleanup_hook failed, status: %{public}d", status);
+    }
+    g_envValidityMap.emplace(env, envValidity);
+    return envValidity;
 }
 /*************************** env_cleanup_hook ********************************/
 
 NapiCallback::NapiCallback(napi_env env, napi_value callback) : env_(env)
 {
     // Use ID to identify NAPI callback.
-    static int idCount = 0;
-    id_ = idCount++;
+    static std::atomic<int> idCount{0};
+    id_ = idCount.fetch_add(1);
+
+    envValidity_ = NapiEnvValidity::GetOrCreate(env);
 
     auto status = napi_create_reference(env, callback, 1, &callbackRef_);
     if (status != napi_ok) {
         HILOGE("napi_create_reference failed, status: %{public}d", status);
     }
-    // Used to clean up resources when env exit
-    napi_add_env_cleanup_hook(env, NapiCallbackEnvCleanupHook, this);
 }
 NapiCallback::~NapiCallback()
 {
@@ -83,7 +113,6 @@ NapiCallback::~NapiCallback()
     if (status != napi_ok) {
         HILOGE("napi_delete_reference failed, status: %{public}d", status);
     }
-    napi_remove_env_cleanup_hook(env_, NapiCallbackEnvCleanupHook, this);
 }
 
 namespace {
@@ -179,33 +208,17 @@ std::string NapiCallback::ToLogString(void) const
     return "callbackId: " + std::to_string(id_);
 }
 
-/*************************** env_cleanup_hook ********************************/
-void NapiPromiseEnvCleanupHook(void *data)
-{
-    CHECK_AND_RETURN_LOG(data, "data is nullptr");
-
-    NapiPromise *callback = static_cast<NapiPromise *>(data);
-    callback->SetNapiEnvValidity(false);
-}
-/*************************** env_cleanup_hook ********************************/
-
 NapiPromise::NapiPromise(napi_env env) : env_(env)
 {
+    envValidity_ = NapiEnvValidity::GetOrCreate(env);
+
     auto status = napi_create_promise(env, &deferred_, &promise_);
     if (status != napi_ok) {
         HILOGE("napi_create_promise failed, status: %{public}d", status);
     }
-    // Used to clean up resources when env exit
-    napi_add_env_cleanup_hook(env, NapiPromiseEnvCleanupHook, this);
 }
 
-NapiPromise::~NapiPromise()
-{
-    if (!IsValidNapiEnv()) {
-        return;
-    }
-    napi_remove_env_cleanup_hook(env_, NapiPromiseEnvCleanupHook, this);
-}
+NapiPromise::~NapiPromise() = default;
 
 void NapiPromise::ResolveOrReject(int errCode, const std::shared_ptr<NapiNativeObject> &object,
     const std::string &errMsg)

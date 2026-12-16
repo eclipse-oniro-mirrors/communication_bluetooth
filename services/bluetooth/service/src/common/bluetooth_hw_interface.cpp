@@ -20,6 +20,7 @@
 #include "hal_util.h"
 #include "bluetooth_hw_interface.h"
 #include "log.h"
+#include "bluetooth_errorcode.h"
 #include "common_util.h"
 #include "bt_hwif.h"
 #include "gavdp/a2dp_service.h"
@@ -292,6 +293,49 @@ const bthwif_interface_t* BluetoothHwInterface::GetBtHwInterface(void)
 void BluetoothHwInterface::SetBtHwInterface(const bthwif_interface_t* interface)
 {
     bthwInterface_ = interface;
+}
+
+int32_t BluetoothHwInterface::HwStartSnoopStreamCapture(int streamFd)
+{
+    const bthwif_interface_t *bthwif = GetBtHwInterface();
+    if (bthwif == nullptr || bthwif->size < sizeof(bthwif_interface_t)) {
+        HILOGE("hwStartSnoopStreamCapture is unavailable: vendor interface is too old");
+        return Bluetooth::BT_ERR_INTERNAL_ERROR;
+    }
+    // A session started without the query/stop hooks cannot be stopped reliably.
+    if (bthwif->hwStartSnoopStreamCapture == nullptr ||
+        bthwif->hwStopSnoopStreamCapture == nullptr ||
+        bthwif->hwIsSnoopStreamCaptureActive == nullptr) {
+        HILOGE("hwStartSnoopStreamCapture is not provided by the vendor library");
+        return Bluetooth::BT_ERR_INTERNAL_ERROR;
+    }
+    return bthwif->hwStartSnoopStreamCapture(streamFd);
+}
+
+void BluetoothHwInterface::HwStopSnoopStreamCapture(void)
+{
+    const bthwif_interface_t *bthwif = GetBtHwInterface();
+    if (bthwif == nullptr || bthwif->size < sizeof(bthwif_interface_t)) {
+        HILOGE("hwStopSnoopStreamCapture is unavailable: vendor interface is too old");
+        return;
+    }
+    if (bthwif->hwStopSnoopStreamCapture == nullptr) {
+        HILOGE("hwStopSnoopStreamCapture is not provided by the vendor library");
+        return;
+    }
+    bthwif->hwStopSnoopStreamCapture();
+}
+
+bool BluetoothHwInterface::HwIsSnoopStreamCaptureActive(void)
+{
+    const bthwif_interface_t *bthwif = GetBtHwInterface();
+    if (bthwif == nullptr || bthwif->size < sizeof(bthwif_interface_t)) {
+        return false;
+    }
+    if (bthwif->hwIsSnoopStreamCaptureActive == nullptr) {
+        return false;
+    }
+    return bthwif->hwIsSnoopStreamCaptureActive();
 }
 
 void HwSensorhubResetCb(uint32_t state)
@@ -1053,9 +1097,10 @@ void HwHiechoOutput(uint8_t echoType, const std::vector<uint8_t> &payload, uint1
     // args 前 6 字节为远端蓝牙地址（小端序），反序后转字符串
     std::vector<uint8_t> addrVec(args, args + HIECHO_SERVICE_ADDR_LEN);
     std::reverse(std::begin(addrVec), std::end(addrVec));
-    std::string address = RawAddress::ConvertToString(addrVec.data()).GetAddress();
+    RawAddress rawAddress = RawAddress::ConvertToString(addrVec.data());
+    std::string address = rawAddress.GetAddress();
 
-    HILOGI("HwHiechoOutput: a2dpOp=%{public}u, addr=%{public}s", a2dpOp, address.c_str());
+    HILOGI("HwHiechoOutput: a2dpOp=%{public}u, addr=%{public}s", a2dpOp, GET_ENCRYPT_ADDR(rawAddress));
 
 #ifdef BLUETOOTH_CAR_POLICY_FEATURE
     CarPolicyManager::GetInstance().OnHiechoNotifyOutputPath(a2dpOp, address);

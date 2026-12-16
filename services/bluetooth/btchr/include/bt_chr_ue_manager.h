@@ -146,6 +146,21 @@ struct SensorhubCollaborationUe {
 };
 #endif
 
+// CONTACTS_SYN_STATUS_RECORD payload; empty time strings are reported as-is.
+struct ContactsSynStatusRecord {
+    std::string addr;
+    std::string pbapConnecting;
+    std::string pbapConnected;
+    std::string syncStart;
+    std::string syncEnd;
+    std::string pbapDisconnected;
+    int32_t connResult {0};
+    int32_t connFailReason {0};
+    bool hasSyncResult {false};  // SYNCRESULT/SYNCFAILREASON are omitted when sync never started
+    int32_t syncResult {0};
+    int32_t syncFailReason {0};
+};
+
 class BtChrUeManager {
 public:
     BtChrUeManager();
@@ -205,8 +220,7 @@ public:
         const std::string &connected, const std::string &disconnected);
     void WriteCallServiceStatusRecordUe(const std::string &callIncoming, const std::string &callStart,
         const std::string &callEnd, const std::string &scoSwitch);
-    void WriteContactsSynStatusRecordUe(const std::string &pbapConnecting, const std::string &pbapConnected,
-        const std::string &syncStart, const std::string &syncEnd, const std::string &pbapDisconnected);
+    void WriteContactsSynStatusRecordUe(const ContactsSynStatusRecord &record);
     void WriteScanDelayUe(const std::string &startTime, const std::string &foundTime,
         const std::string &finishedTime);
 

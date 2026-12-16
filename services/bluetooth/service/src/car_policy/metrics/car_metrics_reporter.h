@@ -17,11 +17,23 @@
 #define CAR_METRICS_REPORTER_H
 
 #include <string>
-#include <unordered_map>
-#include <vector>
 
 namespace OHOS {
 namespace bluetooth {
+
+struct ContactsSynStatusRecord;
+
+/// 单次 PBAP 会话的通讯录同步采集数据（CONTACTS_SYN_STATUS_RECORD）。
+/// 时点为 GetCurrentTimeMs() 格式化串，缺失为空串。
+struct PbapSyncRecord {
+    std::string connecting;
+    std::string connected;
+    std::string syncStart;
+    std::string syncEnd;
+    int connFailReason {0};   ///< PbapPceConnFailReason，NONE 表示连接成功
+    bool syncFailed {false};
+    int syncFailReason {0};   ///< PbapPceSyncFailReason，仅 syncFailed 时有效
+};
 
 /// 数据上报门面：封装通话记录、扫描延迟、PBAP 同步等指标上报，通过 BtChrUeManager 写入 UE 事件。
 /// 薄包装 BtChrUeManager，提供语义化 API 供 CarPolicyManager 调用。
@@ -35,10 +47,11 @@ public:
     void ReportCallRecord(const std::string &callIncoming, const std::string &callStart,
                           const std::string &callEnd, const std::string &scoSwitch);
 
-    /// PBAP 通讯录同步上报（CONTACTS_SYN_STATUS_RECORD）。五个时点为格式化串，缺失传空串。
-    void ReportPbapSync(const std::string &connecting, const std::string &connected,
-                        const std::string &syncStart, const std::string &syncEnd,
-                        const std::string &disconnected);
+    /// PBAP 通讯录同步上报（CONTACTS_SYN_STATUS_RECORD），在 PBAP 断开时调用。
+    /// 同步开始或结束过才上报 SYNCRESULT：未收到完成且未收到失败视为同步中被断开。
+    void ReportPbapSync(const std::string &addr, const PbapSyncRecord &record, const std::string &disconnected);
+    static ContactsSynStatusRecord BuildPbapSyncReport(
+        const std::string &addr, const PbapSyncRecord &record, const std::string &disconnected);
 
     /// Profile 链路上报（BT_CALL_MUSIC_LINK_STATUS_RECORD）。
     /// @param profileType 0=HFP 1=A2DP_SINK  @param reconnect 1=车机策略回连
