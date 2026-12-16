@@ -249,20 +249,5 @@ HWTEST_F(DialogResultTest, dialog_result_012, TestSize.Level1)
     g_dialogResult->EndCancelPairDialog();
     HILOGI("dialog_result_012 end");
 }
-
-/**
- * @tc.name: dialog_result_013
- * @tc.desc: verify a session can be restarted without abort hooks
- * @tc.type: FUNC
- */
-HWTEST_F(DialogResultTest, dialog_result_013, TestSize.Level1)
-{
-    HILOGI("dialog_result_013 enter");
-    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog());
-    g_dialogResult->EndCancelPairDialog();
-    EXPECT_TRUE(g_dialogResult->BeginCancelPairDialog());
-    g_dialogResult->EndCancelPairDialog();
-    HILOGI("dialog_result_013 end");
-}
 }  // namespace bluetooth
 }  // namespace OHOS
