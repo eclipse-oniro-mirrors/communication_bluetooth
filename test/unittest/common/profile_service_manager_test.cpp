@@ -29,7 +29,22 @@ namespace OHOS {
 namespace bluetooth {
 static BluetoothHost *host_;
 constexpr int TIME = 2;
+constexpr int PROFILE_SETTLE_POLL_SECONDS = 1;
+constexpr int PROFILE_SETTLE_MAX_SECONDS = 10;
 ProfileServiceManager profileServiceManager;
+
+// Adapter enabling is asynchronous on slower devices, so the aggregate profile state may briefly be
+// CONNECTING/DISCONNECTING right after a profile is created; wait until it settles to DISCONNECTED.
+static bool WaitProfileServicesDisconnected(int maxWaitSeconds)
+{
+    for (int i = 0; i < maxWaitSeconds; ++i) {
+        if (profileServiceManager.GetProfileServicesConnectState() == BTConnectState::DISCONNECTED) {
+            return true;
+        }
+        sleep(PROFILE_SETTLE_POLL_SECONDS);
+    }
+    return profileServiceManager.GetProfileServicesConnectState() == BTConnectState::DISCONNECTED;
+}
 
 class ProfileServiceManagerTest : public testing::Test {
 public:
@@ -84,7 +99,7 @@ HWTEST_F(ProfileServiceManagerTest, profile_service_manager_test_002, TestSize.L
 {
     HILOGI("profile_service_manager_test_002 enter");
     profileServiceManager.CreateClassicProfileServices();
-    EXPECT_EQ(profileServiceManager.GetProfileServicesConnectState(), BTConnectState::DISCONNECTED);
+    EXPECT_TRUE(WaitProfileServicesDisconnected(PROFILE_SETTLE_MAX_SECONDS));
     HILOGI("profile_service_manager_test_002 end");
 }
 
@@ -97,7 +112,7 @@ HWTEST_F(ProfileServiceManagerTest, profile_service_manager_test_004, TestSize.L
 {
     HILOGI("profile_service_manager_test_004 enter");
     profileServiceManager.CreateBleProfileServices();
-    EXPECT_EQ(profileServiceManager.GetProfileServicesConnectState(), BTConnectState::DISCONNECTED);
+    EXPECT_TRUE(WaitProfileServicesDisconnected(PROFILE_SETTLE_MAX_SECONDS));
     HILOGI("profile_service_manager_test_004 end");
 }
 

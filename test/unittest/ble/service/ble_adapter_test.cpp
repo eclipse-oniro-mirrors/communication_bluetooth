@@ -14,10 +14,12 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <cstring>
 #include <future>
 #include <memory>
 
 #include "bluetooth_log.h"
+#include "btcommon/timer_manager.h"
 #include "ble_adapter.h"
 #include "bluetooth_host.h"
 #include "class_creator.h"
@@ -30,6 +32,7 @@
 #include "ihw_interop.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_channel_rssi_manager.h"
+#include "hal_util.h"
 #include "thread_util.h"
 
 using namespace testing;
@@ -114,6 +117,51 @@ static const bthwif_interface_t g_btAdapterhwifInterface = {
     .hwGetBrTransTxRxRate = HwGetBrTransTxRxRate,
 };
 }
+
+// EnableTask() loads the vendor stack through hal_util_load_bt_library. In a unit-test process the
+// vendor library's static teardown is unstable, so this test double replaces the loader: by default
+// the stack is reported unavailable (same as an image without a vendor stack), and tests that need
+// the success path enable a minimal fake stack (GATT init + advertising message hook) instead.
+static bool g_fakeBtStackEnabled = false;
+
+static bt_status_t FakeGattInit(const btgatt_callbacks_t *callbacks)
+{
+    (void)callbacks;
+    return BT_STATUS_SUCCESS;
+}
+
+static const btgatt_interface_t g_fakeGattInterface = {
+    .size = sizeof(btgatt_interface_t),
+    .init = FakeGattInit,
+};
+
+static bt_interface_t *GetFakeBtInterface(void)
+{
+    static bt_interface_t fakeInterface{};
+    static bool initialized = false;
+    if (!initialized) {
+        fakeInterface.size = sizeof(bt_interface_t);
+        fakeInterface.get_profile_interface = [](const char *profileId) -> const void* {
+            if (profileId != nullptr && strcmp(profileId, BT_PROFILE_GATT_ID) == 0) {
+                return &g_fakeGattInterface;
+            }
+            return nullptr;
+        };
+        fakeInterface.send_ble_adv_msg = [](bool isStarted) { (void)isStarted; };
+        initialized = true;
+    }
+    return &fakeInterface;
+}
+
+int hal_util_load_bt_library(const bt_interface_t **btInterface)
+{
+    if (!g_fakeBtStackEnabled || btInterface == nullptr) {
+        return -1;
+    }
+    *btInterface = GetFakeBtInterface();
+    return 0;
+}
+
 namespace OHOS {
 namespace bluetooth {
 class BleAdvertiserCallbackTest : public IBleAdvertiserCallback {
@@ -169,6 +217,7 @@ static void WaitBleThreadIdle(void)
     DoInBleThread([done]() { done->set_value(); });
     EXPECT_EQ(future.wait_for(BLE_THREAD_WAIT), std::future_status::ready);
 }
+
 static Bluetooth::BluetoothHost *host_;
 class BleAdapterTest : public testing::Test {
 public:
@@ -190,6 +239,12 @@ private:
 
 void BleAdapterTest::SetUpTestSuite(void)
 {
+    // Construct the timer manager before any profile service or log utility static is touched;
+    // otherwise LogUtils::~LogUtils() stops its Timer after TimerManager has been destroyed at
+    // process exit (SIGSEGV on exit, which coverage builds make more likely).
+    utility::Timer warmUpTimer([]() {});
+    warmUpTimer.Start(1, false);
+    warmUpTimer.Stop();
     HILOGI("SetUpTestCase start");
     host_ = &Bluetooth::BluetoothHost::GetDefaultHost();
 
@@ -208,6 +263,7 @@ void BleAdapterTest::SetUpTestSuite(void)
 
 void BleAdapterTest::TearDownTestSuite(void)
 {
+    WaitBleThreadIdle();
     host_ = nullptr;
 }
 
@@ -235,7 +291,8 @@ HWTEST_F(BleAdapterTest, ble_adapter_EnableTask_001, TestSize.Level1)
 {
     HILOGI("ble_adapter_EnableTask_001 start");
     BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_btAdapterhwifInterface);
-    EXPECT_FALSE(bleAdapter->EnableTask());
+    g_fakeBtStackEnabled = true;
+    EXPECT_TRUE(bleAdapter->EnableTask());
     bleAdapter->PostEnable();
     bleAdapter->RegisterBleAdvertiserCallback(bleAdvertiserCallbackTest);
     bleAdapter->RegisterBleAdvertiserCallback(bleAdvertiserCallbackTest);
@@ -250,7 +307,8 @@ HWTEST_F(BleAdapterTest, ble_adapter_EnableTask_001, TestSize.Level1)
     uint8_t advHandle = 1;
     bleAdapter->Close(advHandle);
     bleAdapter->Close(advHandle);
-    EXPECT_FALSE(bleAdapter->DisableTask());
+    EXPECT_TRUE(bleAdapter->DisableTask());
+    g_fakeBtStackEnabled = false;
     HILOGI("ble_adapter_EnableTask_001 end");
 }
 
@@ -621,6 +679,8 @@ HWTEST_F(BleAdapterTest, ble_adapter_SendParamsToLpDevice_001, TestSize.Level1)
 HWTEST_F(BleAdapterTest, ble_adapter_IsLpDeviceAvailable_001, TestSize.Level1)
 {
     HILOGI("ble_adapter_IsLpDeviceAvailable_001 start");
+    // Use the mock hardware interface so sensorhub capability does not depend on vendor stack state.
+    BluetoothHwInterface::GetInstance()->InitBtHwInterface(&g_btAdapterhwifInterface);
     EXPECT_FALSE(bleAdapter->IsLpDeviceAvailable());
     bleAdapter->RegisterBleCentralManagerCallback(bleCentralManagerCallbackTest);
     EXPECT_TRUE(bleAdapter->IsLpDeviceAvailable());

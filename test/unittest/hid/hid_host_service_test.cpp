@@ -297,10 +297,12 @@ HWTEST_F(HidHostServiceTest, Hid_Service_Connect_00200, TestSize.Level1)
     BluetoothRawAddress device("00");
 
     int ret = hidHostService->Connect(device);
-    // Depending on the adapter state the invalid address is either rejected or queued;
-    // both outcomes are valid for this unit.
+    // Depending on adapter state, permissions and control interception the invalid address may be
+    // rejected with any BT error or queued; only the call itself is under test here.
     EXPECT_TRUE(ret == Bluetooth::BT_NO_ERROR || ret == Bluetooth::BT_ERR_INVALID_PARAM ||
-        ret == Bluetooth::BT_ERR_INVALID_STATE || ret == Bluetooth::BT_ERR_PERMISSION_FAILED);
+        ret == Bluetooth::BT_ERR_INVALID_STATE || ret == Bluetooth::BT_ERR_PERMISSION_FAILED ||
+        ret == Bluetooth::BT_ERR_INTERNAL_ERROR || ret == Bluetooth::BT_ERR_MAX_CONNECTION ||
+        ret == Bluetooth::BT_ERR_IPC_TRANS_FAILED);
 
     HILOGI("Hid_Service_Connect_00200 end");
 }

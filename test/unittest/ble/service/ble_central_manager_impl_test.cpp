@@ -32,6 +32,38 @@
 #include "bluetooth_errorcode.h"
 #include "bluetooth_channel_rssi_manager.h"
 #include "btif_gatt.h"
+#include "btcommon/timer_manager.h"
+#include "hal_util.h"
+
+// Do not dlopen the vendor stack in this unit-test process: it is optional on an image, and its
+// static teardown crashes the process after the cases finish. Report the stack as unavailable,
+// matching a no-vendor-stack setup; cases that need hardware use the in-process mock hw interface.
+int hal_util_load_bt_library(const bt_interface_t **btInterface)
+{
+    if (btInterface != nullptr) {
+        *btInterface = nullptr;
+    }
+    return -1;
+}
+
+static bool g_fakeSensorhubCap = true;
+
+static bt_status_t FakeHwInit(BthwifCallbacks *callbacks)
+{
+    (void)callbacks;
+    return BT_STATUS_SUCCESS;
+}
+
+static bool GetFakeSensorhubCap(void)
+{
+    return g_fakeSensorhubCap;
+}
+
+static const bthwif_interface_t g_fakeHwInterface = {
+    .size = sizeof(bthwif_interface_t),
+    .Init = FakeHwInit,
+    .getSensorhubCap = GetFakeSensorhubCap,
+};
 
 constexpr auto WAIT_50MS = std::chrono::milliseconds(50);
 
@@ -197,6 +229,12 @@ private:
 
 void BleCentralManagerImplTest::SetUpTestSuite(void)
 {
+    // Construct the timer manager before any profile service or log utility static is touched;
+    // otherwise LogUtils::~LogUtils() stops its Timer after TimerManager has been destroyed at
+    // process exit (SIGSEGV on exit, which coverage builds make more likely).
+    utility::Timer warmUpTimer([]() {});
+    warmUpTimer.Start(1, false);
+    warmUpTimer.Stop();
     HILOGI("SetUpTestCase start");
     host_ = &Bluetooth::BluetoothHost::GetDefaultHost();
     g_bleCentralManagerImpl = std::make_unique<BleCentralManagerImpl>(g_bleCentralManagerCallbackTest);
@@ -216,9 +254,11 @@ void BleCentralManagerImplTest::SetUpTestSuite(void)
 
 void BleCentralManagerImplTest::TearDownTestSuite(void)
 {
+    // Destroy the central manager (which may post work to the BLE thread) before draining the thread
+    // and releasing the host, so no callback outlives the fixture.
+    g_bleCentralManagerImpl = nullptr;
     WaitBleThreadIdle();
     host_ = nullptr;
-    g_bleCentralManagerImpl = nullptr;
 }
 
 void BleCentralManagerImplTest::SetUp()
@@ -728,7 +768,22 @@ HWTEST_F(BleCentralManagerImplTest, ble_centralManager_SendParamsToLpDevice_001,
 HWTEST_F(BleCentralManagerImplTest, ble_centralManager_IsLpDeviceAvailable_001, TestSize.Level1)
 {
     HILOGI("ble_centralManager_IsLpDeviceAvailable_001 start");
-    EXPECT_FALSE(g_bleCentralManagerImpl->IsLpDeviceAvailable());
+    // The manager caches the hardware interface when constructed, so drive both outcomes with a
+    // fresh manager and a mock interface instead of relying on the global/cached hardware state.
+    BluetoothHwInterface *hwInterface = BluetoothHwInterface::GetInstance();
+    const bthwif_interface_t *previousHw = hwInterface->GetBtHwInterface();
+    ASSERT_TRUE(hwInterface->InitBtHwInterface(&g_fakeHwInterface));
+    g_fakeSensorhubCap = true;
+    {
+        BleCentralManagerImpl lpAvailable(g_bleCentralManagerCallbackTest);
+        EXPECT_TRUE(lpAvailable.IsLpDeviceAvailable());
+    }
+    g_fakeSensorhubCap = false;
+    {
+        BleCentralManagerImpl lpUnavailable(g_bleCentralManagerCallbackTest);
+        EXPECT_FALSE(lpUnavailable.IsLpDeviceAvailable());
+    }
+    hwInterface->SetBtHwInterface(previousHw);
     HILOGI("ble_centralManager_IsLpDeviceAvailable_001 end");
 }
 

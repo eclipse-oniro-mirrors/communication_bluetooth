@@ -579,10 +579,11 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_043, TestSize.Level1)
 {
     HILOGI("classic_adapter_test_043 enter");
     classicAdapter->GetLocalAddress();
-    classicAdapter->GetLocalName();
+    std::string originalName = classicAdapter->GetLocalName();
     std::string name = "";
-    classicAdapter->SetLocalName(name);
-    EXPECT_EQ(classicAdapter->GetLocalName(), "");
+    // An empty local name is rejected; the device-provided or cached name must stay untouched.
+    EXPECT_FALSE(classicAdapter->SetLocalName(name));
+    EXPECT_EQ(classicAdapter->GetLocalName(), originalName);
     HILOGI("classic_adapter_test_043 end");
 }
 

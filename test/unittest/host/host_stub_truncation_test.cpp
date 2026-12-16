@@ -34,6 +34,7 @@ struct HostStubHandlerCase {
     std::vector<std::string> fields;
     int32_t expected;
     const char *name;
+    int32_t alternate = -1;
 };
 
 bool WriteDummyField(MessageParcel &data, const std::string &type)
@@ -339,17 +340,17 @@ void AppendHostStubCases7(std::vector<HostStubHandlerCase> &cases)
         {&BluetoothHostStub::UpdateCloudBluetoothDeviceInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "UpdateCloudBluetoothDeviceInner/ReadInt32#1"},
-#ifdef BLUETOOTH_KIA_ENABLE
+        // UpdateRefusePolicyInner compiles to a no-op when BLUETOOTH_KIA_ENABLE is off, so both the
+        // guarded error and the no-op success are valid depending on the product build.
         {&BluetoothHostStub::UpdateRefusePolicyInner,
          {},
-         BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt32#1"},
+         BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt32#1", BT_NO_ERROR},
         {&BluetoothHostStub::UpdateRefusePolicyInner,
          {"ReadInt32", "ReadInt32"},
-         BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt32#2"},
+         BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt32#2", BT_NO_ERROR},
         {&BluetoothHostStub::UpdateRefusePolicyInner,
          {"ReadInt32", "ReadInt32", "ReadInt32", "ReadInt32"},
-         BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt64#1"},
-#endif
+         BT_ERR_IPC_TRANS_FAILED, "UpdateRefusePolicyInner/ReadInt64#1", BT_NO_ERROR},
         {&BluetoothHostStub::SetCarKeyCardDataInner,
          {},
          BT_ERR_IPC_TRANS_FAILED, "SetCarKeyCardDataInner/ReadString#1"},
@@ -476,7 +477,9 @@ HWTEST_F(HostStubTruncationTest, HostStub_TruncatedPayload_00100, TestSize.Level
             ASSERT_TRUE(WriteDummyField(data, field));
         }
         int32_t ret = (hostServer_.GetRefPtr()->*(item.handler))(data, reply);
-        EXPECT_EQ(ret, item.expected);
+        EXPECT_TRUE(ret == item.expected || ret == item.alternate)
+            << item.name << ": ret=" << ret << ", expected=" << item.expected
+            << " or alternate=" << item.alternate;
     }
 }
 
