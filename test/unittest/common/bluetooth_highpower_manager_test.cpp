@@ -28,8 +28,14 @@
 #include "thread_util.h"
 #include "parameter.h"
 #include "wifi_device.h"
+#include "a2dp_src/a2dp_src_service.h"
+#include "class_creator.h"
+#include "gavdp/a2dp_service.h"
+#include "hfp_ag/hfp_ag_service.h"
+#include "hfp_ag/hfp_ag_defines.h"
 #include "mock/mock_wifi_device.h"
 #include "mock/mock_wifi_hotspot.h"
+#include "btcommon/timer_manager.h"
 
 using namespace OHOS::EventFwk;
 using namespace OHOS::Bluetooth;
@@ -42,14 +48,32 @@ using ::testing::Invoke;
 namespace OHOS {
 namespace bluetooth {
 constexpr int TIME = 2;
+constexpr int WIFI_2G_CHANNEL_FREQ = 2412;
+constexpr int A2DP_PLAYING_STATUS = 3;
 static BluetoothHost *host_;
-static std::shared_ptr<OHOS::Wifi::MockWifiDevice> wifiDeviceMock = std::make_shared<OHOS::Wifi::MockWifiDevice>();
-static std::shared_ptr<OHOS::Wifi::MockWifiHotSpot> wifiHotSpotMock = std::make_shared<OHOS::Wifi::MockWifiHotSpot>();
+static std::shared_ptr<OHOS::Wifi::MockWifiDevice> g_wifiDeviceMock = std::make_shared<OHOS::Wifi::MockWifiDevice>();
+static std::shared_ptr<OHOS::Wifi::MockWifiHotSpot> g_wifiHotSpotMock = std::make_shared<OHOS::Wifi::MockWifiHotSpot>();
+
+static void *A2dpSrcServiceCreateForHighPowerCov(void)
+{
+    return new A2dpSrcService();
+}
+
+static void *HfpAgServiceCreateForHighPowerCov(void)
+{
+    return new HfpAgService();
+}
 
 class BluetoothHighPowerManagerTest : public testing::Test {
 public:
     static void SetUpTestCase()
     {
+        // Construct the timer manager before any profile service or log utility static is
+        // touched; otherwise LogUtils::~LogUtils() stops its Timer after TimerManager has
+        // already been destroyed at process exit (SIGSEGV on exit).
+        utility::Timer warmUpTimer([]() {});
+        warmUpTimer.Start(1, false);
+        warmUpTimer.Stop();
         host_ = &BluetoothHost::GetDefaultHost();
         BluetoothHighPowerManager::GetInstance().isDisabledByCCM_ = false;
         bool isBleEnable = host_->IsBleEnabled();
@@ -63,13 +87,15 @@ public:
         }
 
         auto manager = ProfileServiceManager::GetInstance();
+        ClassFactory::RegisterClass(PROFILE_NAME_HFP_AG, HfpAgServiceCreateForHighPowerCov);
+        ClassFactory::RegisterClass(PROFILE_NAME_A2DP_SRC, A2dpSrcServiceCreateForHighPowerCov);
         std::string hfpAgProfileName = "HfpAgService";
         manager->SetProfileService(ADAPTER_BREDR, hfpAgProfileName);
         std::string a2dpSrcProfileName = "A2dpSrcService";
         manager->SetProfileService(ADAPTER_BREDR, a2dpSrcProfileName);
         BluetoothHighPowerManager::GetInstance().Init();
-        BluetoothHighPowerManager::GetInstance().wifiDevice_ = wifiDeviceMock;
-        BluetoothHighPowerManager::GetInstance().wifiHotSpot_ = wifiHotSpotMock;
+        BluetoothHighPowerManager::GetInstance().wifiDevice_ = g_wifiDeviceMock;
+        BluetoothHighPowerManager::GetInstance().wifiHotSpot_ = g_wifiHotSpotMock;
         if (BluetoothHighPowerManager::GetInstance().btHighPowerEventType_.empty()) {
             BluetoothHighPowerManager::GetInstance().btHighPowerEventType_ = {
                 {CommonEventSupport::COMMON_EVENT_SCREEN_ON, BtHighPowerEventType::SCREEN_ON},
@@ -86,8 +112,8 @@ public:
     }
     static void TearDownTestCase()
     {
-        wifiDeviceMock = nullptr;
-        wifiHotSpotMock = nullptr;
+        g_wifiDeviceMock = nullptr;
+        g_wifiHotSpotMock = nullptr;
     }
     void SetUp()
     {
@@ -108,7 +134,7 @@ public:
 HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiStaPowerState_001, TestSize.Level1)
 {
     HILOGI("HighPower_Mgr_GetWifiStaPowerState_001 enter");
-    EXPECT_CALL(*wifiDeviceMock, GetWifiState(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetWifiState(_)).Times(1)
         .WillOnce(Invoke([](int &state) -> OHOS::Wifi::ErrCode {
             state = static_cast<int>(Wifi::WifiState::ENABLED);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -125,7 +151,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiStaPowerState_001, 
 HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiStaPowerState_002, TestSize.Level1)
 {
     HILOGI("HighPower_Mgr_GetWifiStaPowerState_002 enter");
-    EXPECT_CALL(*wifiDeviceMock, GetWifiState(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetWifiState(_)).Times(1)
         .WillOnce(Invoke([](int &state) -> OHOS::Wifi::ErrCode {
             state = static_cast<int>(Wifi::WifiState::DISABLED);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -142,7 +168,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiStaPowerState_002, 
 HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiStaPowerState_003, TestSize.Level1)
 {
     HILOGI("HighPower_Mgr_GetWifiStaPowerState_003 enter");
-    EXPECT_CALL(*wifiDeviceMock, GetWifiState(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetWifiState(_)).Times(1)
         .WillOnce(Invoke([](int &state) -> OHOS::Wifi::ErrCode {
             state = static_cast<int>(Wifi::WifiState::ENABLED);
             return OHOS::Wifi::ErrCode::WIFI_OPT_FAILED;
@@ -158,7 +184,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiStaPowerState_003, 
 HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiHotSpotPowerState_001, TestSize.Level1)
 {
     HILOGI("HighPower_Mgr_GetWifiHotSpotPowerState_001 enter");
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotState(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotState(_)).Times(1)
         .WillOnce(Invoke([](int &state) -> OHOS::Wifi::ErrCode {
             state = static_cast<int>(Wifi::ApState::AP_STATE_STARTED);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -175,7 +201,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiHotSpotPowerState_0
 HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiHotSpotPowerState_002, TestSize.Level1)
 {
     HILOGI("HighPower_Mgr_GetWifiHotSpotPowerState_002 enter");
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotState(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotState(_)).Times(1)
         .WillOnce(Invoke([](int &state) -> OHOS::Wifi::ErrCode {
             state = static_cast<int>(Wifi::ApState::AP_STATE_CLOSED);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -192,7 +218,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiHotSpotPowerState_0
 HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetWifiHotSpotPowerState_003, TestSize.Level1)
 {
     HILOGI("HighPower_Mgr_GetWifiHotSpotPowerState_003 enter");
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotState(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotState(_)).Times(1)
         .WillOnce(Invoke([](int &state) -> OHOS::Wifi::ErrCode {
             state = static_cast<int>(Wifi::ApState::AP_STATE_STARTED);
             return OHOS::Wifi::ErrCode::WIFI_OPT_FAILED;
@@ -210,7 +236,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_UpdateWifiState_001, TestS
 {
     HILOGI("HighPower_Mgr_UpdateWifiState_001 enter");
     BluetoothHighPowerManager::GetInstance().isWifiEnable_ = true;
-    EXPECT_CALL(*wifiDeviceMock, GetLinkedInfo(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetLinkedInfo(_)).Times(1)
         .WillOnce(Invoke([](Wifi::WifiLinkedInfo &info) -> OHOS::Wifi::ErrCode {
             info.connState = Wifi::ConnState::CONNECTED;
             info.frequency = 5160;
@@ -230,7 +256,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_UpdateWifiState_002, TestS
 {
     HILOGI("HighPower_Mgr_UpdateWifiState_002 enter");
     BluetoothHighPowerManager::GetInstance().isWifiEnable_ = true;
-    EXPECT_CALL(*wifiDeviceMock, GetLinkedInfo(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetLinkedInfo(_)).Times(1)
         .WillOnce(Invoke([](Wifi::WifiLinkedInfo &info) -> OHOS::Wifi::ErrCode {
             info.connState = Wifi::ConnState::CONNECTED;
             info.frequency = 2412;
@@ -251,7 +277,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_UpdateWifiState_003, TestS
     HILOGI("HighPower_Mgr_UpdateWifiState_003 enter");
     BluetoothHighPowerManager::GetInstance().isWifiEnable_ = true;
     BluetoothHighPowerManager::GetInstance().InitWifiState();
-    EXPECT_CALL(*wifiDeviceMock, GetLinkedInfo(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetLinkedInfo(_)).Times(1)
         .WillOnce(Invoke([](Wifi::WifiLinkedInfo &info) -> OHOS::Wifi::ErrCode {
             return OHOS::Wifi::ErrCode::WIFI_OPT_FAILED;
         }));
@@ -286,13 +312,13 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_UpdateSoftApState_001, Tes
     HILOGI("HighPower_Mgr_UpdateSoftApState_001 enter");
     BluetoothHighPowerManager::GetInstance().isHotSpotEnable_ = true;
 
-    EXPECT_CALL(*wifiHotSpotMock, GetStationList(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetStationList(_)).Times(1)
         .WillOnce(Invoke([](std::vector<StationInfo> &result) -> OHOS::Wifi::ErrCode {
             StationInfo staClient = {"test_deviceName", "AA:BB:CC:DD:EE:FF", 1, "127.0.0.2"};
             result.push_back(staClient);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
         }));
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
         .WillOnce(Invoke([](HotspotConfig &config) -> OHOS::Wifi::ErrCode {
             config.SetBand(Wifi::BandType::BAND_2GHZ);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -312,13 +338,13 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_UpdateSoftApState_002, Tes
     HILOGI("HighPower_Mgr_UpdateSoftApState_002 enter");
     BluetoothHighPowerManager::GetInstance().isHotSpotEnable_ = true;
 
-    EXPECT_CALL(*wifiHotSpotMock, GetStationList(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetStationList(_)).Times(1)
         .WillOnce(Invoke([](std::vector<StationInfo> &result) -> OHOS::Wifi::ErrCode {
             StationInfo staClient = {"test_deviceName", "AA:BB:CC:DD:EE:FF", 1, "127.0.0.2"};
             result.push_back(staClient);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
         }));
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
         .WillOnce(Invoke([](HotspotConfig &config) -> OHOS::Wifi::ErrCode {
             config.SetBand(Wifi::BandType::BAND_5GHZ);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -338,13 +364,13 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_UpdateSoftApState_003, Tes
     HILOGI("HighPower_Mgr_UpdateSoftApState_003 enter");
     BluetoothHighPowerManager::GetInstance().isHotSpotEnable_ = true;
 
-    EXPECT_CALL(*wifiHotSpotMock, GetStationList(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetStationList(_)).Times(1)
         .WillOnce(Invoke([](std::vector<StationInfo> &result) -> OHOS::Wifi::ErrCode {
             StationInfo staClient = {"test_deviceName", "AA:BB:CC:DD:EE:FF", 1, "127.0.0.2"};
             result.push_back(staClient);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
         }));
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
         .WillOnce(Invoke([](HotspotConfig &config) -> OHOS::Wifi::ErrCode {
             return OHOS::Wifi::ErrCode::WIFI_OPT_FAILED;
         }));
@@ -364,7 +390,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_UpdateSoftApState_004, Tes
     HILOGI("HighPower_Mgr_UpdateSoftApState_004 enter");
     BluetoothHighPowerManager::GetInstance().isHotSpotEnable_ = true;
 
-    EXPECT_CALL(*wifiHotSpotMock, GetStationList(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetStationList(_)).Times(1)
     .WillOnce(Invoke([](std::vector<StationInfo> &result) -> OHOS::Wifi::ErrCode {
         return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
     }));
@@ -619,7 +645,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_HandleWifiStateChange_001,
     BluetoothHighPowerManager::GetInstance().lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
     BluetoothHighPowerManager::GetInstance().currentBtScenario_ = BluetoothScenario::BT_CELLULAR_CALLING;
     BluetoothHighPowerManager::GetInstance().currentWifiScenario_ = WifiScenario::WIFI_INACTIVE;
-    EXPECT_CALL(*wifiDeviceMock, GetLinkedInfo(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetLinkedInfo(_)).Times(1)
     .WillOnce(Invoke([](Wifi::WifiLinkedInfo &info) -> OHOS::Wifi::ErrCode {
         info.connState = Wifi::ConnState::CONNECTED;
         info.frequency = 2412;
@@ -650,7 +676,7 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_HandleWifiConnectStateChan
     BluetoothHighPowerManager::GetInstance().lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
     BluetoothHighPowerManager::GetInstance().currentBtScenario_ = BluetoothScenario::BT_CELLULAR_CALLING;
     BluetoothHighPowerManager::GetInstance().currentWifiScenario_ = WifiScenario::WIFI_INACTIVE;
-    EXPECT_CALL(*wifiDeviceMock, GetLinkedInfo(_)).Times(1)
+    EXPECT_CALL(*g_wifiDeviceMock, GetLinkedInfo(_)).Times(1)
     .WillOnce(Invoke([](Wifi::WifiLinkedInfo &info) -> OHOS::Wifi::ErrCode {
         info.connState = Wifi::ConnState::CONNECTED;
         info.frequency = 2412;
@@ -681,13 +707,13 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_HandleHotSpotStateChange_0
     BluetoothHighPowerManager::GetInstance().lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
     BluetoothHighPowerManager::GetInstance().currentBtScenario_ = BluetoothScenario::BT_CELLULAR_CALLING;
     BluetoothHighPowerManager::GetInstance().currentWifiScenario_ = WifiScenario::WIFI_INACTIVE;
-    EXPECT_CALL(*wifiHotSpotMock, GetStationList(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetStationList(_)).Times(1)
         .WillOnce(Invoke([](std::vector<StationInfo> &result) -> OHOS::Wifi::ErrCode {
             StationInfo staClient = {"test_deviceName", "AA:BB:CC:DD:EE:FF", 1, "127.0.0.2"};
             result.push_back(staClient);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
         }));
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
         .WillOnce(Invoke([](HotspotConfig &config) -> OHOS::Wifi::ErrCode {
             config.SetBand(Wifi::BandType::BAND_2GHZ);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -716,13 +742,13 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_HandleHotSpotConnectStateC
     BluetoothHighPowerManager::GetInstance().lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
     BluetoothHighPowerManager::GetInstance().currentBtScenario_ = BluetoothScenario::BT_CELLULAR_CALLING;
     BluetoothHighPowerManager::GetInstance().currentWifiScenario_ = WifiScenario::WIFI_INACTIVE;
-    EXPECT_CALL(*wifiHotSpotMock, GetStationList(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetStationList(_)).Times(1)
         .WillOnce(Invoke([](std::vector<StationInfo> &result) -> OHOS::Wifi::ErrCode {
             StationInfo staClient = {"test_deviceName", "AA:BB:CC:DD:EE:FF", 1, "127.0.0.2"};
             result.push_back(staClient);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
         }));
-    EXPECT_CALL(*wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
         .WillOnce(Invoke([](HotspotConfig &config) -> OHOS::Wifi::ErrCode {
             config.SetBand(Wifi::BandType::BAND_2GHZ);
             return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
@@ -866,6 +892,296 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_GetScenario_001, TestSize.
     scenario = BluetoothHighPowerManager::GetInstance().GetBtScenario();
     EXPECT_TRUE(scenario == BluetoothScenario::BT_INACTIVE);
     HILOGI("HighPower_Mgr_GetScenario_001 end");
+}
+
+static void DispatchCommEvent(BluetoothHighPowerManager &manager, const std::string &action, int code)
+{
+    Want want;
+    want.SetAction(action);
+    CommonEventData commonData;
+    commonData.SetWant(want);
+    commonData.SetCode(code);
+    manager.handleCommEvent(commonData);
+}
+
+static void ResetHighPowerState(BluetoothHighPowerManager &manager)
+{
+    manager.isDisabledByCCM_ = false;
+    manager.isBluetoothEnable_ = true;
+    manager.isWifiEnable_ = false;
+    manager.isHotSpotEnable_ = false;
+    manager.isWifiConnected_ = false;
+    manager.isScreenOnNow_ = true;
+    manager.currentBtScenario_ = BluetoothScenario::BT_INACTIVE;
+    manager.currentWifiScenario_ = WifiScenario::WIFI_INACTIVE;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
+}
+
+static void ExpectWifiLinkedInfo(int frequency)
+{
+    EXPECT_CALL(*g_wifiDeviceMock, GetLinkedInfo(_)).Times(1)
+        .WillOnce(Invoke([frequency](Wifi::WifiLinkedInfo &info) -> OHOS::Wifi::ErrCode {
+            info.connState = Wifi::ConnState::CONNECTED;
+            info.frequency = frequency;
+            return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
+        }));
+}
+
+static void ExpectHotspotClients()
+{
+    EXPECT_CALL(*g_wifiHotSpotMock, GetStationList(_)).Times(1)
+        .WillOnce(Invoke([](std::vector<StationInfo> &result) -> OHOS::Wifi::ErrCode {
+            StationInfo staClient = {"test_deviceName", "AA:BB:CC:DD:EE:FF", 1, "127.0.0.2"};
+            result.push_back(staClient);
+            return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
+        }));
+    EXPECT_CALL(*g_wifiHotSpotMock, GetHotspotConfig(_)).Times(1)
+        .WillOnce(Invoke([](HotspotConfig &config) -> OHOS::Wifi::ErrCode {
+            config.SetBand(Wifi::BandType::BAND_2GHZ);
+            return OHOS::Wifi::ErrCode::WIFI_OPT_SUCCESS;
+        }));
+}
+
+static void VerifyWifiAndHotspotEvents(BluetoothHighPowerManager &manager)
+{
+    manager.currentBtScenario_ = BluetoothScenario::BT_CELLULAR_CALLING;
+    ExpectWifiLinkedInfo(WIFI_2G_CHANNEL_FREQ);
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_WIFI_POWER_STATE,
+        static_cast<int>(Wifi::WifiState::ENABLED));
+    EXPECT_TRUE(manager.isWifiEnable_);
+    EXPECT_TRUE(manager.wifiSta2GhzActive_);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_2GHZ_ACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, manager.supportedHighPowerLevel_);
+
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_WIFI_POWER_STATE,
+        static_cast<int>(Wifi::WifiState::DISABLED));
+    EXPECT_FALSE(manager.isWifiEnable_);
+    EXPECT_FALSE(manager.wifiSta2GhzActive_);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+
+    manager.currentWifiScenario_ = WifiScenario::WIFI_5GZ_ACTIVE;
+    manager.currentBtScenario_ = BluetoothScenario::BT_PLAYING;
+    manager.isScreenOnNow_ = true;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_LEVEL8;
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_WIFI_CONN_STATE,
+        static_cast<int>(Wifi::ConnState::CONNECTED));
+    EXPECT_TRUE(manager.isWifiConnected_);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, manager.supportedHighPowerLevel_);
+
+    manager.currentWifiScenario_ = WifiScenario::WIFI_5GZ_ACTIVE;
+    manager.currentBtScenario_ = BluetoothScenario::BT_PLAYING;
+    manager.isScreenOnNow_ = false;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
+    ExpectHotspotClients();
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_WIFI_HOTSPOT_STATE,
+        static_cast<int>(Wifi::ApState::AP_STATE_STARTED));
+    EXPECT_TRUE(manager.isHotSpotEnable_);
+    EXPECT_TRUE(manager.softAp2GhzActive_);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_2GHZ_ACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, manager.supportedHighPowerLevel_);
+
+    manager.isHotSpotEnable_ = false;
+    manager.currentWifiScenario_ = WifiScenario::WIFI_5GZ_ACTIVE;
+    manager.currentBtScenario_ = BluetoothScenario::BT_CELLULAR_CALLING;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_WIFI_AP_STA_JOIN, 0);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, manager.supportedHighPowerLevel_);
+}
+
+static void VerifyScreenAndHostStateEvents(BluetoothHighPowerManager &manager)
+{
+    manager.currentWifiScenario_ = WifiScenario::WIFI_INACTIVE;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_WIFI_AP_STA_LEAVE, 0);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, BT_HIGH_POWER_DISABLE);
+
+    // screen on in 5G playing state disables high power, screen off enables it again.
+    manager.currentWifiScenario_ = WifiScenario::WIFI_5GZ_ACTIVE;
+    manager.currentBtScenario_ = BluetoothScenario::BT_PLAYING;
+    manager.isScreenOnNow_ = false;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_LEVEL7;
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_SCREEN_ON, 0);
+    EXPECT_TRUE(manager.isScreenOnNow_);
+    EXPECT_EQ(manager.lastHighPowerMode_, BT_HIGH_POWER_DISABLE);
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_SCREEN_OFF, 0);
+    EXPECT_FALSE(manager.isScreenOnNow_);
+    EXPECT_EQ(manager.lastHighPowerMode_, manager.supportedHighPowerLevel_);
+
+    // host state update toggles bluetooth enable and re-registers the observers.
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_BLUETOOTH_HOST_STATE_UPDATE,
+        static_cast<int>(bluetooth::BTStateID::STATE_TURN_OFF));
+    EXPECT_FALSE(manager.isBluetoothEnable_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_INACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, BT_HIGH_POWER_DISABLE);
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_BLUETOOTH_HOST_STATE_UPDATE,
+        static_cast<int>(bluetooth::BTStateID::STATE_TURN_ON));
+    EXPECT_TRUE(manager.isBluetoothEnable_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_INACTIVE);
+
+    // unknown action and the CCM disabled guard leave the state untouched.
+    manager.isDisabledByCCM_ = false;
+    manager.currentWifiScenario_ = WifiScenario::WIFI_2GHZ_ACTIVE;
+    DispatchCommEvent(manager, "usual.event.unknown", 0);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_2GHZ_ACTIVE);
+    manager.isDisabledByCCM_ = true;
+    DispatchCommEvent(manager, CommonEventSupport::COMMON_EVENT_SCREEN_ON, 0);
+    EXPECT_TRUE(manager.isBluetoothEnable_);
+}
+
+/*
+ * @tc.name: HighPower_Mgr_handleCommEvent_002
+ * @tc.desc: dispatch wifi, hotspot, screen and bluetooth common events through handleCommEvent
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_handleCommEvent_002, TestSize.Level1)
+{
+    HILOGI("HighPower_Mgr_handleCommEvent_002 enter");
+    auto &manager = BluetoothHighPowerManager::GetInstance();
+    ResetHighPowerState(manager);
+    ASSERT_NE(manager.supportedHighPowerLevel_, BT_HIGH_POWER_DISABLE);
+    VerifyWifiAndHotspotEvents(manager);
+    VerifyScreenAndHostStateEvents(manager);
+    HILOGI("HighPower_Mgr_handleCommEvent_002 end");
+}
+
+/*
+ * @tc.name: HighPower_Mgr_HandleGuards_001
+ * @tc.desc: verify the early return and unchanged scenario branches of the event handlers
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_HandleGuards_001, TestSize.Level1)
+{
+    HILOGI("HighPower_Mgr_HandleGuards_001 enter");
+    auto &manager = BluetoothHighPowerManager::GetInstance();
+    ResetHighPowerState(manager);
+    manager.isBluetoothEnable_ = false;
+    manager.isWifiEnable_ = false;
+    manager.isHotSpotEnable_ = false;
+    manager.isScreenOnNow_ = true;
+
+    manager.HandleWifiStateChange(static_cast<int>(Wifi::WifiState::ENABLED));
+    manager.HandleWifiConnectStateChange(static_cast<int>(Wifi::ConnState::CONNECTED));
+    manager.HandleHotSpotStateChange(static_cast<int>(Wifi::ApState::AP_STATE_STARTED));
+    manager.HandleHotSpotConnectStateChange();
+    manager.HandleScreenStateChange(false);
+    EXPECT_FALSE(manager.isWifiEnable_);
+    EXPECT_FALSE(manager.isHotSpotEnable_);
+    EXPECT_TRUE(manager.isScreenOnNow_);
+
+    // with bluetooth enabled and the scenario unchanged the handlers must not refresh high power mode.
+    manager.isBluetoothEnable_ = true;
+    manager.currentWifiScenario_ = WifiScenario::WIFI_INACTIVE;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
+    manager.isWifiEnable_ = true;
+    EXPECT_CALL(*g_wifiDeviceMock, GetLinkedInfo(_)).Times(2)
+        .WillRepeatedly(Invoke([](Wifi::WifiLinkedInfo &info) -> OHOS::Wifi::ErrCode {
+            return OHOS::Wifi::ErrCode::WIFI_OPT_FAILED;
+        }));
+    manager.HandleWifiStateChange(static_cast<int>(Wifi::WifiState::ENABLED));
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, BT_HIGH_POWER_DISABLE);
+
+    manager.HandleHotSpotStateChange(static_cast<int>(Wifi::ApState::AP_STATE_NONE));
+    EXPECT_FALSE(manager.isHotSpotEnable_);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+    manager.HandleHotSpotConnectStateChange();
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+    // Any state other than CONNECTED clears the wifi connected flag.
+    manager.HandleWifiConnectStateChange(0);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_INACTIVE);
+
+    manager.isScreenOnNow_ = true;
+    manager.HandleScreenStateChange(true);
+    EXPECT_TRUE(manager.isScreenOnNow_);
+
+    std::string unknownEvent = "usual.event.unknown";
+    EXPECT_EQ(manager.GetEventType(unknownEvent), BtHighPowerEventType::UNKNOWN);
+    HILOGI("HighPower_Mgr_HandleGuards_001 end");
+}
+
+static void VerifyScoObserverCallbacks(BluetoothHighPowerManager &manager, HfpAgService *hfpAgService)
+{
+    RawAddress device({0x66, 0x55, 0x44, 0x33, 0x22, 0x11});
+    RawAddress otherDevice({0x21, 0x22, 0x23, 0x24, 0x25, 0x26});
+    hfpAgService->activeAddr_ = device.GetAddress();
+    manager.isBluetoothEnable_ = true;
+    manager.currentBtScenario_ = BluetoothScenario::BT_INACTIVE;
+    manager.currentWifiScenario_ = WifiScenario::WIFI_2GHZ_ACTIVE;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
+
+    manager.OnScoStateChanged(device, HFP_AG_AUDIO_STATE_CONNECTING, 0);
+    EXPECT_TRUE(manager.hfpAudioOn_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_CELLULAR_CALLING);
+    EXPECT_EQ(manager.lastHighPowerMode_, manager.supportedHighPowerLevel_);
+
+    hfpAgService->isVirtualCallStarted_ = true;
+    manager.currentBtScenario_ = BluetoothScenario::BT_CELLULAR_CALLING;
+    manager.OnScoStateChanged(device, HFP_AG_AUDIO_STATE_CONNECTED, 0);
+    EXPECT_TRUE(manager.hfpAudioOn_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_VOIP_CALLING);
+
+    manager.OnScoStateChanged(device, HFP_AG_AUDIO_STATE_DISCONNECTED, 0);
+    EXPECT_FALSE(manager.hfpAudioOn_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_INACTIVE);
+
+    hfpAgService->activeAddr_ = otherDevice.GetAddress();
+    manager.OnScoStateChanged(device, HFP_AG_AUDIO_STATE_CONNECTED, 0);
+    EXPECT_FALSE(manager.hfpAudioOn_);
+}
+
+static void VerifyA2dpObserverCallbacks(BluetoothHighPowerManager &manager, A2dpService *a2dpService)
+{
+    RawAddress device({0x66, 0x55, 0x44, 0x33, 0x22, 0x11});
+    RawAddress otherDevice({0x21, 0x22, 0x23, 0x24, 0x25, 0x26});
+    a2dpService->activeDevice_ = device;
+    manager.currentBtScenario_ = BluetoothScenario::BT_INACTIVE;
+    manager.currentWifiScenario_ = WifiScenario::WIFI_2GHZ_ACTIVE;
+    manager.lastHighPowerMode_ = BT_HIGH_POWER_DISABLE;
+
+    manager.OnPlayingStatusChaned(device, A2DP_PLAYING_STATUS, 0);
+    EXPECT_TRUE(manager.a2dpPlaying_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_PLAYING);
+    EXPECT_EQ(manager.lastHighPowerMode_, manager.supportedHighPowerLevel_);
+
+    manager.OnPlayingStatusChaned(device, 1, 0);
+    EXPECT_FALSE(manager.a2dpPlaying_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_INACTIVE);
+    EXPECT_EQ(manager.lastHighPowerMode_, BT_HIGH_POWER_DISABLE);
+
+    a2dpService->activeDevice_ = otherDevice;
+    manager.OnPlayingStatusChaned(device, A2DP_PLAYING_STATUS, 0);
+    EXPECT_FALSE(manager.a2dpPlaying_);
+}
+
+/*
+ * @tc.name: HighPower_Mgr_ObserverCallbacks_001
+ * @tc.desc: drive the sco and a2dp observer callbacks with a matched active device
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_ObserverCallbacks_001, TestSize.Level1)
+{
+    HILOGI("HighPower_Mgr_ObserverCallbacks_001 enter");
+    auto &manager = BluetoothHighPowerManager::GetInstance();
+    ResetHighPowerState(manager);
+    ASSERT_NE(manager.supportedHighPowerLevel_, BT_HIGH_POWER_DISABLE);
+    auto *hfpAgService = static_cast<HfpAgService *>(
+        ProfileServiceManager::GetInstance()->GetProfileService(PROFILE_NAME_HFP_AG));
+    ASSERT_NE(hfpAgService, nullptr);
+    VerifyScoObserverCallbacks(manager, hfpAgService);
+    auto *a2dpService = static_cast<A2dpService *>(
+        ProfileServiceManager::GetInstance()->GetProfileService(PROFILE_NAME_A2DP_SRC));
+    ASSERT_NE(a2dpService, nullptr);
+    VerifyA2dpObserverCallbacks(manager, a2dpService);
+    hfpAgService->activeAddr_.clear();
+    hfpAgService->isVirtualCallStarted_ = false;
+    a2dpService->activeDevice_ = RawAddress();
+    manager.hfpAudioOn_ = false;
+    manager.a2dpPlaying_ = false;
+    manager.currentBtScenario_ = BluetoothScenario::BT_INACTIVE;
+    HILOGI("HighPower_Mgr_ObserverCallbacks_001 end");
 }
 
 /**

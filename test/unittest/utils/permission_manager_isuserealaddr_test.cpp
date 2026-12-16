@@ -412,5 +412,79 @@ HWTEST_F(PermissionManagerIsUserRealAddrTest, Permission_Manager_GetApiVersion_C
     AccessTokenKit::hapTokenInfo_.apiVersion = 0;
     HILOGI("Permission_Manager_GetApiVersion_Cache_Test_005 end");
 }
+
+/**
+ * @tc.name: Permission_Manager_VerifyPermissionHap_Test_001
+ * @tc.desc: Hap callers of system settings and system ui are granted, other hap callers depend on the token state.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PermissionManagerIsUserRealAddrTest, Permission_Manager_VerifyPermissionHap_Test_001, TestSize.Level0)
+{
+    HILOGI("Permission_Manager_VerifyPermissionHap_Test_001 start");
+    constexpr uint32_t hapTokenId = 0x50000001;
+    AccessTokenKit::tokenType_ = ATokenTypeEnum::TOKEN_HAP;
+    AccessTokenKit::hapTokenInfoRet_ = RET_SUCCESS;
+    AccessTokenKit::accessTokenKitRet_ = PERMISSION_GRANTED;
+    TokenIdKit::isSystemApp_ = true;
+    AccessTokenKit::hapTokenInfo_.bundleName = "com.ohos.settings";
+    EXPECT_TRUE(PermissionManager::VerifyPermission(ACCESS_BLUETOOTH, hapTokenId, true));
+    AccessTokenKit::hapTokenInfo_.bundleName = "com.ohos.systemui";
+    EXPECT_TRUE(PermissionManager::VerifyPermission(ACCESS_BLUETOOTH, hapTokenId, false));
+    AccessTokenKit::hapTokenInfo_.bundleName = "com.example.app";
+    EXPECT_TRUE(PermissionManager::VerifyPermission(ACCESS_BLUETOOTH, hapTokenId, true));
+    AccessTokenKit::hapTokenInfo_.bundleName = "com.ohos.settings";
+    TokenIdKit::isSystemApp_ = false;
+    EXPECT_TRUE(PermissionManager::VerifyPermission(ACCESS_BLUETOOTH, hapTokenId, false));
+    AccessTokenKit::hapTokenInfoRet_ = RET_FAILED;
+    EXPECT_TRUE(PermissionManager::VerifyPermission(ACCESS_BLUETOOTH, hapTokenId, false));
+    AccessTokenKit::hapTokenInfoRet_ = RET_SUCCESS;
+    AccessTokenKit::accessTokenKitRet_ = PERMISSION_DENIED;
+    EXPECT_FALSE(PermissionManager::VerifyPermission(DISCOVER_BLUETOOTH, hapTokenId, true));
+    EXPECT_FALSE(PermissionManager::VerifyPermission(ACCESS_BLUETOOTH, hapTokenId, true));
+    AccessTokenKit::tokenType_ = ATokenTypeEnum::TOKEN_NATIVE;
+    AccessTokenKit::hapTokenInfoRet_ = RET_SUCCESS;
+    AccessTokenKit::accessTokenKitRet_ = -1;
+    TokenIdKit::isSystemApp_ = true;
+    AccessTokenKit::hapTokenInfo_.bundleName = "";
+    HILOGI("Permission_Manager_VerifyPermissionHap_Test_001 end");
+}
+
+/**
+ * @tc.name: Permission_Manager_SystemHapAndAdvWhiteList_Test_001
+ * @tc.desc: System hap detection covers native and hap callers, and the advertiser whitelist checks app identity.
+ * @tc.type: FUNC
+ */
+HWTEST_F(PermissionManagerIsUserRealAddrTest, Permission_Manager_SystemHapAndAdvWhiteList_Test_001, TestSize.Level0)
+{
+    HILOGI("Permission_Manager_SystemHapAndAdvWhiteList_Test_001 start");
+    AccessTokenKit::tokenType_ = ATokenTypeEnum::TOKEN_HAP;
+    TokenIdKit::isSystemApp_ = false;
+    EXPECT_FALSE(PermissionManager::IsSystemHap(0));
+    TokenIdKit::isSystemApp_ = true;
+    EXPECT_TRUE(PermissionManager::IsSystemHap(0));
+    AccessTokenKit::tokenType_ = ATokenTypeEnum::TOKEN_NATIVE;
+    TokenIdKit::isSystemApp_ = false;
+    EXPECT_TRUE(PermissionManager::IsSystemHap(0));
+    AccessTokenKit::tokenType_ = ATokenTypeEnum::TOKEN_HAP;
+    AccessTokenKit::hapTokenInfoRet_ = RET_SUCCESS;
+    AccessTokenKit::hapTokenInfo_.bundleName = "com.example.other";
+    g_appIdMock = "";
+    EXPECT_FALSE(PermissionManager::IsInAdvWhiteList(1));
+    AccessTokenKit::hapTokenInfo_.bundleName = "com.gemdale.ghome";
+    EXPECT_FALSE(PermissionManager::IsInAdvWhiteList(1));
+    g_appIdMock = "wrong";
+    EXPECT_FALSE(PermissionManager::IsInAdvWhiteList(1));
+    g_appIdMock = "5765880207854665327";
+    EXPECT_TRUE(PermissionManager::IsInAdvWhiteList(1));
+    AccessTokenKit::hapTokenInfoRet_ = RET_FAILED;
+    EXPECT_FALSE(PermissionManager::IsInAdvWhiteList(1));
+    AccessTokenKit::hapTokenInfoRet_ = RET_SUCCESS;
+    AccessTokenKit::tokenType_ = ATokenTypeEnum::TOKEN_NATIVE;
+    EXPECT_FALSE(PermissionManager::IsInAdvWhiteList(1));
+    AccessTokenKit::hapTokenInfo_.bundleName = "";
+    TokenIdKit::isSystemApp_ = true;
+    g_appIdMock = "";
+    HILOGI("Permission_Manager_SystemHapAndAdvWhiteList_Test_001 end");
+}
 }  // namespace Bluetooth
 }  // namespace OHOS

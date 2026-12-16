@@ -228,5 +228,274 @@ HWTEST_F(PowerStateMachineTest, PWState_MachineTest_Dispatch_00600, TestSize.Lev
     HILOGI("PWState_MachineTest_Dispatch_00600 end");
 }
 
+/*
+ * @tc.number: PWState_MachineTest_Transition_00200
+ * @tc.name: Active transits to A_Sniffing when no power level is requested
+ * @tc.desc: verify the else branch of PowerActiveSniffingState::Entry
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_Transition_00200, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_Transition_00200 start");
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    machine.Init(device);
+
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_SET_SNIFF)));
+    ASSERT_NE(machine.GetState(), nullptr);
+    EXPECT_EQ(machine.GetState()->Name(), ACTIV_SNIFFING_STATE);
+    HILOGI("PWState_MachineTest_Transition_00200 end");
+}
+
+/*
+ * @tc.number: PWState_MachineTest_SniffActiving_00100
+ * @tc.name: Sniff transits to S_Activing and then to S_Sniffing
+ * @tc.desc: verify the dispatch matrix of PowerSniffActivingState
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_SniffActiving_00100, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_SniffActiving_00100 start");
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    machine.Init(device);
+
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_MODE_CHANGE_SNIFF)));
+    ASSERT_NE(machine.GetState(), nullptr);
+    EXPECT_EQ(machine.GetState()->Name(), SNIFF_STATE);
+
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_SET_ACTIVE)));
+    EXPECT_EQ(machine.GetState()->Name(), SNIFF_ACTIVING_STATE);
+
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_SET_SNIFF)));
+    EXPECT_EQ(machine.GetState()->Name(), SNIFF_SNIFFING_STATE);
+    HILOGI("PWState_MachineTest_SniffActiving_00100 end");
+}
+
+static void SetSniffLevels(PowerDevice &device, PowerSsrLevel requestSsr, PowerModeLevel requestMode,
+    PowerSsrLevel controlSsr, PowerModeLevel controlMode)
+{
+    device.SetRequestPowerLevel(requestSsr, requestMode);
+    device.UpdateControlSniffSubrating(controlSsr);
+    device.UpdatecontrolPowerLevel(controlMode);
+}
+
+static void EnterSniffSniffingState(PowerStateMachine &machine)
+{
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_MODE_CHANGE_SNIFF)));
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_SET_ACTIVE)));
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_SET_SNIFF)));
+}
+
+
+struct SniffLevelCase {
+    PowerSsrLevel requestSsr;
+    PowerModeLevel requestMode;
+    PowerSsrLevel controlSsr;
+    PowerModeLevel controlMode;
+};
+
+static void CheckSniffEntry(PowerSsrLevel requestSsr, PowerModeLevel requestMode, bool activeSniffing,
+    const std::string &expectedState)
+{
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    SetSniffLevels(device, requestSsr, requestMode, PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION);
+    machine.Init(device);
+    if (activeSniffing) {
+        EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_SET_SNIFF)));
+    } else {
+        EnterSniffSniffingState(machine);
+    }
+    const auto *state = machine.GetState();
+    ASSERT_NE(state, nullptr);
+    EXPECT_EQ(state->Name(), expectedState);
+}
+
+/*
+ * @tc.number: PWState_MachineTest_EntryLevels_00100
+ * @tc.name: Enter A_Sniffing and S_Sniffing with requested sniff levels
+ * @tc.desc: verify both level branches of the PowerActiveSniffingState and PowerSniffSniffingState entries
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_EntryLevels_00100, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_EntryLevels_00100 start");
+    CheckSniffEntry(PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION, true, ACTIV_SNIFFING_STATE);
+    CheckSniffEntry(PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, true, ACTIV_SNIFFING_STATE);
+    CheckSniffEntry(PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION, false, SNIFF_SNIFFING_STATE);
+    CheckSniffEntry(PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, false, SNIFF_SNIFFING_STATE);
+    HILOGI("PWState_MachineTest_EntryLevels_00100 end");
+}
+
+/*
+ * @tc.number: PWState_MachineTest_ActiveSniffingSetSniff_00100
+ * @tc.name: SetSniff on A_Sniffing with different request and control levels
+ * @tc.desc: verify every power level comparison branch of PowerActiveSniffingState::Dispatch
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_ActiveSniffingSetSniff_00100, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_ActiveSniffingSetSniff_00100 start");
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    machine.Init(device);
+    PowerActiveState activeState(machine, device);
+    PowerActiveSniffingState sniffingState(machine, device, activeState);
+    utility::Message setSniff(PowerStateMachine::MSG_PM_SET_SNIFF);
+    const SniffLevelCase cases[] = {
+        {PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION, PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION},
+        {PowerSsrLevel::SSR1, PowerModeLevel::LEVEL_LOW, PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION},
+        {PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION},
+        {PowerSsrLevel::SSR2, PowerModeLevel::LEVEL_LOW, PowerSsrLevel::SSR1, PowerModeLevel::LEVEL_LOW},
+        {PowerSsrLevel::SSR1, PowerModeLevel::LEVEL_LOW, PowerSsrLevel::SSR1, PowerModeLevel::LEVEL_LOW},
+        {PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION, PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW},
+    };
+    for (const auto &item : cases) {
+        SetSniffLevels(device, item.requestSsr, item.requestMode, item.controlSsr, item.controlMode);
+        EXPECT_TRUE(sniffingState.Dispatch(setSniff));
+        const auto *state = machine.GetState();
+        ASSERT_NE(state, nullptr);
+        EXPECT_EQ(state->Name(), ACTIVE_STATE);
+    }
+    EXPECT_FALSE(sniffingState.Dispatch(utility::Message(100)));
+    EXPECT_EQ(machine.GetState()->Name(), ACTIVE_STATE);
+    HILOGI("PWState_MachineTest_ActiveSniffingSetSniff_00100 end");
+}
+
+static void CheckActiveSniffingSubrating(PowerSsrLevel requestSsr, PowerModeLevel requestMode,
+    PowerSsrLevel controlSsr, PowerModeLevel controlMode, const std::string &expectedState)
+{
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    machine.Init(device);
+    PowerActiveState activeState(machine, device);
+    PowerActiveSniffingState sniffingState(machine, device, activeState);
+    SetSniffLevels(device, requestSsr, requestMode, controlSsr, controlMode);
+    EXPECT_TRUE(sniffingState.Dispatch(utility::Message(PowerStateMachine::MSG_PM_SET_SUBRATING_COMPLETE)));
+    const auto *state = machine.GetState();
+    ASSERT_NE(state, nullptr);
+    EXPECT_EQ(state->Name(), expectedState);
+}
+
+/*
+ * @tc.number: PWState_MachineTest_ActiveSniffingSubrating_00100
+ * @tc.name: Subrating complete on A_Sniffing with active and finished request levels
+ * @tc.desc: verify both branches of the subrating complete handler
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_ActiveSniffingSubrating_00100, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_ActiveSniffingSubrating_00100 start");
+    CheckActiveSniffingSubrating(PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION, ACTIVE_STATE);
+    CheckActiveSniffingSubrating(PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, SNIFF_STATE);
+    CheckActiveSniffingSubrating(PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, SNIFF_STATE);
+    HILOGI("PWState_MachineTest_ActiveSniffingSubrating_00100 end");
+}
+
+/*
+ * @tc.number: PWState_MachineTest_SniffSniffingSetSniff_00100
+ * @tc.name: SetSniff on S_Sniffing with different request and control levels
+ * @tc.desc: verify every power level comparison branch of PowerSniffSniffingState::Dispatch
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_SniffSniffingSetSniff_00100, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_SniffSniffingSetSniff_00100 start");
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    machine.Init(device);
+    EnterSniffSniffingState(machine);
+    const auto *startState = machine.GetState();
+    ASSERT_NE(startState, nullptr);
+    EXPECT_EQ(startState->Name(), SNIFF_SNIFFING_STATE);
+    PowerSniffState sniffState(machine, device);
+    PowerSniffSniffingState sniffingState(machine, device, sniffState);
+    utility::Message setSniff(PowerStateMachine::MSG_PM_SET_SNIFF);
+    const SniffLevelCase cases[] = {
+        {PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION, PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION},
+        {PowerSsrLevel::SSR1, PowerModeLevel::LEVEL_LOW, PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION},
+        {PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION},
+        {PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION, PowerSsrLevel::SSR1, PowerModeLevel::NO_ACTION},
+        {PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION, PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW},
+    };
+    for (const auto &item : cases) {
+        SetSniffLevels(device, item.requestSsr, item.requestMode, item.controlSsr, item.controlMode);
+        EXPECT_TRUE(sniffingState.Dispatch(setSniff));
+        EXPECT_EQ(machine.GetState()->Name(), SNIFF_SNIFFING_STATE);
+    }
+    EXPECT_FALSE(sniffingState.Dispatch(utility::Message(100)));
+    EXPECT_EQ(machine.GetState()->Name(), SNIFF_SNIFFING_STATE);
+    HILOGI("PWState_MachineTest_SniffSniffingSetSniff_00100 end");
+}
+
+static void CheckSniffSniffingSubrating(PowerSsrLevel requestSsr, PowerModeLevel requestMode,
+    PowerSsrLevel controlSsr, PowerModeLevel controlMode, const std::string &expectedState)
+{
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    machine.Init(device);
+    EnterSniffSniffingState(machine);
+    PowerSniffState sniffState(machine, device);
+    PowerSniffSniffingState sniffingState(machine, device, sniffState);
+    SetSniffLevels(device, requestSsr, requestMode, controlSsr, controlMode);
+    EXPECT_TRUE(sniffingState.Dispatch(utility::Message(PowerStateMachine::MSG_PM_SET_SUBRATING_COMPLETE)));
+    const auto *state = machine.GetState();
+    ASSERT_NE(state, nullptr);
+    EXPECT_EQ(state->Name(), expectedState);
+}
+
+/*
+ * @tc.number: PWState_MachineTest_SniffSniffingSubrating_00100
+ * @tc.name: Subrating complete on S_Sniffing with active and finished request levels
+ * @tc.desc: verify both branches of the subrating complete handler on the sniffing state
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_SniffSniffingSubrating_00100, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_SniffSniffingSubrating_00100 start");
+    CheckSniffSniffingSubrating(PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION, SNIFF_SNIFFING_STATE);
+    CheckSniffSniffingSubrating(PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, SNIFF_STATE);
+    CheckSniffSniffingSubrating(PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW, SNIFF_STATE);
+    HILOGI("PWState_MachineTest_SniffSniffingSubrating_00100 end");
+}
+
+static void CheckSniffSetSniff(PowerSsrLevel requestSsr, PowerModeLevel requestMode, PowerSsrLevel controlSsr,
+    PowerModeLevel controlMode, const std::string &expectedState)
+{
+    PowerStateMachine machine;
+    RawAddress addr;
+    PowerDevice device(addr);
+    machine.Init(device);
+    EXPECT_TRUE(machine.ProcessMessage(utility::Message(PowerStateMachine::MSG_PM_MODE_CHANGE_SNIFF)));
+    const auto *state = machine.GetState();
+    ASSERT_NE(state, nullptr);
+    EXPECT_EQ(state->Name(), SNIFF_STATE);
+    PowerSniffState sniffState(machine, device);
+    SetSniffLevels(device, requestSsr, requestMode, controlSsr, controlMode);
+    EXPECT_TRUE(sniffState.Dispatch(utility::Message(PowerStateMachine::MSG_PM_SET_SNIFF)));
+    EXPECT_EQ(machine.GetState()->Name(), expectedState);
+}
+
+/*
+ * @tc.number: PWState_MachineTest_SniffSetSniff_00100
+ * @tc.name: SetSniff on Sniff with a pending request level
+ * @tc.desc: verify both branches of the PowerSniffState set sniff handler
+ */
+HWTEST_F(PowerStateMachineTest, PWState_MachineTest_SniffSetSniff_00100, TestSize.Level1)
+{
+    HILOGI("PWState_MachineTest_SniffSetSniff_00100 start");
+    CheckSniffSetSniff(PowerSsrLevel::NO_ACTION, PowerModeLevel::LEVEL_LOW,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION, SNIFF_SNIFFING_STATE);
+    CheckSniffSetSniff(PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION,
+        PowerSsrLevel::NO_ACTION, PowerModeLevel::NO_ACTION, SNIFF_STATE);
+    HILOGI("PWState_MachineTest_SniffSetSniff_00100 end");
+}
 }  // namespace bluetooth
 }  // namespace OHOS

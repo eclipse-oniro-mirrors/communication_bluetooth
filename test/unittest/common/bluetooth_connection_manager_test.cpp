@@ -26,6 +26,7 @@
 #include "class_creator.h"
 #include "classic_adapter.h"
 #include "btcommon/timer_manager.h"
+#include "remote_device_properties.h"
 
 #include <chrono>
 #include <thread>
@@ -576,6 +577,123 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_017, TestSize.L
     connectionManager->SendBtWearableStatusMsg(false);
     connectionManager->RemoveAclLinks("33:11:55:55:66:22", 0);
     HILOGI("connection_manager_test_017 end");
+}
+
+/*
+ * @tc.number:connection_manager_test_018
+ * @tc.name: IsConnectTooFrequently
+ * @tc.desc: verify the no-control, first-token, controlled and cooled-down branches
+ */
+HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_018, TestSize.Level1)
+{
+    HILOGI("connection_manager_test_018 enter");
+    auto connectionManager = BluetoothConnectionManager::GetInstance();
+    const int64_t now = 100000;
+    ConnectRecord fresh(9001, now);
+    EXPECT_FALSE(connectionManager->IsConnectTooFrequently(fresh));
+
+    ConnectRecord first(9002, now);
+    first.firstConnectTime = now - 1000;
+    EXPECT_FALSE(connectionManager->IsConnectTooFrequently(first));
+
+    ConnectRecord controlled(9002, now + 10);
+    controlled.firstConnectTime = now - 1000;
+    controlled.lastConnectedTime = now;
+    EXPECT_TRUE(connectionManager->IsConnectTooFrequently(controlled));
+
+    ConnectRecord cooledDown(9002, now + 100);
+    cooledDown.firstConnectTime = now - 1000;
+    cooledDown.lastConnectedTime = now;
+    EXPECT_FALSE(connectionManager->IsConnectTooFrequently(cooledDown));
+
+    connectionManager->RemoveConnectRecords(9002);
+    EXPECT_FALSE(connectionManager->connectTokenList_.IsExist(9002));
+    HILOGI("connection_manager_test_018 end");
+}
+
+/*
+ * @tc.number:connection_manager_test_019
+ * @tc.name: AddAclLinks and RemoveAclLinks
+ * @tc.desc: verify the restricted mode, link counting, wearable and ble branches of the acl link bookkeeping
+ */
+HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_019, TestSize.Level1)
+{
+    HILOGI("connection_manager_test_019 enter");
+    auto connectionManager = BluetoothConnectionManager::GetInstance();
+    connectionManager->brLinks_.Clear();
+    connectionManager->bleLinks_.Clear();
+    connectionManager->highPriorityLinks_.Clear();
+    const std::string brAddr = "AA:00:00:00:00:01";
+    const std::string bleAddr = "AA:00:00:00:00:02";
+    const std::string wearableAddr = "AA:00:00:00:00:05";
+
+    AdapterManager::GetInstance()->SetBluetoothRestrictedFlagOnly(true);
+    connectionManager->AddAclLinks(brAddr, 0, "");
+    EXPECT_TRUE(connectionManager->IsBrConnected(brAddr));
+    connectionManager->RemoveAclLinks(brAddr, 0);
+    EXPECT_FALSE(connectionManager->IsBrConnected(brAddr));
+    connectionManager->AddAclLinks(bleAddr, 1, "");
+    connectionManager->RemoveAclLinks(bleAddr, 1);
+    EXPECT_FALSE(connectionManager->IsBleConnected(bleAddr));
+
+    AdapterManager::GetInstance()->SetBluetoothRestrictedFlagOnly(false);
+    connectionManager->AddAclLinks(brAddr, 0, "");
+    connectionManager->AddAclLinks(bleAddr, 1, "");
+    EXPECT_TRUE(connectionManager->IsBrConnected(brAddr));
+    EXPECT_TRUE(connectionManager->IsBleConnected(bleAddr));
+    connectionManager->RemoveAclLinks(bleAddr, 1);
+    EXPECT_FALSE(connectionManager->IsBleConnected(bleAddr));
+    connectionManager->RemoveAclLinks(brAddr, 0);
+    EXPECT_FALSE(connectionManager->IsBrConnected(brAddr));
+
+    std::shared_ptr<BluetoothDevice> wearableDevice =
+        RemoteDeviceProperties::GetInstance()->FindRemoteDevice(RawAddress(wearableAddr));
+    ASSERT_NE(wearableDevice, nullptr);
+    wearableDevice->SetDeviceClass(0x0700);
+    connectionManager->AddAclLinks(wearableAddr, 0, "");
+    EXPECT_TRUE(connectionManager->IsWearableDevice(wearableAddr));
+    EXPECT_TRUE(connectionManager->HasWearableBrLinks());
+    connectionManager->RemoveAclLinks(wearableAddr, 0);
+    EXPECT_FALSE(connectionManager->HasWearableBrLinks());
+
+    const std::string plainAddr = "AA:00:00:00:00:06";
+    const std::string zeroCodAddr = "AA:00:00:00:00:07";
+    std::shared_ptr<BluetoothDevice> plainDevice =
+        RemoteDeviceProperties::GetInstance()->FindRemoteDevice(RawAddress(plainAddr));
+    ASSERT_NE(plainDevice, nullptr);
+    plainDevice->SetDeviceClass(0x0100);
+    std::shared_ptr<BluetoothDevice> zeroCodDevice =
+        RemoteDeviceProperties::GetInstance()->FindRemoteDevice(RawAddress(zeroCodAddr));
+    ASSERT_NE(zeroCodDevice, nullptr);
+    zeroCodDevice->SetDeviceClass(0);
+    EXPECT_FALSE(connectionManager->IsWearableDevice(plainAddr));
+    EXPECT_FALSE(connectionManager->IsWearableDevice(zeroCodAddr));
+    HILOGI("connection_manager_test_019 end");
+}
+
+/*
+ * @tc.number:connection_manager_test_020
+ * @tc.name: CheckNeedReportConnectedDevice
+ * @tc.desc: verify the report only happens when a ble link is the front of the ble link queue
+ */
+HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_020, TestSize.Level1)
+{
+    HILOGI("connection_manager_test_020 enter");
+    auto connectionManager = BluetoothConnectionManager::GetInstance();
+    connectionManager->bleLinks_.Clear();
+    connectionManager->CheckNeedReportConnectedDevice();
+    EXPECT_TRUE(connectionManager->bleLinks_.Empty());
+
+    const std::string bleAddr = "AA:00:00:00:00:08";
+    connectionManager->AddAclLinks(bleAddr, 1, "");
+    std::string frontAddr;
+    EXPECT_TRUE(connectionManager->bleLinks_.Front(frontAddr));
+    EXPECT_EQ(frontAddr, bleAddr);
+    connectionManager->CheckNeedReportConnectedDevice();
+    connectionManager->RemoveAclLinks(bleAddr, 1);
+    connectionManager->bleLinks_.Clear();
+    EXPECT_FALSE(connectionManager->IsBleConnected(bleAddr));
+    HILOGI("connection_manager_test_020 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS
