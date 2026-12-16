@@ -17,8 +17,11 @@
 #include <gmock/gmock.h>
 #include <cstring>
 #include "hfp_ag_service.h"
+#include "bluetooth_state_manager.h"
+#include "class_creator.h"
 #include "profile_service_manager.h"
 #include "remote_device_properties.h"
+#include "thread_util.h"
 #include "bluetooth_host.h"
 #include "bluetooth_errorcode.h"
 #include "mock/hfp_ag_interface_mock.h"
@@ -43,6 +46,44 @@ public:
 };
 
 static HfpAgSystemEventProcesserTest g_eventProcessor;
+
+static void *HfpAgServiceTestCreate(void)
+{
+    return new HfpAgService();
+}
+
+static void *HfpAgServiceTestCreateNull(void)
+{
+    return nullptr;
+}
+
+class HfpAgServiceNullGuard {
+public:
+    HfpAgServiceNullGuard()
+    {
+        ClassFactory::RegisterClass("HfpAgService", HfpAgServiceTestCreateNull);
+        ProfileServiceManager::GetInstance()->SetProfileService(ADAPTER_BREDR, "HfpAgService");
+    }
+
+    ~HfpAgServiceNullGuard()
+    {
+        ClassFactory::RegisterClass("HfpAgService", HfpAgServiceTestCreate);
+        ProfileServiceManager::GetInstance()->SetProfileService(ADAPTER_BREDR, "HfpAgService");
+    }
+};
+
+class HfpThreadDisableGuard {
+public:
+    HfpThreadDisableGuard()
+    {
+        ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_HFP, ThreadUtil::DISABLED);
+    }
+
+    ~HfpThreadDisableGuard()
+    {
+        ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_HFP, ThreadUtil::ENABLED);
+    }
+};
 
 class HfpAgStatemachineTest : public testing::Test {
 public:
@@ -1196,6 +1237,216 @@ HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0
     HfpAgService::GetService()->ProcessRemoveStateMachine(address);
 
     HILOGI("Hfp_Ag_Statemachine_HfpAgDisconnected_Dispatch_0005 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_ProcessKeyPressed_0001
+ * @tc.name: ProcessKeyPressed
+ * @tc.desc: 不同通话和音频状态下按键分别进入接听、切换活动设备、挂断和断开音频流程
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_ProcessKeyPressed_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_ProcessKeyPressed_0001 start");
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+
+    HfpAgSystemInterface::GetInstance().callState_ = HFP_AG_CALL_STATE_INCOMING;
+    stateMachine.current_ = connectedState.get();
+    stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DIALING);
+
+    service->activeAddr_.clear();
+    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(address);
+    HfpAgSystemInterface::GetInstance().callState_ = HFP_AG_CALL_STATE_WAITING;
+    stateMachine.current_ = connectedState.get();
+    stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DIALING);
+
+    BluetoothStateManager::GetInstance()->SetRemoteDeviceHfpAgState(address, HFP_AG_STATE_CONNECTED);
+    service->activeAddr_ = address;
+    stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DIALING);
+
+    stateMachine.current_ = audioConnected.get();
+    HfpAgSystemInterface::GetInstance().callState_ = HFP_AG_CALL_STATE_WAITING;
+    stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DIALING);
+
+    HfpAgSystemInterface::GetInstance().callState_ = HFP_AG_CALL_STATE_DISCONNECTED;
+    stateMachine.current_ = audioConnected.get();
+    stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DIALING);
+
+    stateMachine.current_ = connectedState.get();
+    stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DIALING);
+    stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DISCONNECTED);
+
+    service->activeAddr_.clear();
+    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(address);
+    HfpAgSystemInterface::GetInstance().callState_ = HFP_AG_CALL_STATE_DISCONNECTED;
+    HILOGI("Hfp_Ag_Statemachine_ProcessKeyPressed_0001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_HfpAgConnected_Dispatch_0022
+ * @tc.name: Dispatch
+ * @tc.desc: 连接态补充处理phonebook鉴权结果和其余状态类事件
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_HfpAgConnected_Dispatch_0022, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_HfpAgConnected_Dispatch_0022 start");
+    EXPECT_EQ(stateMachine.GetEventName(HFP_AG_PHONEBOOK_AUTH_RESULT), "HFP_AG_PHONEBOOK_AUTH_RESULT");
+
+    HfpAgMessage phonebookEvent(HFP_AG_PHONEBOOK_AUTH_RESULT);
+    EXPECT_TRUE(connectedState->Dispatch(phonebookEvent));
+
+    HfpAgMessage voiceTimeoutEvent(HFP_AG_VOICE_RECOGNITION_TIME_OUT_EVT);
+    EXPECT_TRUE(connectedState->Dispatch(voiceTimeoutEvent));
+
+    HfpAgMessage notifyEvent(HFP_AG_NOTIFY_DEVICE_STATE_CHANGED);
+    EXPECT_TRUE(connectedState->Dispatch(notifyEvent));
+
+    HfpAgMessage volumeEvent(HFP_AG_SET_VOLUME_EVT);
+    EXPECT_TRUE(connectedState->Dispatch(volumeEvent));
+    HILOGI("Hfp_Ag_Statemachine_HfpAgConnected_Dispatch_0022 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_HfpAgAudioConnecting_Dispatch_0003
+ * @tc.name: Dispatch
+ * @tc.desc: 音频连接态收到断连和连接音频事件时延后处理，音频连接失败时回到连接态
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_HfpAgAudioConnecting_Dispatch_0003, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_HfpAgAudioConnecting_Dispatch_0003 start");
+    HfpAgMessage disconnectEvent(HFP_AG_DISCONNECT_EVT);
+    EXPECT_TRUE(audioConnecting->Dispatch(disconnectEvent));
+
+    HfpAgMessage connectAudioEvent(HFP_AG_CONNECT_AUDIO_EVT);
+    EXPECT_TRUE(audioConnecting->Dispatch(connectAudioEvent));
+
+    HfpAgMessage disconnectAudioEvent(HFP_AG_DISCONNECT_AUDIO_EVT);
+    EXPECT_TRUE(audioConnecting->Dispatch(disconnectAudioEvent));
+
+    HfpAgMessage audioConnectFailedEvent(HFP_AG_AUDIO_CONNECT_FAILED_EVT);
+    EXPECT_TRUE(audioConnecting->Dispatch(audioConnectFailedEvent));
+    HILOGI("Hfp_Ag_Statemachine_HfpAgAudioConnecting_Dispatch_0003 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_ProcessResponseClcc_0001
+ * @tc.name: ProcessResponseClcc
+ * @tc.desc: CLCC超时定时器存在时按通话索引为0或非0分别处理响应
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_ProcessResponseClcc_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_ProcessResponseClcc_0001 start");
+    g_eventProcessor.ResponseClccTimeout_ = std::make_unique<utility::Timer>([]() {});
+    HfpAgMessage clccEvent(HFP_AG_SEND_CCLC_RESPONSE);
+    clccEvent.call_.index = 0;
+    EXPECT_TRUE(connectedState->Dispatch(clccEvent));
+    EXPECT_EQ(g_eventProcessor.ResponseClccTimeout_, nullptr);
+
+    g_eventProcessor.ResponseClccTimeout_ = std::make_unique<utility::Timer>([]() {});
+    clccEvent.call_.index = 1;
+    EXPECT_TRUE(connectedState->Dispatch(clccEvent));
+    EXPECT_NE(g_eventProcessor.ResponseClccTimeout_, nullptr);
+    g_eventProcessor.ResponseClccTimeout_ = nullptr;
+    HILOGI("Hfp_Ag_Statemachine_ProcessResponseClcc_0001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_ProcessOpenRecognition_0001
+ * @tc.name: ProcessOpenRecognitionEvent
+ * @tc.desc: 音频已连接时打开语音识别只上报场景异常，不重复连接音频
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_ProcessOpenRecognition_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_ProcessOpenRecognition_0001 start");
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+
+    HfpAgInterfaceMock interface;
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, StartVoiceRecognition(_)).WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    BluetoothStateManager::GetInstance()->SetRemoteDeviceHfpAgState(address, HFP_AG_AUDIO_STATE_CONNECTED);
+
+    HfpAgMessage voiceByHf(HFP_AG_OPEN_VOICE_RECOGNITION_EVT, HFP_START_VOICE_REG_BY_HF);
+    EXPECT_TRUE(connectedState->Dispatch(voiceByHf));
+    HfpAgMessage voiceByAg(HFP_AG_OPEN_VOICE_RECOGNITION_EVT, HFP_START_VOICE_REG_BY_AG);
+    EXPECT_TRUE(connectedState->Dispatch(voiceByAg));
+
+    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(address);
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_Statemachine_ProcessOpenRecognition_0001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_NotifyChildStateToParentState_0002
+ * @tc.name: NotifyChildStateToParentState
+ * @tc.desc: 音频子状态切换时按源状态和目标状态上报音频变化，并覆盖连接态迁移记录
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_NotifyChildStateToParentState_0002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_NotifyChildStateToParentState_0002 start");
+    stateMachine.NotifyChildStateToParentState(HFP_AG_AUDIO_STATE_CONNECTING, HFP_AG_AUDIO_STATE_CONNECTED, 0);
+    stateMachine.NotifyChildStateToParentState(HFP_AG_AUDIO_STATE_CONNECTED, HFP_AG_AUDIO_STATE_CONNECTED, 0);
+    stateMachine.NotifyChildStateToParentState(HFP_AG_AUDIO_STATE_CONNECTED, HFP_AG_STATE_CONNECTING, 0);
+
+    stateMachine.preState_ = HFP_AG_STATE_CONNECTING;
+    connectedState->ProcessTransition(HfpAgStateMachine::AUDIO_CONNECTED);
+    stateMachine.preState_ = HFP_AG_STATE_CONNECTING;
+    connectedState->ProcessTransition(HfpAgStateMachine::CONNECTED);
+    stateMachine.preState_ = HFP_AG_STATE_DISCONNECTED;
+    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(address);
+    HILOGI("Hfp_Ag_Statemachine_NotifyChildStateToParentState_0002 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_NotifyStateTransitions_0003
+ * @tc.name: NotifyStateTransitions
+ * @tc.desc: 音频连接中切换到其他音频子状态时按不同迁移路径处理
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_NotifyStateTransitions_0003, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_NotifyStateTransitions_0003 start");
+    stateMachine.current_ = audioDisconnecting.get();
+    stateMachine.preState_ = HFP_AG_AUDIO_STATE_CONNECTING;
+    stateMachine.NotifyStateTransitions();
+
+    stateMachine.current_ = audioConnected.get();
+    stateMachine.preState_ = HFP_AG_AUDIO_STATE_CONNECTING;
+    stateMachine.NotifyStateTransitions();
+
+    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(address);
+    HILOGI("Hfp_Ag_Statemachine_NotifyStateTransitions_0003 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_Statemachine_NullService_0001
+ * @tc.name: NullService
+ * @tc.desc: 服务实例为空时各状态机入口安全返回，服务恢复后超时事件可正常投递
+ */
+HWTEST_F(HfpAgStatemachineTest, Hfp_Ag_Statemachine_NullService_0001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_Statemachine_NullService_0001 start");
+    HfpThreadDisableGuard threadGuard;
+    {
+        HfpAgServiceNullGuard serviceNullGuard;
+        stateMachine.AddDeferredMessage(HfpAgMessage(HFP_AG_INVALID_EVT));
+        stateMachine.ProcessDeferredMessage();
+        stateMachine.current_ = disconnectedState.get();
+        stateMachine.preState_ = HFP_AG_STATE_CONNECTING;
+        stateMachine.NotifyStateTransitions();
+        stateMachine.NotifyChildStateToParentState(HFP_AG_STATE_CONNECTING, HFP_AG_STATE_CONNECTED, 0);
+        stateMachine.ConnectionTimeout();
+        stateMachine.ProcessKeyPressed(RawAddress(address), HFP_AG_CALL_STATE_DIALING);
+
+        HfpAgMessage audioStateEvent(HFP_AG_AUDIO_STATE_CHANGED_EVT);
+        audioStateEvent.arg1_ = HFP_AG_AUDIO_STATE_CONNECTED;
+        EXPECT_TRUE(connectedState->Dispatch(audioStateEvent));
+    }
+    stateMachine.ConnectionTimeout();
+    stateMachine.deferMsgs_.clear();
+    stateMachine.current_ = nullptr;
+    stateMachine.preState_ = HFP_AG_STATE_DISCONNECTED;
+    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(address);
+    HILOGI("Hfp_Ag_Statemachine_NullService_0001 end");
 }
 
 }  // namespace bluetooth

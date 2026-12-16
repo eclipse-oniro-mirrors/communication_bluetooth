@@ -542,5 +542,24 @@ HWTEST_F(HfpAgAtPhonebookTest, Hfp_Ag_At_Phonebook_RequestPermissionTimeout_0001
     EXPECT_FALSE(atPhoneBook_->IsCheckingAccessPermission());
     HILOGI("Hfp_Ag_At_Phonebook_RequestPermissionTimeout_0001 end");
 }
+
+/*
+ * @tc.number: Hfp_Ag_At_Phonebook_IsNeedSetPermission_001
+ * @tc.name: IsNeedSetPermissionToUnknown
+ * @tc.desc: The unknown permission decision follows the stored reject count and the already-requested flag.
+ */
+HWTEST_F(HfpAgAtPhonebookTest, Hfp_Ag_At_Phonebook_IsNeedSetPermission_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_At_Phonebook_IsNeedSetPermission_001 start");
+    int32_t forbidden = static_cast<int32_t>(BTPermissionType::ACCESS_FORBIDDEN);
+    int32_t allowed = static_cast<int32_t>(BTPermissionType::ACCESS_ALLOWED);
+    atPhoneBook_->permissionAccessRequested_ = false;
+    EXPECT_FALSE(atPhoneBook_->IsNeedSetPermissionToUnknown(address_, allowed));
+    atPhoneBook_->permissionAccessRequested_ = true;
+    EXPECT_FALSE(atPhoneBook_->IsNeedSetPermissionToUnknown(address_, forbidden));
+    atPhoneBook_->permissionAccessRequested_ = false;
+    HILOGI("Hfp_Ag_At_Phonebook_IsNeedSetPermission_001 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS

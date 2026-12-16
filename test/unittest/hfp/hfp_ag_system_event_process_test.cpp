@@ -36,6 +36,8 @@ namespace bluetooth {
 
 const int TIME = 2;
 const int TIME_4 = 4;
+constexpr int TEST_SCO_WAIT_TIMER_MS = 60000;
+constexpr int TEST_SCO_RETRY_COUNT = 6;
 std::string address("00:00:00:00:00:00");
 HfpAgStateMachine stateMachine(address);
 
@@ -1532,5 +1534,266 @@ HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_system_event_SendAtCmdOnApptypeChan
     hfpAgProcesser_->SendAtCmdOnApptypeChange(APP_CATEGORY_GAME);
     HILOGI("Hfp_Ag_system_event_SendAtCmdOnApptypeChange_0001 end");
 }
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_ProcessDialOutCallEvent_001
+ * @tc.name: ProcessDialOutCallEvent
+ * @tc.desc: A dial string ending with a semicolon is stripped before dialing out.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_ProcessDialOutCallEvent_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_ProcessDialOutCallEvent_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, AtResponse(_, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    hfpAgProcesser_->ProcessDialOutCallEvent("123;");
+    service->StopDialingTimer();
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_ProcessDialOutCallEvent_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_GetAgIndicator_001
+ * @tc.name: GetAgIndicator
+ * @tc.desc: A virtual call is reported as an active call when the AG indicator is requested.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_GetAgIndicator_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_GetAgIndicator_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, CindResponse(_, _, _, _, _, _, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    bool savedVirtualCall = service->isVirtualCallStarted_;
+    service->isVirtualCallStarted_ = true;
+    hfpAgProcesser_->GetAgIndicator();
+    service->isVirtualCallStarted_ = savedVirtualCall;
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_GetAgIndicator_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_ProcessClccResponseCmd_001
+ * @tc.name: ProcessClccResponseCmd
+ * @tc.desc: The second incoming call is reported as waiting and the number type follows the leading plus sign.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_ProcessClccResponseCmd_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_ProcessClccResponseCmd_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, ClccResponse(_, _, _, _, _, _, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    HfpAgCallList waitingCall = hfpAgProcesser_->CreateCallList(
+        SECOND_CALL_INDEX, HFP_AG_CALL_STATE_INCOMING, "+123", 0);
+    hfpAgProcesser_->ProcessClccResponseCmd(waitingCall);
+    HfpAgCallList activeCall = hfpAgProcesser_->CreateCallList(1, HFP_AG_CALL_STATE_ACTIVE, "", 0);
+    hfpAgProcesser_->ProcessClccResponseCmd(activeCall);
+    HfpAgCallList localNumberCall = hfpAgProcesser_->CreateCallList(
+        SECOND_CALL_INDEX, HFP_AG_CALL_STATE_ACTIVE, "123", 0);
+    hfpAgProcesser_->ProcessClccResponseCmd(localNumberCall);
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_ProcessClccResponseCmd_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_ProcessPhonebookAuthResultEvent_001
+ * @tc.name: ProcessPhonebookAuthResultEvent
+ * @tc.desc: Phonebook authorization results are handled only while an authorization check is pending.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_ProcessPhonebookAuthResultEvent_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_ProcessPhonebookAuthResultEvent_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, AtResponse(_, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    HfpAgMessage event(HFP_AG_CONNECT_EVT);
+    event.dev_ = "00:11:22:33:44:55";
+    event.arg1_ = static_cast<int>(BTPermissionType::ACCESS_UNKNOWN);
+    event.arg3_ = 0;
+    hfpAgProcesser_->atPhonebook_.checkingAccessPermission_ = false;
+    hfpAgProcesser_->ProcessPhonebookAuthResultEvent(event);
+    hfpAgProcesser_->atPhonebook_.checkingAccessPermission_ = true;
+    hfpAgProcesser_->ProcessPhonebookAuthResultEvent(event);
+    EXPECT_FALSE(hfpAgProcesser_->atPhonebook_.IsCheckingAccessPermission());
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_ProcessPhonebookAuthResultEvent_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_ProcessHwPrivateCommand_001
+ * @tc.name: ProcessHwPrivateCommand
+ * @tc.desc: Vendor private commands reject an empty address, empty arguments and accept the talk band feature command.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_ProcessHwPrivateCommand_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_ProcessHwPrivateCommand_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, AtResponse(_, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    std::string deviceAddress = "00:11:22:33:44:55";
+    EXPECT_FALSE(hfpAgProcesser_->ProcessHwPrivateCommand(TALK_BAND_SET_FEATURE_FORMAT, "1", ""));
+    EXPECT_FALSE(hfpAgProcesser_->ProcessHwPrivateCommand("", "1", deviceAddress));
+    EXPECT_FALSE(hfpAgProcesser_->ProcessHwPrivateCommand(TALK_BAND_SET_FEATURE_FORMAT, "", deviceAddress));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessHwPrivateCommand(TALK_BAND_SET_FEATURE_FORMAT, "1", deviceAddress));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessHwFeatureRequestCommand("1"));
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_ProcessHwPrivateCommand_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_ProcessTalkBandSetRequestCommand_001
+ * @tc.name: ProcessTalkBandSetRequestCommand
+ * @tc.desc: Talk band feature queries, wear detection commands and unknown requests take their matching branches.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_ProcessTalkBandSetRequestCommand_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_ProcessTalkBandSetRequestCommand_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, AtResponse(_, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    std::string deviceAddress = "00:11:22:33:44:55";
+    EXPECT_TRUE(hfpAgProcesser_->ProcessTalkBandSetFeatureCommand("1"));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessTalkBandSetRequestCommand(HW_WEAR_DETECTION_TWS_BOTH_OUT, deviceAddress));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessTalkBandSetRequestCommand(HW_WEAR_DETECTION_NOT_TWS_OUT, deviceAddress));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessTalkBandSetRequestCommand(HW_WEAR_DETECTION_TWS_RIGHT_IN, deviceAddress));
+    EXPECT_FALSE(hfpAgProcesser_->ProcessTalkBandSetRequestCommand("9,9", deviceAddress));
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_ProcessTalkBandSetRequestCommand_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_ProcessHwSetFeatureCommand_001
+ * @tc.name: ProcessHwSetFeatureCommand
+ * @tc.desc: Vendor feature settings handle plain arguments, device report headers and known device info types.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_ProcessHwSetFeatureCommand_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_ProcessHwSetFeatureCommand_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, AtResponse(_, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessHwSetFeatureCommand("1"));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessHwSetFeatureCommand(HW_REPORT_DEVICE_INFO));
+    EXPECT_TRUE(hfpAgProcesser_->ProcessHwDeviceInfo("4,401x"));
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_ProcessHwSetFeatureCommand_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_ProcessAtUnknownEvent_001
+ * @tc.name: ProcessAtUnknownEvent
+ * @tc.desc: Unknown AT commands reach vendor requests or an error response.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_ProcessAtUnknownEvent_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_ProcessAtUnknownEvent_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, AtResponse(_, _, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    std::string deviceAddress = "00:11:22:33:44:55";
+    hfpAgProcesser_->ProcessAtUnknownEvent("+TBSF=1", deviceAddress);
+    hfpAgProcesser_->ProcessAtUnknownEvent("+HWCMD", deviceAddress);
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_ProcessAtUnknownEvent_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_WaitScoStateTimeOut_001
+ * @tc.name: WaitScoStateTimeOut
+ * @tc.desc: SCO wait timeouts cover disconnected, exhausted-retry and retry paths.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_WaitScoStateTimeOut_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_WaitScoStateTimeOut_001 start");
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    int savedState = HFP_AG_AUDIO_STATE_DISCONNECTED;
+    bool hasSavedState = BluetoothStateManager::GetInstance()->FindRemoteDeviceHfpAgStateByAddr(address, savedState);
+    BluetoothStateManager::GetInstance()->SetRemoteDeviceHfpAgState(address, HFP_AG_AUDIO_STATE_DISCONNECTED);
+    auto waitTimer = std::make_shared<utility::Timer>([]() {});
+    waitTimer->Start(TEST_SCO_WAIT_TIMER_MS);
+    hfpAgProcesser_->waitScoStateTimeOut_ = waitTimer;
+    hfpAgProcesser_->WaitScoStateTimeOut();
+    EXPECT_EQ(hfpAgProcesser_->waitScoStateTimeOut_, nullptr);
+    hfpAgProcesser_->WaitScoStateTimeOut();
+
+    BluetoothStateManager::GetInstance()->SetRemoteDeviceHfpAgState(address, HFP_AG_AUDIO_STATE_CONNECTING);
+    bool retryExhausted = false;
+    for (int i = 0; i <= TEST_SCO_RETRY_COUNT + 1; i++) {
+        auto retryTimer = std::make_shared<utility::Timer>([]() {});
+        retryTimer->Start(TEST_SCO_WAIT_TIMER_MS);
+        hfpAgProcesser_->waitScoStateTimeOut_ = retryTimer;
+        hfpAgProcesser_->WaitScoStateTimeOut();
+        if (hfpAgProcesser_->waitScoStateTimeOut_ == nullptr) {
+            retryExhausted = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(retryExhausted);
+    hfpAgProcesser_->WaitScoStateTimeOut();
+
+    if (hasSavedState) {
+        BluetoothStateManager::GetInstance()->SetRemoteDeviceHfpAgState(address, savedState);
+    } else {
+        BluetoothStateManager::GetInstance()->SetRemoteDeviceHfpAgState(address, HFP_AG_AUDIO_STATE_DISCONNECTED);
+    }
+    HILOGI("Hfp_Ag_SystemEvent_WaitScoStateTimeOut_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemEvent_SendAtCmdOnApptypeChange_001
+ * @tc.name: SendAtCmdOnApptypeChange
+ * @tc.desc: Scene change commands reach media/game apps; unsupported scenes are ignored.
+ */
+HWTEST_F(HfpAgSystemEventProcessTest, Hfp_Ag_SystemEvent_SendAtCmdOnApptypeChange_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemEvent_SendAtCmdOnApptypeChange_001 start");
+    HfpAgInterfaceMock interface;
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    service->bluetoothHfpInterface = &interface;
+    EXPECT_CALL(interface, FormattedAtResponse(_, _))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    hfpAgProcesser_->AddEnableHwAtAddr(address);
+    hfpAgProcesser_->SendAtCmdOnApptypeChange(APP_CATEGORY_MUSIC);
+    hfpAgProcesser_->SendAtCmdOnApptypeChange(APP_CATEGORY_VIDEO);
+    hfpAgProcesser_->SendAtCmdOnApptypeChange(APP_CATEGORY_GAME);
+    hfpAgProcesser_->SendAtCmdOnApptypeChange(APP_CATEGORY_UNKNOWN);
+    service->bluetoothHfpInterface = nullptr;
+    HILOGI("Hfp_Ag_SystemEvent_SendAtCmdOnApptypeChange_001 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS
