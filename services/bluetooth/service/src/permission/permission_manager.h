@@ -324,7 +324,8 @@ public:
 #endif
 
 private:
-    static bool GetCallingBundleInfo(const std::string &bundleName, int32_t userId,
+    friend std::string GetHapAppIdentifier(int32_t userId, const std::string &bundleName);
+    static bool GetBundleInfo(const std::string &bundleName, int32_t userId, int32_t flags,
         AppExecFwk::BundleInfo &bundleInfo, sptr<AppExecFwk::IBundleMgr> &bundleMgr);
     static void DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
         TargetApiVersion &version);
