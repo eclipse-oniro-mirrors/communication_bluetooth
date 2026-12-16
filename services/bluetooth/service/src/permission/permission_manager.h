@@ -19,12 +19,14 @@
 #include <map>
 #include <string>
 #include "accesstoken_kit.h"
+#include "iremote_object.h"
 #include "permission_item.h"
 #include "safe_map.h"
 #include "tokenid_kit.h"
 
 namespace OHOS {
 namespace AppExecFwk {
+class IBundleMgr;
 struct BundleInfo;
 }
 }
@@ -323,7 +325,7 @@ public:
 
 private:
     static bool GetCallingBundleInfo(const std::string &bundleName, int32_t userId,
-        AppExecFwk::BundleInfo &bundleInfo);
+        AppExecFwk::BundleInfo &bundleInfo, sptr<AppExecFwk::IBundleMgr> &bundleMgr);
     static void DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
         TargetApiVersion &version);
     static bool IsPermissionsGranted(const std::set<std::string> &permissions);
