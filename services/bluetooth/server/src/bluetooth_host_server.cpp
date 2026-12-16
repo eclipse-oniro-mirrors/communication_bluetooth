@@ -1857,7 +1857,8 @@ int32_t BluetoothHostServer::CheckRemovePairPermission(
         HILOGE("RemovePair rejected, bluetooth is off");
         return BT_ERR_INVALID_STATE;
     }
-    if (!PermissionManager::IsTargetApiVersionAtLeast(targetVersion, 26, 1, 0)) {
+    if (!PermissionManager::IsTargetApiVersionAtLeast(targetVersion,
+        CANCEL_PAIR_PUBLIC_API_MAJOR, CANCEL_PAIR_PUBLIC_API_MINOR, CANCEL_PAIR_PUBLIC_API_PATCH)) {
         HILOGE("RemovePair rejected, target API version(%{public}d.%{public}d.%{public}d), "
             "callingName(%{public}s)",
             targetVersion.major, targetVersion.minor, targetVersion.patch,

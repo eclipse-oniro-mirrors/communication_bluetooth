@@ -185,17 +185,9 @@ int32_t PermissionManager::GetApiVersion(uint32_t tokenId)
     return apiVersion;
 }
 
-bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
+static bool GetCallingBundleInfo(const std::string &bundleName, int32_t userId,
+    AppExecFwk::BundleInfo &bundleInfo)
 {
-    HITRACE_METER(BT_TRACE_TAG);
-    std::string bundleName = GetCallingName();
-    int32_t userId = GetCallingUserId();
-    if (bundleName.empty() || userId == INVALID_USER_ID) {
-        HILOGE("[PERMISSION] invalid bundleName or userId, bundleName(%{public}s), userId(%{public}d)",
-            bundleName.c_str(), userId);
-        return false;
-    }
-
     auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     if (systemAbilityManager == nullptr) {
         HILOGE("[PERMISSION] fail to get system ability manager");
@@ -211,8 +203,6 @@ bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
         HILOGE("[PERMISSION] fail to get bundle manager proxy");
         return false;
     }
-
-    AppExecFwk::BundleInfo bundleInfo;
     int32_t flags = static_cast<int32_t>(AppExecFwk::GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_APPLICATION);
     ErrCode ret = bundleMgr->GetBundleInfoV9(bundleName, flags, bundleInfo, userId);
     if (ret != ERR_OK) {
@@ -220,7 +210,12 @@ bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
             bundleName.c_str(), ret);
         return false;
     }
+    return true;
+}
 
+static void DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
+    TargetApiVersion &version)
+{
     uint32_t rawTargetVersion = bundleInfo.targetVersion;
     int32_t apiLevel = static_cast<int32_t>(rawTargetVersion % TARGET_API_VERSION_LEVEL_MOD);
     if (rawTargetVersion >= TARGET_API_VERSION_MAJOR_DIV) {
@@ -242,6 +237,23 @@ bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
     HILOGI("[PERMISSION] raw targetVersion(%{public}u), target API version: %{public}d.%{public}d.%{public}d, "
         "apiLevel(%{public}d)",
         rawTargetVersion, version.major, version.minor, version.patch, apiLevel);
+}
+
+bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
+{
+    HITRACE_METER(BT_TRACE_TAG);
+    std::string bundleName = GetCallingName();
+    int32_t userId = GetCallingUserId();
+    if (bundleName.empty() || userId == INVALID_USER_ID) {
+        HILOGE("[PERMISSION] invalid bundleName or userId, bundleName(%{public}s), userId(%{public}d)",
+            bundleName.c_str(), userId);
+        return false;
+    }
+    AppExecFwk::BundleInfo bundleInfo;
+    if (!GetCallingBundleInfo(bundleName, userId, bundleInfo)) {
+        return false;
+    }
+    DecodeTargetApiVersion(bundleInfo, version);
     return true;
 }
 

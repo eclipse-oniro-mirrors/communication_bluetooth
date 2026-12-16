@@ -98,6 +98,11 @@ struct TargetApiVersion {
     int32_t patch = 0;
 };
 
+// Cancel-pair API becomes public from 26.1.0.
+constexpr int32_t CANCEL_PAIR_PUBLIC_API_MAJOR = 26;
+constexpr int32_t CANCEL_PAIR_PUBLIC_API_MINOR = 1;
+constexpr int32_t CANCEL_PAIR_PUBLIC_API_PATCH = 0;
+
 struct ApiVersionCacheEntry {
     uint32_t tokenId = 0;
     int32_t apiVersion = API_VERSION_INVALID;
