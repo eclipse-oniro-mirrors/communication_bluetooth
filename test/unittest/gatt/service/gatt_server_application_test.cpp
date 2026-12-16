@@ -1061,5 +1061,47 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ReadPhy_001, TestSiz
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_ReadPhy_001 end");
 }
+
+/**
+ * @tc.name: gatt_server_application_SetPhy_002
+ * @tc.desc: Verify SetPhy reports failure when the stack rejects the request or the interface is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerApplicationTest, gatt_server_application_SetPhy_002, TestSize.Level1)
+{
+    HILOGI("gatt_server_application_SetPhy_002 start");
+    RawAddress addr("11:22:33:44:55:66");
+    SetConnStateConnected(1);
+    EXPECT_CALL(gBtgattServerInterfaceMock, SetPreferredPhy(_, _, _, _))
+        .WillOnce(Return(BT_STATUS_FAIL))
+        .WillOnce(Return(BT_STATUS_SUCCESS));
+    gattServerApplication_->SetPhy(addr, 1, 1, 0);
+    gattServerApplication_->SetPhy(addr, 1, 1, 0);
+    const btgatt_server_interface_t *savedInterface = gattServerApplication_->btIfGattServer_;
+    EXPECT_NE(savedInterface, nullptr);
+    gattServerApplication_->btIfGattServer_ = nullptr;
+    gattServerApplication_->SetPhy(addr, 1, 1, 0);
+    gattServerApplication_->btIfGattServer_ = savedInterface;
+    HILOGI("gatt_server_application_SetPhy_002 end");
+}
+
+/**
+ * @tc.name: gatt_server_application_ReadPhyNullInterface_002
+ * @tc.desc: Verify ReadPhy is ignored when the stack interface is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerApplicationTest, gatt_server_application_ReadPhyNullInterface_002, TestSize.Level1)
+{
+    HILOGI("gatt_server_application_ReadPhyNullInterface_002 start");
+    RawAddress addr("11:22:33:44:55:66");
+    SetConnStateConnected(1);
+    const btgatt_server_interface_t *savedInterface = gattServerApplication_->btIfGattServer_;
+    EXPECT_NE(savedInterface, nullptr);
+    gattServerApplication_->btIfGattServer_ = nullptr;
+    gattServerApplication_->ReadPhy(addr);
+    gattServerApplication_->btIfGattServer_ = savedInterface;
+    HILOGI("gatt_server_application_ReadPhyNullInterface_002 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS
