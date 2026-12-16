@@ -43,6 +43,7 @@
 #ifdef BLUETOOTH_HIGHPOWERV1_ENABLE
 #include "bluetooth_highpower_manager.h"
 #endif
+#include "bt_chr_airtime.h"
 #include "bt_chr_dft_exception.h"
 #include "bt_chr_transaction_manager.h"
 #include "bt_chr_ue_manager.h"
@@ -424,6 +425,9 @@ void AdapterManager::AclStateChangedCb(bt_status_t status, STACK::RawAddress* re
     HILOG_COMM_INFO("AclStateChangedCb address %{public}s linkType %{public}d connectState %{public}d "
         "status %{public}d", GetEncryptAddr(device.GetAddress()).c_str(), linkType, state, status);
     if (state == BT_ACL_STATE_DISCONNECTED) {
+        if (linkType == LINK_TYPE_LE) {
+            BtChrUe2g4BleLinkDisconnected(device.GetAddress());
+        }
         ConnectStrategyManager::GetInstance()->EraseDevicePreviouslyConnected(device.GetAddress());
     }
     std::shared_ptr<BluetoothDevice> remoteDevice = RemoteDeviceProperties::GetInstance()->FindRemoteDevice(device);

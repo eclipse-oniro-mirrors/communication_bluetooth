@@ -241,16 +241,9 @@ public:
      */
     void ClearConnectFailed();
 
-    // CONTACTS_SYN_STATUS_RECORD 通讯录同步打点（本模块内采集并上报）
+    // 连接失败原因（PbapPceConnFailReason），进入 Disconnected 时经 IPbapPceObserver::OnConnectFailed 抛出
     void SetConnectFailReason(int reason);
     int GetConnectFailReason() const;
-    void RecordContactsConnecting();
-    void MarkChrConnConnected();
-    void RecordContactsConnectFailed(int reason);
-    void MarkChrSyncStart();
-    void MarkChrSyncFinish(bool failed, int failReason);
-    void RecordContactsSyncFinish(bool failed, int failReason);
-    void ReportContactsSynUeEvent(bool connectFailed, int connectFailReason);
 
 private:
     RawAddress device_;                                           // remote device
@@ -273,15 +266,7 @@ private:
     std::atomic_bool powerStatusBusy_ {false};              // powerStatusBusy_
     std::atomic_int targetState_ {0};                       // target State
     bool connectFailed_ {false};                            // connect attempt failed flag
-    int connectFailReason_;                                 // PbapPceConnFailReason of last failed attempt
-    // CONTACTS_SYN_STATUS_RECORD 打点数据（time 为 CLOCK_BOOTTIME ms，上报时经 ChrTS 转换）
-    int64_t chrConnConnectingTime_ {0};
-    int64_t chrConnConnectedTime_ {0};
-    int64_t chrSyncStartTime_ {0};
-    int64_t chrSyncEndTime_ {0};
-    bool chrSyncStarted_ {false};
-    bool chrSyncFailed_ {false};
-    int chrSyncFailReason_;
+    int connectFailReason_ {PBAP_PCE_CONN_FAIL_NONE};       // PbapPceConnFailReason of last failed attempt
     BT_DISALLOW_COPY_AND_ASSIGN(PbapPceStateMachine);
 };
 
@@ -525,6 +510,8 @@ private:
     void ProcessReqDownload(const utility::Message &msg);
     void ProcessDownloadComplete(const utility::Message &msg);
     void ProcessDownloadFailed(const utility::Message &msg);
+    // Accessed only by the PBAP state-machine thread, including while the download is still queued.
+    bool downloadPending_ {false};
 };
 
 /**

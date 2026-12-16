@@ -140,12 +140,25 @@ public:
             mgr->OnProfileStateChanged(addr, ProfileType::PBAP_PCE, state, -1);
         });
     }
-    void OnSyncStateChange(const RawAddress &device, int syncState) override
+    void OnSyncStateChange(const RawAddress &, int) override {}
+    void OnConnectFailed(const RawAddress &device, int reason) override
     {
         std::string addr = device.GetAddress();
         CarPolicyManager *mgr = &owner_;
-        DoInCarPolicyThread([mgr, addr, syncState]() {
-            mgr->OnPbapActionCompleted(addr, syncState);
+        DoInCarPolicyThread([mgr, addr, reason]() {
+            mgr->OnPbapConnectFailed(addr, reason);
+        });
+    }
+    void OnSyncEvent(const RawAddress &device, PbapPceSyncEvent event, int failReason) override
+    {
+        std::string addr = device.GetAddress();
+        CarPolicyManager *mgr = &owner_;
+        DoInCarPolicyThread([mgr, addr, event, failReason]() {
+            if (event == PbapPceSyncEvent::STARTED) {
+                mgr->OnPbapSyncStarted(addr);
+            } else {
+                mgr->OnPbapSyncFinished(addr, failReason);
+            }
         });
     }
 

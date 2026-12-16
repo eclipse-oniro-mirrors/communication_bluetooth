@@ -19,11 +19,22 @@
 #include <cstdint>
 #include <string>
 
+// CAR_BLUETOOTH_UE 域 2.4G airtime 事件，定义见 hisysevent_car_ue.yaml
+#define CHR_UE_BT_2G4_A2DP_AIRTIME "BT_2G4_A2DP_AIRTIME"
+#define CHR_UE_BT_2G4_SCO_AIRTIME "BT_2G4_SCO_AIRTIME"
+#define CHR_UE_BT_2G4_BR_HID_AIRTIME "BT_2G4_BR_HID_AIRTIME"
+#define CHR_UE_BT_2G4_BR_SOCKET_AIRTIME "BT_2G4_BR_SOCKET_AIRTIME"
+#define CHR_UE_BT_2G4_BLE_HOGP_AIRTIME "BT_2G4_BLE_HOGP_AIRTIME"
+#define CHR_UE_BT_2G4_BLE_GATT_AIRTIME "BT_2G4_BLE_GATT_AIRTIME"
+#define CHR_UE_BT_2G4_BLE_ADV_AIRTIME "BT_2G4_BLE_ADV_AIRTIME"
+
 namespace OHOS {
 namespace bluetooth {
 
-// UE 打点入口：仅车机产品（BLUETOOTH_CAR_POLICY_FEATURE）实际上报
+// 仅车机产品（bluetooth_car_policy_feature_switch）编译 bt_chr_airtime.cpp，
+// 其他产品链接 bt_chr_airtime_empty.cpp 的空实现，保留符号供协议栈调用。
 void BtChrUe2g4BleConnInterval(const std::string &addr, uint16_t interval);
+void BtChrUe2g4BleLinkDisconnected(const std::string &addr);
 
 void BtChrUe2g4A2dpStart(const std::string &addr);
 void BtChrUe2g4A2dpActive(const std::string &addr, int codecIndex, int bitrateBps, int role);

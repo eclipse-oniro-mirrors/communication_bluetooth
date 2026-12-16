@@ -22,6 +22,28 @@
 
 namespace OHOS {
 namespace bluetooth {
+enum PbapPceConnFailReason {
+    PBAP_PCE_CONN_FAIL_NONE = 0,
+    PBAP_PCE_CONN_FAIL_SDP = 1,
+    PBAP_PCE_CONN_FAIL_TIMEOUT,
+    PBAP_PCE_CONN_FAIL_REJECT,
+    PBAP_PCE_CONN_FAIL_UNAVAILABLE,
+    PBAP_PCE_CONN_FAIL_TRANSPORT,
+};
+
+enum PbapPceSyncFailReason {
+    PBAP_PCE_SYNC_FAIL_NONE = 0,
+    PBAP_PCE_SYNC_FAIL_OBEX_ERR = 1,
+    PBAP_PCE_SYNC_FAIL_DISCONNECT,
+    PBAP_PCE_SYNC_FAIL_DB_TIMEOUT,
+    PBAP_PCE_SYNC_FAIL_LOCAL_SESSION,
+};
+
+enum class PbapPceSyncEvent {
+    STARTED,
+    FINISHED,
+};
+
 /**
  * @brief obsever for pbap client
  * when pbap client occur event, call these
@@ -46,6 +68,26 @@ public:
      * @since 6
      */
     virtual void OnSyncStateChange(const RawAddress &device, int syncState) = 0;
+
+    /**
+     * @brief Called when a connection attempt fails, before the DISCONNECTED state change.
+     *
+     * @param device remote device
+     * @param reason PbapPceConnFailReason
+     */
+    virtual void OnConnectFailed(const RawAddress &device, int reason)
+    {}
+
+    /**
+     * @brief Internal download lifecycle notification, separate from the app-facing sync state.
+     *        STARTED is sent before queuing the download; FINISHED is also sent while disconnecting.
+     *
+     * @param device remote device
+     * @param event download lifecycle event
+     * @param failReason only used for FINISHED; PBAP_PCE_SYNC_FAIL_NONE means success
+     */
+    virtual void OnSyncEvent(const RawAddress &device, PbapPceSyncEvent event, int failReason)
+    {}
 
     /**
      * @brief constructor

@@ -68,7 +68,6 @@ ohos_shared_library("btchr") {
 
   sources = [
     "src/bt_chr_app_behavior_reporter.cpp",
-    "src/bt_chr_airtime.cpp",
     "src/bt_chr_base.cpp",
     "src/bt_chr_local_data.cpp",
     "src/bt_chr_dft_exception.cpp",
@@ -83,6 +82,11 @@ ohos_shared_library("btchr") {
     "src/bt_chr_switch.cpp",
     "src/bt_chr_pkgname_manager.cpp",
   ]
+  if (bluetooth_car_policy_feature_switch) {
+    sources += [ "src/bt_chr_airtime.cpp" ]
+  } else {
+    sources += [ "src/bt_chr_airtime_empty.cpp" ]
+  }
 
   deps = [
     "$BT_ROOT/common:btservice_common",
@@ -114,10 +118,6 @@ ohos_shared_library("btchr") {
       "core_service:tel_core_service_api",
       "state_registry:tel_state_registry_api",
     ]
-  }
-
-  if (bluetooth_car_policy_feature_switch) {
-    defines += [ "BLUETOOTH_CAR_POLICY_FEATURE" ]
   }
 
   if (defined(global_parts_info) && defined(global_parts_info.powermgr_battery_manager)) {

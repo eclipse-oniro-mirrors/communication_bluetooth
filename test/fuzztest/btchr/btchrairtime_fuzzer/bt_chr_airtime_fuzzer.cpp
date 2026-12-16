@@ -274,7 +274,14 @@ void FuzzUeMediaWriters(BtChrUeManager &ueManager, FuzzedDataProvider &provider,
     ueManager.WriteAbnormalStreamUe(addr, extra, pkgName, value, value);
     ueManager.WriteCallMusicLinkStatusRecordUe(value, value, pkgName, extra, pkgName);
     ueManager.WriteCallServiceStatusRecordUe(pkgName, extra, pkgName, extra);
-    ueManager.WriteContactsSynStatusRecordUe(pkgName, extra, pkgName, extra, pkgName);
+    ContactsSynStatusRecord contactsRecord;
+    contactsRecord.addr = addr;
+    contactsRecord.pbapConnecting = pkgName;
+    contactsRecord.pbapConnected = extra;
+    contactsRecord.syncStart = pkgName;
+    contactsRecord.syncEnd = extra;
+    contactsRecord.pbapDisconnected = pkgName;
+    ueManager.WriteContactsSynStatusRecordUe(contactsRecord);
     ueManager.WriteScanDelayUe(pkgName, extra, pkgName);
 }
 

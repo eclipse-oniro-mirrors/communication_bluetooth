@@ -175,8 +175,12 @@ public:
         BtChrUe2g4ScoStop(AIRTIME_TEST_ADDR, AIRTIME_TEST_HCI_STATUS_OK, AIRTIME_TEST_FAIL_SCENE_NONE);
         BtChrUe2g4BrHidStop(AIRTIME_TEST_ADDR, AIRTIME_TEST_STATUS_OK);
         BtChrUe2g4BleHogpStop(AIRTIME_TEST_ADDR, AIRTIME_TEST_STATUS_OK);
+        BtChrUe2g4BleHogpStop(AIRTIME_TEST_ADDR_ALT, AIRTIME_TEST_STATUS_OK);
         BtChrUe2g4BrSocketStop(AIRTIME_TEST_SOCKET_HANDLE, AIRTIME_TEST_STATUS_OK);
         BtChrUe2g4BleGattStop(AIRTIME_TEST_ADDR, AIRTIME_TEST_STATUS_OK);
+        BtChrUe2g4BleGattStop(AIRTIME_TEST_ADDR_ALT, AIRTIME_TEST_STATUS_OK);
+        BtChrUe2g4BleLinkDisconnected(AIRTIME_TEST_ADDR);
+        BtChrUe2g4BleLinkDisconnected(AIRTIME_TEST_ADDR_ALT);
         BtChrUe2g4BleAdvStop(AIRTIME_TEST_ADV_ID);
         BtChrUe2g4BleAdvStop(AIRTIME_TEST_ADV_ID_ACTIVE_ONLY);
         g_capturedEvents.clear();
@@ -200,6 +204,60 @@ HWTEST_F(BtChrAirtimeTest, Test_BtChrUe2g4BleConnInterval_001, TestSize.Level1)
     ASSERT_NE(event, nullptr);
     EXPECT_EQ(GetIntParam(*event, "CONN_INTERVAL"), AIRTIME_TEST_CONN_INTERVAL);
     HILOGI("Test_BtChrUe2g4BleConnInterval_001 end");
+}
+
+/**
+ * @tc.name: BleConnIntervalIsSharedUntilAclDisconnect
+ * @tc.desc: One profile report must not consume the interval of the still-connected LE link.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrAirtimeTest, BleConnIntervalIsSharedUntilAclDisconnect, TestSize.Level1)
+{
+    BtChrUe2g4BleConnInterval(AIRTIME_TEST_ADDR, AIRTIME_TEST_CONN_INTERVAL);
+    BtChrUe2g4BleGattStart(AIRTIME_TEST_ADDR, AIRTIME_TEST_PKG);
+    BtChrUe2g4BleGattStop(AIRTIME_TEST_ADDR, AIRTIME_TEST_STATUS_OK);
+    const auto *gatt = FindEvent(CHR_UE_BT_2G4_BLE_GATT_AIRTIME);
+    ASSERT_NE(gatt, nullptr);
+    EXPECT_EQ(GetIntParam(*gatt, "CONN_INTERVAL"), AIRTIME_TEST_CONN_INTERVAL);
+
+    BtChrUe2g4BleHogpActive(AIRTIME_TEST_ADDR);
+    BtChrUe2g4BleHogpStop(AIRTIME_TEST_ADDR, AIRTIME_TEST_STATUS_OK);
+    const auto *hogp = FindEvent(CHR_UE_BT_2G4_BLE_HOGP_AIRTIME);
+    ASSERT_NE(hogp, nullptr);
+    EXPECT_EQ(GetIntParam(*hogp, "CONN_INTERVAL"), AIRTIME_TEST_CONN_INTERVAL);
+
+    BtChrUe2g4BleLinkDisconnected(AIRTIME_TEST_ADDR);
+    BtChrUe2g4BleGattStart(AIRTIME_TEST_ADDR, AIRTIME_TEST_PKG);
+    BtChrUe2g4BleGattStop(AIRTIME_TEST_ADDR, AIRTIME_TEST_STATUS_OK);
+    gatt = FindEvent(CHR_UE_BT_2G4_BLE_GATT_AIRTIME);
+    ASSERT_NE(gatt, nullptr);
+    EXPECT_EQ(GetIntParam(*gatt, "CONN_INTERVAL"), AIRTIME_TEST_ZERO);
+}
+
+/**
+ * @tc.name: LateProfileStopUsesPreviousAclInterval
+ * @tc.desc: Rapid reconnect cannot change a previous link's snapshot or lose the new link's interval.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrAirtimeTest, LateProfileStopUsesPreviousAclInterval, TestSize.Level1)
+{
+    const std::string stackAddr = "11:22:33:44:55:ab";
+    const std::string serviceAddr = "11:22:33:44:55:AB";
+    BtChrUe2g4BleHogpStart(stackAddr);
+    BtChrUe2g4BleConnInterval(stackAddr, AIRTIME_TEST_CONN_INTERVAL);
+    BtChrUe2g4BleLinkDisconnected(serviceAddr);
+    BtChrUe2g4BleConnInterval(stackAddr, AIRTIME_TEST_GATT_CONN_INTERVAL);
+    BtChrUe2g4BleHogpStop(stackAddr, AIRTIME_TEST_STATUS_OK);
+    BtChrUe2g4BleGattActive(serviceAddr);
+    BtChrUe2g4BleGattStop(serviceAddr, AIRTIME_TEST_STATUS_OK);
+    BtChrUe2g4BleLinkDisconnected(serviceAddr);
+
+    const auto *hogp = FindEvent(CHR_UE_BT_2G4_BLE_HOGP_AIRTIME);
+    ASSERT_NE(hogp, nullptr);
+    EXPECT_EQ(GetIntParam(*hogp, "CONN_INTERVAL"), AIRTIME_TEST_CONN_INTERVAL);
+    const auto *gatt = FindEvent(CHR_UE_BT_2G4_BLE_GATT_AIRTIME);
+    ASSERT_NE(gatt, nullptr);
+    EXPECT_EQ(GetIntParam(*gatt, "CONN_INTERVAL"), AIRTIME_TEST_GATT_CONN_INTERVAL);
 }
 
 /**
