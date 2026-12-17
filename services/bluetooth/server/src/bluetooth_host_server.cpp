@@ -1947,7 +1947,7 @@ int32_t BluetoothHostServer::RemovePair(int32_t transport, const sptr<BluetoothR
     }
     HILOGI("addr:%{public}s, transport:%{public}d", GET_ENCRYPT_ADDR(*device), transport);
     bool isSystemHap = PermissionManager::IsSystemHap();
-    bool btEnabled = isSystemHap ? true : IsBtEnabled();
+    bool btEnabled = IsBtEnabled();
     TargetApiVersion targetVersion {};
     if (!isSystemHap && btEnabled && !PermissionManager::GetCallingTargetApiVersion(targetVersion)) {
         HILOGE("failed to get target API version, callingName(%{public}s)",
