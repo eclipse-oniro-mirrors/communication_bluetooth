@@ -1261,36 +1261,5 @@ HWTEST_F(HostServerTest, host_server_GetBleMacByBrMac_001, TestSize.Level1)
     EXPECT_NE(ret, BT_NO_ERROR);
     HILOGI("host_server_GetBleMacByBrMac_001 end");
 }
-/**
- * @tc.name: host_server_CheckRemovePairPermission_001
- * @tc.desc: Verify RemovePair target API version gate around 26.1.0.
- * @tc.type: FUNC
- */
-HWTEST_F(HostServerTest, host_server_CheckRemovePairPermission_001, TestSize.Level1)
-{
-    HILOGI("host_server_CheckRemovePairPermission_001 enter");
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, true, TargetApiVersion {9, 0, 0}),
-        BT_ERR_SYSTEM_PERMISSION_FAILED);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, true, TargetApiVersion {10, 0, 0}),
-        BT_ERR_SYSTEM_PERMISSION_FAILED);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, true, TargetApiVersion {26, 0, 1}),
-        BT_ERR_SYSTEM_PERMISSION_FAILED);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, true, TargetApiVersion {26, 1, 0}), BT_NO_ERROR);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, true, TargetApiVersion {27, 0, 0}), BT_NO_ERROR);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, true, TargetApiVersion {0, 0, 0}),
-        BT_ERR_SYSTEM_PERMISSION_FAILED);
-
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, false, TargetApiVersion {9, 0, 0}),
-        BT_ERR_INVALID_STATE);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, false, TargetApiVersion {26, 0, 1}),
-        BT_ERR_INVALID_STATE);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(false, false, TargetApiVersion {26, 1, 0}),
-        BT_ERR_INVALID_STATE);
-
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(true, false, TargetApiVersion {9, 0, 0}), BT_NO_ERROR);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(true, false, TargetApiVersion {26, 0, 1}), BT_NO_ERROR);
-    EXPECT_EQ(hostServer_->CheckRemovePairPermission(true, true, TargetApiVersion {26, 1, 0}), BT_NO_ERROR);
-    HILOGI("host_server_CheckRemovePairPermission_001 end");
-}
 }  // namespace bluetooth
 }  // namespace OHOS

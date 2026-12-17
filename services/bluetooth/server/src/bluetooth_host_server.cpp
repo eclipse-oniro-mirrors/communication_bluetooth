@@ -1855,25 +1855,15 @@ int32_t BluetoothHostServer::CheckRemovePairPermission(bool isSystemHap) const
     if (isSystemHap) {
         return BT_NO_ERROR;
     }
-    bool btEnabled = IsBtEnabled();
+    if (!IsBtEnabled()) {
+        HILOGE("RemovePair rejected, bluetooth is off");
+        return BT_ERR_INVALID_STATE;
+    }
     TargetApiVersion targetVersion {};
-    if (btEnabled && !PermissionManager::GetCallingTargetApiVersion(targetVersion)) {
+    if (!PermissionManager::GetCallingTargetApiVersion(targetVersion)) {
         HILOGE("failed to get target API version, callingName(%{public}s)",
             PermissionManager::GetCallingName().c_str());
         return BT_ERR_SYSTEM_PERMISSION_FAILED;
-    }
-    return CheckRemovePairPermission(isSystemHap, btEnabled, targetVersion);
-}
-
-int32_t BluetoothHostServer::CheckRemovePairPermission(
-    bool isSystemHap, bool btEnabled, const TargetApiVersion &targetVersion) const
-{
-    if (isSystemHap) {
-        return BT_NO_ERROR;
-    }
-    if (!btEnabled) {
-        HILOGE("RemovePair rejected, bluetooth is off");
-        return BT_ERR_INVALID_STATE;
     }
     if (!PermissionManager::IsTargetApiVersionAtLeast(targetVersion,
         CANCEL_PAIR_PUBLIC_API_MAJOR, CANCEL_PAIR_PUBLIC_API_MINOR, CANCEL_PAIR_PUBLIC_API_PATCH)) {

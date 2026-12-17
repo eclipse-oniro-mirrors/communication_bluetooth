@@ -35,8 +35,6 @@ namespace OHOS {
 namespace Bluetooth {
 enum class ServiceRunningState { STATE_IDLE, STATE_RUNNING };
 
-struct TargetApiVersion;
-
 struct PairRecord {
     int64_t timestamp = {};
     std::string appIdentifier = {};
@@ -188,8 +186,6 @@ private:
     std::string GetPairedAppIdentifier(uint32_t tokenId);
     bool IsDevicePaired(const bluetooth::RawAddress &device) const;
     int32_t CheckRemovePairPermission(bool isSystemHap) const;
-    int32_t CheckRemovePairPermission(bool isSystemHap, bool btEnabled,
-        const TargetApiVersion &targetVersion) const;
     void WriteRemovePairEvent(const bluetooth::RawAddress &realAddr) const;
     int32_t RequestThirdPartyCancelPairDialog(const bluetooth::RawAddress &realAddr);
     int32_t RemovePairForThirdParty(int32_t transport, const bluetooth::RawAddress &realAddr,
