@@ -1850,7 +1850,7 @@ bool BluetoothHostServer::IsDevicePaired(const bluetooth::RawAddress &device) co
     return std::find(pairedAddrs.begin(), pairedAddrs.end(), device) != pairedAddrs.end();
 }
 
-int32_t BluetoothHostServer::CheckRemovePairPermission(bool isSystemHap) const
+int32_t BluetoothHostServer::CheckRemovePairPermission(bool isSystemHap)
 {
     if (isSystemHap) {
         return BT_NO_ERROR;
