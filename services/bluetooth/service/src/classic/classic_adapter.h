@@ -1020,6 +1020,9 @@ private:
     void DeletePendingPairedDevice(const std::string device);
     void ReleaseBtChrInfos();
     bool IsCustomTypeSupported(const RawAddress &device, int32_t customType) const;
+    void TrySetCustomTypeByCod(const RawAddress &device) const;
+    void TrySetCustomTypeOnAudioUuidAdded(const RawAddress &device, const std::vector<Uuid> &prevUuids,
+        const std::vector<Uuid> &currUuids);
     bool GetHwPropertyInfo(const RawAddress &device, bt_property_type_t type, std::string &property, bool toHex = true);
     bool IsNeededReturnCodForAudio(int32_t uid, int32_t customType) const;
     void GetPeripheralCod(const RawAddress &device, int32_t &cod) const;

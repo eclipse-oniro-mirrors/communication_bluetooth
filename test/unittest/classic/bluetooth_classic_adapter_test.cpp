@@ -1311,5 +1311,216 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_103, TestSize.Level1)
     sleep(TIME);
     HILOGI("classic_adapter_test_103 end");
 }
+
+static std::shared_ptr<BluetoothDevice> PrepareUuidCustomTypeDevice(
+    const RawAddress &device, int cod, bool paired = true)
+{
+    std::shared_ptr<BluetoothDevice> remote = remoteDeviceProperties.FindRemoteDevice(device);
+    if (remote == nullptr) {
+        return nullptr;
+    }
+    remote->SetPairedStatus(paired ? PAIR_PAIRED : PAIR_NONE);
+    remoteDeviceProperties.UpdateRemoteDeviceCod(device, cod);
+    return remote;
+}
+
+/**
+ * @tc.name: classic_adapter_test_104
+ * @tc.desc: BluetoothClassicAdapterTest:Set custom type when audio UUID newly added
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_104, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_104 enter");
+    RawAddress device = RawAddress("00:11:22:33:44:88");
+    std::shared_ptr<BluetoothDevice> remote = remoteDeviceProperties.FindRemoteDevice(device);
+    ASSERT_NE(remote, nullptr);
+    remote->SetPairedStatus(PAIR_PAIRED);
+    remoteDeviceProperties.UpdateRemoteDeviceCod(device, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_EQ(remoteDeviceProperties.GetCustomType(device), DeviceType::DEVICE_TYPE_DEFAULT);
+
+    std::vector<Uuid> uuids;
+    uuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF));
+    classicAdapter->SaveRemoteDeviceUuids(remote, uuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(device), DeviceType::DEVICE_TYPE_HEADSET);
+    HILOGI("classic_adapter_test_104 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_105
+ * @tc.desc: BluetoothClassicAdapterTest:Set custom type when HSP or A2DP alias UUID newly added
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_105, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_105 enter");
+    RawAddress hspDevice = RawAddress("00:11:22:33:55:01");
+    std::shared_ptr<BluetoothDevice> hspRemote =
+        PrepareUuidCustomTypeDevice(hspDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(hspRemote, nullptr);
+    std::vector<Uuid> hspUuids;
+    hspUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HSP_HS));
+    classicAdapter->SaveRemoteDeviceUuids(hspRemote, hspUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(hspDevice), DeviceType::DEVICE_TYPE_HEADSET);
+
+    RawAddress a2dpDevice = RawAddress("00:11:22:33:55:02");
+    std::shared_ptr<BluetoothDevice> a2dpRemote =
+        PrepareUuidCustomTypeDevice(a2dpDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(a2dpRemote, nullptr);
+    std::vector<Uuid> a2dpUuids;
+    a2dpUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_A2DP_SINK));
+    classicAdapter->SaveRemoteDeviceUuids(a2dpRemote, a2dpUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(a2dpDevice), DeviceType::DEVICE_TYPE_HEADSET);
+
+    RawAddress advDevice = RawAddress("00:11:22:33:55:03");
+    std::shared_ptr<BluetoothDevice> advRemote =
+        PrepareUuidCustomTypeDevice(advDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(advRemote, nullptr);
+    std::vector<Uuid> advUuids;
+    advUuids.push_back(Uuid::ConvertFromString(ADV_AUDIO_DIST));
+    classicAdapter->SaveRemoteDeviceUuids(advRemote, advUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(advDevice), DeviceType::DEVICE_TYPE_HEADSET);
+    HILOGI("classic_adapter_test_105 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_106
+ * @tc.desc: BluetoothClassicAdapterTest:Custom type not overwritten when no new audio UUID or already set
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_106, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_106 enter");
+    RawAddress unrelatedDevice = RawAddress("00:11:22:33:55:04");
+    std::shared_ptr<BluetoothDevice> unrelatedRemote =
+        PrepareUuidCustomTypeDevice(unrelatedDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(unrelatedRemote, nullptr);
+    std::vector<Uuid> unrelatedUuids;
+    unrelatedUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HID_HOST));
+    classicAdapter->SaveRemoteDeviceUuids(unrelatedRemote, unrelatedUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(unrelatedDevice), DeviceType::DEVICE_TYPE_DEFAULT);
+
+    RawAddress existingDevice = RawAddress("00:11:22:33:55:05");
+    std::shared_ptr<BluetoothDevice> existingRemote =
+        PrepareUuidCustomTypeDevice(existingDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(existingRemote, nullptr);
+    std::vector<Uuid> existingUuids;
+    existingUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF));
+    existingRemote->SetDeviceUuids(existingUuids);
+    existingUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HOGP));
+    classicAdapter->SaveRemoteDeviceUuids(existingRemote, existingUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(existingDevice), DeviceType::DEVICE_TYPE_DEFAULT);
+
+    RawAddress customDevice = RawAddress("00:11:22:33:55:06");
+    std::shared_ptr<BluetoothDevice> customRemote =
+        PrepareUuidCustomTypeDevice(customDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(customRemote, nullptr);
+    EXPECT_EQ(remoteDeviceProperties.SetCustomType(customDevice, DeviceType::DEVICE_TYPE_CAR), BT_NO_ERROR);
+    std::vector<Uuid> customUuids;
+    customUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF));
+    classicAdapter->SaveRemoteDeviceUuids(customRemote, customUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(customDevice), DeviceType::DEVICE_TYPE_CAR);
+
+    RawAddress unmappedDevice = RawAddress("00:11:22:33:55:07");
+    std::shared_ptr<BluetoothDevice> unmappedRemote =
+        PrepareUuidCustomTypeDevice(unmappedDevice, BluetoothDevice::PERIPHERAL_KEYBOARD);
+    ASSERT_NE(unmappedRemote, nullptr);
+    std::vector<Uuid> unmappedUuids;
+    unmappedUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF));
+    classicAdapter->SaveRemoteDeviceUuids(unmappedRemote, unmappedUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(unmappedDevice), DeviceType::DEVICE_TYPE_DEFAULT);
+    HILOGI("classic_adapter_test_106 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_107
+ * @tc.desc: BluetoothClassicAdapterTest:Do not set custom type for unpaired or unsupported local device
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_107, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_107 enter");
+    RawAddress unpairedDevice = RawAddress("00:11:22:33:55:08");
+    std::shared_ptr<BluetoothDevice> unpairedRemote =
+        PrepareUuidCustomTypeDevice(unpairedDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES, false);
+    ASSERT_NE(unpairedRemote, nullptr);
+    std::vector<Uuid> uuids;
+    uuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF));
+    classicAdapter->SaveRemoteDeviceUuids(unpairedRemote, uuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(unpairedDevice), INVALID_TYPE);
+
+    RawAddress noLocalDevice = RawAddress("00:11:22:33:55:09");
+    std::shared_ptr<BluetoothDevice> noLocalRemote =
+        PrepareUuidCustomTypeDevice(noLocalDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(noLocalRemote, nullptr);
+    std::vector<Uuid> localUuids = classicAdapter->adapterProperties_->GetServiceUuids();
+    std::vector<Uuid> noAudioUuids;
+    noAudioUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HID_HOST));
+    classicAdapter->adapterProperties_->SetServiceUuids(noAudioUuids);
+    classicAdapter->SaveRemoteDeviceUuids(noLocalRemote, uuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(noLocalDevice), DeviceType::DEVICE_TYPE_DEFAULT);
+    classicAdapter->adapterProperties_->SetServiceUuids(localUuids);
+    HILOGI("classic_adapter_test_107 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_108
+ * @tc.desc: BluetoothClassicAdapterTest:Unknown device does not set custom type
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_108, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_108 enter");
+    RawAddress unknownDevice = RawAddress("00:11:22:33:55:0A");
+    std::shared_ptr<BluetoothDevice> unknownRemote = std::make_shared<BluetoothDevice>("00:11:22:33:55:0A");
+    std::vector<Uuid> uuids;
+    uuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF));
+    classicAdapter->SaveRemoteDeviceUuids(unknownRemote, uuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(unknownDevice), INVALID_TYPE);
+    HILOGI("classic_adapter_test_108 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_109
+ * @tc.desc: BluetoothClassicAdapterTest:Do not set custom type when audio alias UUID already existed
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_109, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_109 enter");
+    RawAddress hspDevice = RawAddress("00:11:22:33:55:0B");
+    std::shared_ptr<BluetoothDevice> hspRemote =
+        PrepareUuidCustomTypeDevice(hspDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(hspRemote, nullptr);
+    std::vector<Uuid> hspUuids;
+    hspUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HSP_HS));
+    hspRemote->SetDeviceUuids(hspUuids);
+    hspUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HOGP));
+    classicAdapter->SaveRemoteDeviceUuids(hspRemote, hspUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(hspDevice), DeviceType::DEVICE_TYPE_DEFAULT);
+
+    RawAddress a2dpDevice = RawAddress("00:11:22:33:55:0C");
+    std::shared_ptr<BluetoothDevice> a2dpRemote =
+        PrepareUuidCustomTypeDevice(a2dpDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(a2dpRemote, nullptr);
+    std::vector<Uuid> a2dpUuids;
+    a2dpUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_A2DP_SINK));
+    a2dpRemote->SetDeviceUuids(a2dpUuids);
+    a2dpUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HOGP));
+    classicAdapter->SaveRemoteDeviceUuids(a2dpRemote, a2dpUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(a2dpDevice), DeviceType::DEVICE_TYPE_DEFAULT);
+
+    RawAddress advDevice = RawAddress("00:11:22:33:55:0D");
+    std::shared_ptr<BluetoothDevice> advRemote =
+        PrepareUuidCustomTypeDevice(advDevice, BluetoothDevice::MAJOR_AUDIO_VIDEO_HEADPHONES);
+    ASSERT_NE(advRemote, nullptr);
+    std::vector<Uuid> advUuids;
+    advUuids.push_back(Uuid::ConvertFromString(ADV_AUDIO_DIST));
+    advRemote->SetDeviceUuids(advUuids);
+    advUuids.push_back(Uuid::ConvertFromString(BLUETOOTH_UUID_HOGP));
+    classicAdapter->SaveRemoteDeviceUuids(advRemote, advUuids);
+    EXPECT_EQ(remoteDeviceProperties.GetCustomType(advDevice), DeviceType::DEVICE_TYPE_DEFAULT);
+    HILOGI("classic_adapter_test_109 end");
+}
 }  // namespace bluetooth
 }  // namespace OHOS
