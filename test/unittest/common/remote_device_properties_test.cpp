@@ -257,6 +257,20 @@ HWTEST_F(RemoteDevicePropertiesTest, remote_device_properties_test_012, TestSize
 }
 
 /*
+ * @tc.number: remote_device_properties_test_012_caller_name
+ * @tc.name: RemovePairWithCallerName
+ * @tc.desc:
+ */
+HWTEST_F(RemoteDevicePropertiesTest, remote_device_properties_remove_pair_with_caller_name_001, TestSize.Level1)
+{
+    HILOGI("remote_device_properties_remove_pair_with_caller_name_001 enter");
+    RawAddress device = RawAddress("00:11:22:33:44:55");
+    EXPECT_FALSE(remoteDeviceProperties.RemovePair(device, "com.example.app"));
+    EXPECT_FALSE(remoteDeviceProperties.RemovePair(device, ""));
+    HILOGI("remote_device_properties_remove_pair_with_caller_name_001 end");
+}
+
+/*
  * @tc.number: remote_device_properties_test_013
  * @tc.name: DeleteLinkKey
  * @tc.desc:

@@ -586,7 +586,7 @@ void CloudDeviceManager::DeleteCloudBtDevice(
     }
     auto classicAdapter = AdapterManager::GetInstance()->GetClassicAdapter();
     if (classicAdapter != nullptr) {
-        classicAdapter->RemovePair(BT_TRANSPORT_BR_EDR, RawAddress(dev->GetAddress()));
+        classicAdapter->RemovePair(BT_TRANSPORT_BR_EDR, RawAddress(dev->GetAddress()), "");
     }
     RemoveAdvKey(cloudDevice);
     HILOGI("%{public}s", GET_ENCRYPT_STR_ADDR(address));

@@ -1006,6 +1006,20 @@ HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_test_083, TestSize.Level1)
 }
 
 /**
+ * @tc.name: classic_adapter_remove_pair_inner_with_calling_name_001
+ * @tc.desc: BluetoothClassicAdapterTest:RemovePairInner with callingName
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothClassicAdapterTest, classic_adapter_remove_pair_inner_with_calling_name_001, TestSize.Level1)
+{
+    HILOGI("classic_adapter_remove_pair_inner_with_calling_name_001 enter");
+    RawAddress realAddr1 = RawAddress("00:11:22:33:44:55");
+    EXPECT_FALSE(classicAdapter->RemovePairInner(BTTransport::ADAPTER_BREDR, realAddr1, "com.example.app"));
+    EXPECT_FALSE(classicAdapter->RemovePairInner(BTTransport::ADAPTER_BLE, realAddr1, ""));
+    HILOGI("classic_adapter_remove_pair_inner_with_calling_name_001 end");
+}
+
+/**
  * @tc.name: classic_adapter_test_085
  * @tc.desc: BluetoothClassicAdapterTest:StartBtScanModeTimer
  * @tc.type: FUNC
