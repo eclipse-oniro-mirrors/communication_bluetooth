@@ -101,7 +101,7 @@ HWTEST_F(CoverArtTest, CoverArt_GetImageProperties_001, TestSize.Level1)
 /*
  * @tc.number: CoverArt_CoverArt_001
  * @tc.name: CoverArt
- * @tc.desc: Test the cover art is always scaled to SIZE * SIZE pixels
+ * @tc.desc: CoverArt
  */
 HWTEST_F(CoverArtTest, CoverArt_CoverArt_001, TestSize.Level1)
 {
