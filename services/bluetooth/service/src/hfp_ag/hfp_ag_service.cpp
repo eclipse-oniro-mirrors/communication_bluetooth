@@ -641,14 +641,6 @@ void HfpAgService::CheckAndResumeSco(int numActive, int numHeld, int callState)
         return;
     }
 
-    uint8_t a2dpState = static_cast<uint8_t>(A2DP_STATUS_ENABLE);
-    uint8_t hfpState = static_cast<uint8_t>(HFP_STATUS_ENABLE);
-    if (!BluetoothAudioManager::GetInstance().GetProfileStatus(activeAddr_, a2dpState, hfpState) ||
-        hfpState > static_cast<uint8_t>(HFP_STATUS_ENABLE)) {
-        HILOGE("hfp is disabled, no need resume sco");
-        SetResumeDevice(NULL_ADDRESS);
-        return;
-    }
     std::string resumeDevice = GetResumeDevice();
     if (resumeDevice != NULL_ADDRESS && resumeDevice == activeAddr_) {
         HILOGI("need resume sco, notify SCO connect");
