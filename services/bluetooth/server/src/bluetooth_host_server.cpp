@@ -1850,6 +1850,21 @@ bool BluetoothHostServer::IsDevicePaired(const bluetooth::RawAddress &device) co
     return std::find(pairedAddrs.begin(), pairedAddrs.end(), device) != pairedAddrs.end();
 }
 
+int32_t BluetoothHostServer::CheckRemovePairPermission(bool isSystemHap) const
+{
+    if (isSystemHap) {
+        return BT_NO_ERROR;
+    }
+    bool btEnabled = IsBtEnabled();
+    TargetApiVersion targetVersion {};
+    if (btEnabled && !PermissionManager::GetCallingTargetApiVersion(targetVersion)) {
+        HILOGE("failed to get target API version, callingName(%{public}s)",
+            PermissionManager::GetCallingName().c_str());
+        return BT_ERR_SYSTEM_PERMISSION_FAILED;
+    }
+    return CheckRemovePairPermission(isSystemHap, btEnabled, targetVersion);
+}
+
 int32_t BluetoothHostServer::CheckRemovePairPermission(
     bool isSystemHap, bool btEnabled, const TargetApiVersion &targetVersion) const
 {
@@ -1947,14 +1962,7 @@ int32_t BluetoothHostServer::RemovePair(int32_t transport, const sptr<BluetoothR
     }
     HILOGI("addr:%{public}s, transport:%{public}d", GET_ENCRYPT_ADDR(*device), transport);
     bool isSystemHap = PermissionManager::IsSystemHap();
-    bool btEnabled = IsBtEnabled();
-    TargetApiVersion targetVersion {};
-    if (!isSystemHap && btEnabled && !PermissionManager::GetCallingTargetApiVersion(targetVersion)) {
-        HILOGE("failed to get target API version, callingName(%{public}s)",
-            PermissionManager::GetCallingName().c_str());
-        return BT_ERR_SYSTEM_PERMISSION_FAILED;
-    }
-    int32_t permissionRet = CheckRemovePairPermission(isSystemHap, btEnabled, targetVersion);
+    int32_t permissionRet = CheckRemovePairPermission(isSystemHap);
     if (permissionRet != BT_NO_ERROR) {
         return permissionRet;
     }
