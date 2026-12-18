@@ -184,19 +184,12 @@ void CoverArt::GetImageData(const std::shared_ptr<Media::PixelMap> image, std::v
 std::shared_ptr<BipImageProperties> CoverArt::GetImageProperties()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    CHECK_AND_RETURN_LOG_RET(image_ != nullptr, nullptr, "image is null");
     std::shared_ptr<BipImageProperties> bipImageProperties = std::make_shared<BipImageProperties>();
     CHECK_AND_RETURN_LOG_RET(bipImageProperties, nullptr, "bip image properties is null");
     std::shared_ptr<BipEncoding> encoding = std::make_shared<BipEncoding>("JPEG");
-    // Declare the size of the image that GetImage() actually returns.
-    Media::ImageInfo imageInfo;
-    image_->GetImageInfo(imageInfo);
-    int32_t width = static_cast<int32_t>(imageInfo.size.width);
-    int32_t height = static_cast<int32_t>(imageInfo.size.height);
-    CHECK_AND_RETURN_LOG_RET(width > 0 && height > 0, nullptr, "invalid image size");
     Media::InitializationOptions options;
-    options.size.width = width;
-    options.size.height = height;
+    options.size.width = IMAGE_SIZE;
+    options.size.height = IMAGE_SIZE;
     std::shared_ptr<Media::PixelMap> pixel = Media::PixelMap::Create(options); // Create an empty pixelmap.
     CHECK_AND_RETURN_LOG_RET(pixel, bipImageProperties, "pixel is null");
 
