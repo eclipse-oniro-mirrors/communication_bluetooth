@@ -76,27 +76,26 @@ std::shared_ptr<Media::PixelMap> CoverArt::GetImage()
     return image_;
 }
 
-// The descriptor is valid only when it asks for the JPEG image with exactly the size of the stored
-// image, so that the returned data keeps consistent with the size declared by GetImageProperties().
-static bool IsDescriptorValid(const std::shared_ptr<BipImageDescriptor> &descriptor,
-    const std::shared_ptr<Media::PixelMap> &image)
+static bool IsDescriptorValid(std::shared_ptr<BipImageDescriptor> &descriptor)
 {
-    if (descriptor == nullptr || image == nullptr) {
-        return false;
-    }
     std::shared_ptr<BipEncoding> encoding = descriptor->GetEncoding();
     std::shared_ptr<Media::PixelMap> pixel = descriptor->GetPixel();
     if (encoding == nullptr || pixel == nullptr) {
         return false;
     }
-    return encoding->GetEncodingStr().compare("JPEG") == 0 &&
-        pixel->GetWidth() == image->GetWidth() && pixel->GetHeight() == image->GetHeight();
+    std::string encodingStr = encoding->GetEncodingStr();
+    if (encodingStr.compare("JPEG") == 0 && pixel->GetWidth() == IMAGE_SIZE && pixel->GetHeight() == IMAGE_SIZE) {
+        return true;
+    }
+    return false;
 }
 
 std::shared_ptr<Media::PixelMap> CoverArt::GetImage(std::shared_ptr<BipImageDescriptor> &descriptor)
 {
+    if (descriptor == nullptr || !IsDescriptorValid(descriptor)) {
+        return nullptr;
+    }
     std::lock_guard<std::mutex> lock(mutex_);
-    CHECK_AND_RETURN_LOG_RET(IsDescriptorValid(descriptor, image_), nullptr, "descriptor is invalid");
     return image_;
 }
 
