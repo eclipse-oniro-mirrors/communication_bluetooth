@@ -14,6 +14,8 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 #include "bluetooth_access_token_mock.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_hfp_ag.h"
@@ -26,6 +28,8 @@
 #include "bluetooth_remote_device.h"
 #include "raw_address.h"
 #include "bluetooth_profile_manager.h"
+
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
 
 using namespace testing;
 using namespace testing::ext;
@@ -72,7 +76,7 @@ public:
 void HandsFreeAudioGatewayTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
 
     bool isBrEnable = host_->IsBrEnabled();
@@ -658,7 +662,7 @@ HWTEST_F(HandsFreeAudioGatewayTest, HandsFreeAudioGateway_UnitTest_DisableBt_001
     int btState = host_->GetBtState();
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
-        sleep(TIME);
+        std::this_thread::sleep_for(WAIT_100MS);
     }
     profile_ = HandsFreeAudioGateway::GetProfile();
     std::vector<BluetoothRemoteDevice> devices;
@@ -682,7 +686,7 @@ HWTEST_F(HandsFreeAudioGatewayTest, HandsFreeAudioGateway_UnitTest_DisableBt_001
     EXPECT_EQ(profile_->GetConnectStrategy(device, strategy), BT_ERR_INVALID_STATE);
     EXPECT_EQ(strategy, static_cast<int>(BTStrategyType::CONNECTION_UNKNOWN));
     host_->EnableBle();
-    sleep(TIME);
+    std::this_thread::sleep_for(WAIT_100MS);
     HILOGI("HandsFreeAudioGateway_UnitTest_DisableBt_001 end");
 }
 }  // namespace Bluetooth

@@ -60,7 +60,6 @@ public:
     }
     void SetUp()
     {
-        sleep(TIME);
     }
     void TearDown()
     {}

@@ -56,7 +56,6 @@ public:
     }
     void TearDown()
     {
-        sleep(1);
     }
 public:
     std::string address_ = "00:11:22:33:44:55";

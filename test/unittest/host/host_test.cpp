@@ -31,6 +31,9 @@
 #include "bluetooth_profile_manager.h"
 #include "bluetooth_no_destructor.h"
 
+constexpr unsigned int SLEEP_1S = 1;
+constexpr auto WAIT_1S = std::chrono::seconds(1);
+
 using namespace testing::ext;
 
 namespace OHOS {
@@ -243,7 +246,7 @@ public:
 void HostTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
     hostObject = BluetoothProfileManager::GetInstance().GetProfileRemote("HostObject");
 
@@ -491,7 +494,7 @@ HWTEST_F(HostTest, Host_ModuleTest_GenerateLocalOobData_00100, TestSize.Level1)
     int transport = 0; // BT_TRANSPORT_BREDR
     auto callback = std::make_shared<BluetoothOobCallback>();
     int ret = host_->GenerateLocalOobData(transport, callback);
-    sleep(1);
+    sleep(SLEEP_1S);
     EXPECT_EQ(ret, BT_NO_ERROR);
     std::shared_ptr<TestBluetoothOobCallback> oobCallback = std::make_shared<TestBluetoothOobCallback>();
     OobData oobData;
@@ -574,7 +577,7 @@ HWTEST_F(HostTest, Host_ModuleTest_GetBtScanMode_00100, TestSize.Level1)
 {
     HILOGI("Host_ModuleTest_GetBtScanMode_00100 start");
 
-    sleep(1);
+    sleep(SLEEP_1S);
     host_ = &BluetoothHost::GetDefaultHost();
     int scanmode = 0;
     EXPECT_EQ(host_->GetBtScanMode(scanmode), BT_NO_ERROR);
@@ -623,7 +626,7 @@ HWTEST_F(HostTest, Host_ModuleTest_StartBtDiscovery_00100, TestSize.Level1)
 
     host_ = &BluetoothHost::GetDefaultHost();
     EXPECT_EQ(host_->StartBtDiscovery(), BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(WAIT_1S);
     bool isDiscovering = false;
     EXPECT_EQ(host_->IsBtDiscovering(isDiscovering, BTTransport::ADAPTER_BREDR), BT_NO_ERROR);
     HILOGI("Host_ModuleTest_StartBtDiscovery_00100 end");
@@ -641,7 +644,7 @@ HWTEST_F(HostTest, Host_ModuleTest_CancelBtDiscovery_00100, TestSize.Level1)
 
     host_ = &BluetoothHost::GetDefaultHost();
     EXPECT_EQ(host_->CancelBtDiscovery(), BT_NO_ERROR);
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::this_thread::sleep_for(WAIT_1S);
 
     HILOGI("Host_ModuleTest_CancelBtDiscovery_00100 end");
 }
@@ -906,7 +909,7 @@ HWTEST_F(HostTest, Host_ModuleTest_GetLocalName_00300, TestSize.Level1)
     std::string localName = "localName";
     std::string name;
     host_->SetLocalName(localName);
-    sleep(1);
+    sleep(SLEEP_1S);
     EXPECT_EQ(host_->GetLocalName(name), BT_NO_ERROR);
 
     HILOGI("Host_ModuleTest_GetLocalName_00300 end");
@@ -1059,7 +1062,7 @@ HWTEST_F(HostTest, Host_ModuleTest_OnPairRequestedInner_00100, TestSize.Level1)
     MessageParcel reply;
     EXPECT_EQ(BluetoothHostObserverStub::OnPairRequestedInner(&bluetoothHostObserverStubTest,
         data, reply), 1);
-    sleep(1);
+    sleep(SLEEP_1S);
     HILOGI("Host_ModuleTest_OnPairRequestedInner_00100 end");
 }
 
@@ -1076,7 +1079,7 @@ HWTEST_F(HostTest, Host_ModuleTest_OnPairConfirmedInner_00100, TestSize.Level1)
     MessageParcel reply;
     EXPECT_EQ(bluetoothHostObserverStubTest.OnPairConfirmedInner(&bluetoothHostObserverStubTest,
         data, reply), 1);
-    sleep(1);
+    sleep(SLEEP_1S);
     HILOGI("Host_ModuleTest_OnPairConfirmedInner_00100 end");
 }
 

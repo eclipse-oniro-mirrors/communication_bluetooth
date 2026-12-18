@@ -22,7 +22,15 @@
 #include "bluetooth_log.h"
 #include "bluetooth_connection_manager.h"
 #include "profile_service_manager.h"
+#include "adapter_config.h"
+#include "class_creator.h"
+#include "classic_adapter.h"
 #include "btcommon/timer_manager.h"
+
+#include <chrono>
+#include <thread>
+
+constexpr int RESET_WAIT_MARGIN_US = 500 * 1000;
 
 using namespace testing;
 using namespace testing::ext;
@@ -30,6 +38,11 @@ using namespace OHOS::Bluetooth;
 
 namespace OHOS {
 namespace bluetooth {
+
+static void *ClassicAdapterCreate(void)
+{
+    return new ClassicAdapter();
+}
 static BluetoothHost *host_;
 constexpr int TIME = 2;
 constexpr int RESET_NO_REFUSE_LINK_TIMEOUT_500MS = 500 * 1000;
@@ -218,7 +231,9 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_002, TestSize.L
     // no refuse flag will be reset after 500ms, and will be controlled
     connectionManager->SetConnectionPriority(
         address, Bluetooth::BtLinkPriority::BT_LINK_PRIORITY_NO_REFUSE_FREQUENT_CONNECT);
-    usleep(RESET_NO_REFUSE_LINK_TIMEOUT_500MS + 1);
+    // The no-refuse flag is cleared by a 500 ms timer callback on the timer thread; leave a
+    // margin so the callback has run before the flag is probed under load.
+    std::this_thread::sleep_for(std::chrono::microseconds(RESET_NO_REFUSE_LINK_TIMEOUT_500MS + RESET_WAIT_MARGIN_US));
     currentTime = 324;
     result = connectionManager->ShouldRefuseSocketConnectTooFrequently(tokenId, currentTime, address);
     EXPECT_EQ(result, true);
@@ -434,7 +449,11 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_012, TestSize.L
     auto connectionManager = BluetoothConnectionManager::GetInstance();
     connectionManager->AddAclLinks("33:11:55:55:66:22", 0, "");
     connectionManager->AddAclLinks("33:11:55:55:66:22", 1, "");
-    IAdapterManager::GetInstance()->Start();
+    // Create the in-process classic adapter directly instead of starting the whole in-process
+    // service: Start() subscribes telephony/audio system-ability listeners whose late callbacks
+    // can run against torn-down singletons and crash the process at exit.
+    AdapterConfig::GetInstance()->Load();
+    ClassFactory::RegisterClass("ClassicAdapter", ClassicAdapterCreate);
     AdapterManager::GetInstance()->CreateAdapters();
     connectionManager->RemoveAllAclLinks();
     EXPECT_TRUE(connectionManager->bleLinks_.Empty());

@@ -153,7 +153,6 @@ public:
     }
     void TearDown()
     {
-        sleep(1);
         // delete HfpAgService
         delete hfpAgService_;
         hfpAgService_ = nullptr;
@@ -2042,14 +2041,14 @@ HWTEST_F(HfpAgServiceTest, Hfp_Ag_Service_StopVirtualCallSco_00102, TestSize.Lev
 {
     HILOGI("Hfp_Ag_Service_StopVirtualCallSco_00102 start");
     hfpAgService_->isVirtualCallStarted_ = true;
-    std::string active_addr = "00:00:00:00:00:00";
-    hfpAgService_->activeAddr_ = active_addr;
-    std::string deActive_addr = "10:00:00:00:00:00";
+    std::string activeAddr = "00:00:00:00:00:00";
+    hfpAgService_->activeAddr_ = activeAddr;
+    std::string deActiveAddr = "10:00:00:00:00:00";
     BluetoothStateManager::GetInstance()->SetRemoteDeviceHfpAgState(
-        deActive_addr, static_cast<int>(HFP_AG_STATE_CONNECTED));
+        deActiveAddr, static_cast<int>(HFP_AG_STATE_CONNECTED));
     int32_t stopScoRes = hfpAgService_->StopVirtualCallSco();
     EXPECT_EQ(stopScoRes, Bluetooth::BT_NO_ERROR);
-    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(deActive_addr);
+    BluetoothStateManager::GetInstance()->EraseRemoteDeviceHfpAgState(deActiveAddr);
     HILOGI("Hfp_Ag_Service_StopVirtualCallSco_00102 end");
 }
 

@@ -99,6 +99,10 @@ ohos_unittest("btfw_utils_unit_test") {
 
 ohos_unittest("btfw_permission_manager_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [
     "permission_manager_test.cpp",

@@ -14,6 +14,11 @@
  */
 
 #include <gtest/gtest.h>
+#include <chrono>
+#include <thread>
+#include <future>
+#include <memory>
+#include "thread_util.h"
 #include <cstring>
 #include "adapter_state_machine.h"
 #include "power_device.h"
@@ -33,16 +38,25 @@ namespace OHOS {
 namespace bluetooth {
 static BluetoothHost *host_;
 constexpr int TIME = 2;
+// Drain the BLE thread so pending adapter tasks finish before states are destroyed.
+constexpr auto BLE_THREAD_WAIT = std::chrono::seconds(2);
+static void WaitBleThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInBleThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(BLE_THREAD_WAIT), std::future_status::ready);
+}
 AdapterStateMachine stateMachine;
 
-static std::unique_ptr<BleAdapter> adapter;
+static std::unique_ptr<BleAdapter> g_adapter;
 
 class AdapterStateMachineTest : public testing::Test {
 public:
     static void SetUpTestCase()
     {
         HILOGI("SetUpTestCase start");
-        adapter = std::make_unique<BleAdapter>();
+        g_adapter = std::make_unique<BleAdapter>();
         host_ = &BluetoothHost::GetDefaultHost();
 
         bool isBleEnable = host_->IsBleEnabled();
@@ -59,20 +73,20 @@ public:
     }
     static void TearDownTestCase()
     {
-        adapter.reset();
+        g_adapter.reset();
         host_ = nullptr;
         utility::CloseAllTimer();
     }
     void SetUp()
     {
-        pAdapterTurnOffState = std::make_unique<AdapterTurnOffState>(stateMachine, adapter->GetContext());
-        pAdapterTurningOnState = std::make_unique<AdapterTurningOnState>(stateMachine, adapter->GetContext());
-        pAdapterTurnOnState = std::make_unique<AdapterTurnOnState>(stateMachine, adapter->GetContext());
-        pAdapterTurningOffState = std::make_unique<AdapterTurningOffState>(stateMachine, adapter->GetContext());
+        pAdapterTurnOffState = std::make_unique<AdapterTurnOffState>(stateMachine, g_adapter->GetContext());
+        pAdapterTurningOnState = std::make_unique<AdapterTurningOnState>(stateMachine, g_adapter->GetContext());
+        pAdapterTurnOnState = std::make_unique<AdapterTurnOnState>(stateMachine, g_adapter->GetContext());
+        pAdapterTurningOffState = std::make_unique<AdapterTurningOffState>(stateMachine, g_adapter->GetContext());
     }
     void TearDown()
     {
-        sleep(TIME);
+        WaitBleThreadIdle();
         pAdapterTurnOffState.reset();
         pAdapterTurningOnState.reset();
         pAdapterTurnOnState.reset();
@@ -200,7 +214,7 @@ HWTEST_F(AdapterStateMachineTest, PWState_MachineTest_Dispatch_00500, TestSize.L
     EXPECT_FALSE(pAdapterTurningOffState->Dispatch(msg_adapter_disable_cmp));
     EXPECT_TRUE(pAdapterTurningOffState->Dispatch(msg_stack_disable_cmp));
 
-    sleep(TIME);
+    WaitBleThreadIdle();
     HILOGI("PWState_MachineTest_Dispatch_00500 end");
 }
 

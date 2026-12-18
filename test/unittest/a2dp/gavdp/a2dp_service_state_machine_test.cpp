@@ -14,6 +14,9 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <future>
+#include <memory>
+#include "thread_util.h"
 #include "adapter_config.h"
 #include "a2dp_service.h"
 #include "a2dp_src/a2dp_src_service.h"
@@ -75,7 +78,15 @@ void *A2dpSrcServiceCreate(void)
 }
 
 constexpr int TIME = 4;
-constexpr int TIME_2 = 2;
+// Drain the A2dp thread so pending tasks finish before the fixture is torn down.
+constexpr auto A2DP_THREAD_WAIT = std::chrono::seconds(2);
+static void WaitA2dpThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInA2dpThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(A2DP_THREAD_WAIT), std::future_status::ready);
+}
 static BluetoothHost *host_;
 A2dpStateManager stateMachine;
 
@@ -161,7 +172,7 @@ void A2dpServStateMachineTest::TearDown(void)
     // delete A2dpSrcService
     A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
     delete a2dpService;
-    sleep(TIME_2);
+    WaitA2dpThreadIdle();
     HILOGI("TearDown end");
 }
 
@@ -552,7 +563,7 @@ HWTEST_F(A2dpServStateMachineTest, A2dpServStateMachineTest_UnitTest_A2dpDisconn
     }
     EXPECT_TRUE(disconnected != NULL);
     HILOGI("A2dpServStateMachineTest_UnitTest_A2dpDisconnectedEntry_001 end");
-    sleep(TIME);
+    WaitA2dpThreadIdle();
 }
 
 HWTEST_F(A2dpServStateMachineTest, A2dpServStateMachineTest_UnitTest_A2dpDisconnectedEntry_002, TestSize.Level1)
@@ -580,7 +591,7 @@ HWTEST_F(A2dpServStateMachineTest, A2dpServStateMachineTest_UnitTest_A2dpDisconn
     }
     EXPECT_TRUE(disconnected != NULL);
     HILOGI("A2dpServStateMachineTest_UnitTest_A2dpDisconnectedEntry_002 end");
-    sleep(TIME);
+    WaitA2dpThreadIdle();
 }
 }  // namespace Bluetooth
 }  // namespace OHOS

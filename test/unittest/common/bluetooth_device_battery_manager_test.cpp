@@ -24,12 +24,47 @@
 #include "remote_device_properties.h"
 #include "thread_util.h"
 
+// bt_vendor.h declares vendor entry points with C linkage returning C++ types; the product libs
+// suppress the matching clang warning, so do the same locally for this test-only probe.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wreturn-type-c-linkage"
+#include "bt_vendor.h"
+#include "vendor_interface.h"
+#pragma clang diagnostic pop
+
 #include "profile_service_manager.h"
 using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS {
 namespace bluetooth {
+
+// The vendor AT command names normally come from libbt_vendor_service.z.so, which is optional in a
+// unit-test setup. Provide the default table here so the vendor-command cases run and assert the
+// real parsing behavior on every image instead of being skipped.
+std::string VendorInterface::GetVendorCommandType(VendorCommandType type)
+{
+    switch (type) {
+        case VendorCommandType::VENDOR_BATTERY:
+            return "+VENDORBATTERY";
+        case VendorCommandType::UPDATE_VENDOR_BATTERY:
+            return "+UPDATEVENDORBATTERY";
+        case VendorCommandType::CLOSE_VENDOR_BATTERY:
+            return "+CLOSEVENDORBATTERY";
+        case VendorCommandType::VENDOR_BATTERY_QUERY:
+            return "+VENDORBATTERY=?";
+        case VendorCommandType::VENDOR_BATTERY_OK:
+            return "+VENDORBATTERY=OK";
+        case VendorCommandType::X_VENDOR_SF:
+            return "+XVENDORSF";
+        case VendorCommandType::XS_VENDOR_F:
+            return "+XSVENDORF";
+        case VendorCommandType::VENDOR:
+            return "VENDOR";
+        default:
+            return "";
+    }
+}
 
 class BluetoothDeviceBatteryManagerTest : public testing::Test {
 public:
@@ -62,6 +97,12 @@ public:
     std::string addr2_ = "11:22:33:33:22:11";
     std::string addr3_ = "01:11:22:33:44:55";
 };
+
+static void ExpectBatteryState(int32_t level, const std::string &device)
+{
+    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, level);
+    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, device);
+}
 
 /**
  * @tc.name: bluetooth_device_battery_manager_test_001
@@ -665,55 +706,45 @@ HWTEST_F(BluetoothDeviceBatteryManagerTest, bluetooth_device_battery_manager_tes
     BluetoothDeviceBatteryManager::GetInstance()->ProcessAclStateChanged(
         addr1_, CONNECTION_STATE_CONNECTED);
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHfpConnected(addr1_);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, -1);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, "");
+    ExpectBatteryState(-1, "");
     BluetoothDeviceBatteryManager::GetInstance()->ProcessAclStateChanged(
         addr2_, CONNECTION_STATE_CONNECTED);
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHwBatteryCommond(
         addr2_, "+VENDORBATTERY=6,2,100,3,0,4,100,5,0,6,100,7,0", BATTERY_OBTAIN_TYPE_ECHO);
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHfpConnected(addr2_);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr2_);
+    ExpectBatteryState(100, addr2_);
 
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHwBatteryCommond(
         addr1_, "+VENDORBATTERY=6,2,90,3,0,4,100,5,0,6,100,7,0", BATTERY_OBTAIN_TYPE_ECHO);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr2_);
+    ExpectBatteryState(100, addr2_);
 
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHwBatteryCommond(
         addr1_, "+UPDATEVENDORBATTERY=6,2,80,3,0,4,100,5,0,6,100,7,0", BATTERY_OBTAIN_TYPE_ECHO);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr2_);
+    ExpectBatteryState(100, addr2_);
 
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHfpDisconnected(addr1_);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr2_);
+    ExpectBatteryState(100, addr2_);
 
     EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->ProcessHwBatteryCommond(
         addr1_, "+VENDORBATTERY=6,2,100,3,0,4,100,5,0,6,100,7,0", BATTERY_OBTAIN_TYPE_AT), true);
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHfpConnected(addr1_);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr2_);
+    ExpectBatteryState(100, addr2_);
 
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHfpDisconnected(addr2_);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr1_);
+    ExpectBatteryState(100, addr1_);
 
     EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->ProcessHwBatteryCommond(
         addr2_, "+VENDORBATTERY=6,2,100,3,0,4,100,5,0,6,100,7,0", BATTERY_OBTAIN_TYPE_AT), true);
     BluetoothDeviceBatteryManager::GetInstance()->ProcessHfpConnected(addr2_);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr2_);
+    ExpectBatteryState(100, addr2_);
 
     BluetoothDeviceBatteryManager::GetInstance()->ProcessAclStateChanged(
         addr2_, CONNECTION_STATE_DISCONNECTED);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, 100);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, addr1_);
+    ExpectBatteryState(100, addr1_);
 
     BluetoothDeviceBatteryManager::GetInstance()->ProcessAclStateChanged(
         addr1_, CONNECTION_STATE_DISCONNECTED);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->reportBatteryLevel_, -1);
-    EXPECT_EQ(BluetoothDeviceBatteryManager::GetInstance()->currentBatteryDevice_, "");
+    ExpectBatteryState(-1, "");
     HILOGI("bluetooth_device_battery_manager_test_021 end");
 }
 
