@@ -28,10 +28,14 @@ namespace OHOS {
 namespace bluetooth {
 constexpr uint8_t IMAGE_SUCCESS = 0;
 constexpr int32_t IMAGE_SIZE = 200;
-// Max size of the JPEG data packed (200 KB). It limits the encoded data instead of the pixel size.
+// Max size of the JPEG data packed (200 KB). It limits the encoded data.
+// Under extreme noise and high encoding quality, the JPEG data may approach or exceed 4 bytes per pixel.
+// 5 bytes/pixel is an upper-bound capacity estimate (200 * 200 * 5 = 200,000 bytes ~= 195 KB),
+// which covers extreme 200 * 200 JPEGs.
 constexpr int32_t MAX_ENCODED_SIZE = 200 * 1024;
 
-// Scale the image to IMAGE_SIZE * IMAGE_SIZE pixels.
+// AVRCP 1.6: The AVRCP thumbnail description is specified as: Pixel size: 200 * 200.
+// A non-square input image is stretched directly to a 200 * 200 square.
 static bool ScaleToImageSize(std::shared_ptr<Media::PixelMap> &image)
 {
     Media::ImageInfo imageInfo;
