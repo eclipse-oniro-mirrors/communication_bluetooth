@@ -206,12 +206,15 @@ public:
     /**
      * @brief Remove pair.
      *
+     * @param transport transport
      * @param device Remote device address.
+     * @param callingName Name of the calling process.
      * @return Returns <b>true</b> if the operation is successful;
      *         returns <b>false</b> if the operation fails.
      * @since 6
      */
-    virtual bool RemovePair(int32_t transport, const RawAddress &device) = 0;
+    virtual bool RemovePair(int32_t transport, const RawAddress &device,
+        const std::string &callingName) = 0;
 
     /**
      * @brief Remove all pairs.

@@ -461,9 +461,23 @@ HWTEST_F(ClassicAdapterTest, classic_adapter_test_010, TestSize.Level1)
 {
     HILOGI("classic_adapter_test_010 enter");
     RawAddress realAddr1 = RawAddress("00:11:22:33:44:55");
-    EXPECT_FALSE(classicAdapter->RemovePair(BTTransport::ADAPTER_BREDR, realAddr1));
-    EXPECT_FALSE(classicAdapter->RemovePair(BTTransport::ADAPTER_BLE, realAddr1));
+    EXPECT_FALSE(classicAdapter->RemovePair(BTTransport::ADAPTER_BREDR, realAddr1, ""));
+    EXPECT_FALSE(classicAdapter->RemovePair(BTTransport::ADAPTER_BLE, realAddr1, ""));
     HILOGI("classic_adapter_test_010 end");
+}
+
+/**
+ * @tc.name: classic_adapter_remove_pair_with_calling_name_001
+ * @tc.desc: ClassicAdapterTest:RemovePair with callingName
+ * @tc.type: FUNC
+ */
+HWTEST_F(ClassicAdapterTest, classic_adapter_remove_pair_with_calling_name_001, TestSize.Level1)
+{
+    HILOGI("classic_adapter_remove_pair_with_calling_name_001 enter");
+    RawAddress realAddr1 = RawAddress("00:11:22:33:44:55");
+    EXPECT_FALSE(classicAdapter->RemovePair(BTTransport::ADAPTER_BREDR, realAddr1, "com.example.app"));
+    EXPECT_FALSE(classicAdapter->RemovePair(BTTransport::ADAPTER_BLE, realAddr1, ""));
+    HILOGI("classic_adapter_remove_pair_with_calling_name_001 end");
 }
 
 /**

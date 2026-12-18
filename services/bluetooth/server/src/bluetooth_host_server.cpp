@@ -1922,7 +1922,7 @@ int32_t BluetoothHostServer::RemovePairForThirdParty(int32_t transport,
         }
     } sessionGuard;
     (void)sessionGuard;
-    bool removed = classicService->RemovePair(transport, realAddr);
+    bool removed = classicService->RemovePair(transport, realAddr, PermissionManager::GetCallingName());
     if (!removed && !IsDevicePaired(realAddr)) {
         return BT_ERR_UNPAIRED_DEVICE;
     }
@@ -1937,7 +1937,7 @@ int32_t BluetoothHostServer::RemovePairForSystem(int32_t transport,
     const bluetooth::RawAddress &realAddr,
     const std::shared_ptr<bluetooth::IAdapterClassic> &classicService)
 {
-    if (!classicService->RemovePair(transport, realAddr)) {
+    if (!classicService->RemovePair(transport, realAddr, PermissionManager::GetCallingName())) {
         return BT_ERR_INTERNAL_ERROR;
     }
     WriteRemovePairEvent(realAddr);
@@ -2145,6 +2145,7 @@ int32_t BluetoothHostServer::StartPair(int32_t transport, const BluetoothRawAddr
     std::string pkgName = PermissionManager::GetCallingName();
     CarKey::CarKeyProcessLogReport(CarKey::START_PAIR_LOG, realAddr.GetAddress(), pkgName);
     if (classicService->StartPair(transport, realAddr, oobData)) {
+        BtChrEventWriteStr(CHR_BT_PAIR_EXCEPTION, realAddr.GetAddress(), "BONDCONAPP", pkgName);
         uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
         std::lock_guard<std::mutex> lock(pimpl->pairRecordMutex_);
         pimpl->pairRecord_ = {GetNowTimestamp(), GetPairedAppIdentifier(tokenId), pkgName, true};
@@ -2169,6 +2170,7 @@ int32_t BluetoothHostServer::StartCrediblePair(int32_t transport, const std::str
     CHECK_AND_RETURN_LOG_RET(classicService != nullptr, BT_ERR_OBJECT_NULL, "transport invalid!");
     CarKey::CarKeyProcessLogReport(CarKey::START_CREDIBLE_PAIR_LOG, realAddr.GetAddress(), pkgName);
     if (classicService->StartCrediblePair(transport, realAddr)) {
+        BtChrEventWriteStr(CHR_BT_PAIR_EXCEPTION, realAddr.GetAddress(), "BONDCONAPP", pkgName);
         uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
         std::lock_guard<std::mutex> lock(pimpl->pairRecordMutex_);
         pimpl->pairingInitiatorMap_.EnsureInsert(realAddr.GetAddress(),
@@ -2201,13 +2203,15 @@ int32_t BluetoothHostServer::CancelPairing(int32_t transport, const std::string 
         HILOGE("failed, device is not in the pairing state, pairState: %{public}d", pairState);
         return BT_ERR_DEVICE_NOT_PAIRING;
     }
+    std::string callingName = PermissionManager::GetCallingName();
     int32_t checkRet = CheckPairingInitiator(realAddr.GetAddress(), PermissionManager::IsSystemHap(),
-        GetPairedAppIdentifier(IPCSkeleton::GetCallingTokenID()), PermissionManager::GetCallingName());
+        GetPairedAppIdentifier(IPCSkeleton::GetCallingTokenID()), callingName);
     CHECK_AND_RETURN_LOG_RET(checkRet == BT_NO_ERROR, checkRet, "pairing initiator check failed!");
     if (!classicService->CancelPairing(realAddr)) {
         HILOGE("failed, cancel pairing failed in adapter!");
         return BT_ERR_INTERNAL_ERROR;
     }
+    BtChrEventWriteStr(CHR_BT_PAIR_EXCEPTION, realAddr.GetAddress(), "CANCELBONDAPP", callingName);
     return BT_NO_ERROR;
 }
 
