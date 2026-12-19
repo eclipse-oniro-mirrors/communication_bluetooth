@@ -95,7 +95,10 @@ ohos_unittest("btfw_avrcp_tg_unit_test") {
 ohos_unittest("btfw_avrcp_ct_unit_test") {
   module_out_path = module_output_path
 
-  sources = [ "avrcp_ct_test.cpp" ]
+  sources = [
+    "avrcp_ct_test.cpp",
+    "avrcp_parcel_cov_test.cpp",
+  ]
 
   configs = [ ":module_private_config" ]
   configs += [ "${bluetooth_unittest_utils_path}:unittest_utils_config" ]

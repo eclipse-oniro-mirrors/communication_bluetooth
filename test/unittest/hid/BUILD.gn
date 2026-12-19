@@ -69,7 +69,10 @@ if (bluetooth_hid_host_feature) {
   module_output_path = "bluetooth/bluetooth"
   ohos_unittest("btfw_hid_unit_test") {
     module_out_path = module_output_path
-    sources = [ "hid_host_test.cpp" ]
+    sources = [
+      "hid_host_test.cpp",
+      "hid_parcel_cov_test.cpp",
+    ]
 
     configs = [ ":module_private_config" ]
     configs += [ "${bluetooth_unittest_utils_path}:unittest_utils_config" ]

@@ -151,7 +151,10 @@ ohos_unittest("btfw_hfp_hf_unit_test") {
 ohos_unittest("btfw_hfp_hf_parcel_unit_test") {
   module_out_path = module_output_path
 
-  sources = [ "hfp_hf_parcel_test.cpp" ]
+  sources = [
+    "hfp_hf_parcel_test.cpp",
+    "hfp_hf_parcel_cov_test.cpp",
+  ]
 
   configs = [
     ":module_private_config",
