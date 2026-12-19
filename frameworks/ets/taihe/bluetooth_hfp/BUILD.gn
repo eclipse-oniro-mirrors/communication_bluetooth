@@ -33,6 +33,7 @@ taihe_generated_file_path_hfp = "$taihe_file_path/out/$subsystem_name/$part_name
 
 ohos_taihe("run_taihe") {
   taihe_generated_file_path = "${taihe_generated_file_path_hfp}"
+  use_ats = true
   deps = [ ":bluetooth_hfp_taihe" ]
   outputs = [
     "$taihe_generated_file_path/src/ohos.bluetooth.hfp.ani.cpp",
@@ -104,7 +105,7 @@ taihe_shared_library("bluetoothHfp_taihe_native") {
 
 generate_static_abc("bluetoothHfp_abc") {
   base_url = "${taihe_generated_file_path_hfp}"
-  files = [ "${taihe_generated_file_path_hfp}/@ohos.bluetooth.hfp.ets" ]
+  files = [ "${taihe_generated_file_path_hfp}/@ohos.bluetooth.hfp.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/bluetoothHfp_abc.abc"
   dependencies = [ ":run_taihe" ]

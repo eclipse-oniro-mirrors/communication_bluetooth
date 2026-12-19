@@ -19,7 +19,7 @@ static { loadLibraryWithPermissionCheck("bluetoothOpp_taihe_native.z", "@ohos.bl
 """)
 from ohos.bluetooth.baseProfile use BaseProfile;
 from ohos.bluetooth.constant use AccessAuthorization;
-@!sts_inject_into_module("import {baseProfile} from './@ohos.bluetooth.baseProfile';")
+@!sts_inject_into_module("import {baseProfile} from './@ohos.bluetooth.baseProfile.ats';")
 
 function CreateOppServerProfile(): OppServerProfile;
 interface OppServerProfile : BaseProfile {
