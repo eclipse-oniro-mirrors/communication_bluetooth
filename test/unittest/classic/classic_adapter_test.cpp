@@ -1565,6 +1565,11 @@ HWTEST_F(ClassicAdapterTest, classic_adapter_test_ConnectProfiles_001, TestSize.
     classicAdapter->hidHostService_ = mockHidHost.get();
     classicAdapter->hearingAidService_ = mockHearingAid.get();
     classicAdapter->panService_ = mockPan.get();
+    EXPECT_CALL(*mockHfpAg, Connect(_)).Times(0);
+    EXPECT_CALL(*mockA2dpSrc, Connect(_)).Times(0);
+    EXPECT_CALL(*mockHidHost, Connect(_)).Times(0);
+    EXPECT_CALL(*mockHearingAid, Connect(_)).Times(0);
+    EXPECT_CALL(*mockPan, Connect(_)).Times(0);
     int32_t count = 0;
     remoteDevice->SetDeviceUuids(allUuids);
     classicAdapter->ConnectClassicProfiles(device, false, count);

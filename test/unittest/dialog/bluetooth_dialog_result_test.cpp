@@ -226,12 +226,16 @@ HWTEST_F(DialogResultTest, dialog_result_010, TestSize.Level1)
 {
     HILOGI("dialog_result_010 enter");
     std::shared_ptr<DialogResult> result = g_dialogResult;
+    result->IsDialogResultReceived(false);
+    result->SetDialogResult(false);
     result->NotifyCancelPairDialogResult(static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR), true);
     auto start = std::chrono::steady_clock::now();
     result->WaitCancelPairDialogResultComplete();
     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - start).count();
     EXPECT_LT(elapsed, 1000);
+    EXPECT_FALSE(result->GetIsDialogResultReceived());
+    EXPECT_FALSE(result->GetDialogResult());
     HILOGI("dialog_result_010 end");
 }
 }  // namespace bluetooth

@@ -446,6 +446,7 @@ HWTEST_F(PermissionManagerIsUserRealAddrTest, Permission_Manager_VerifyPermissio
     AccessTokenKit::accessTokenKitRet_ = -1;
     TokenIdKit::isSystemApp_ = true;
     AccessTokenKit::hapTokenInfo_.bundleName = "";
+    EXPECT_FALSE(PermissionManager::VerifyPermission(ACCESS_BLUETOOTH, hapTokenId, true));
     HILOGI("Permission_Manager_VerifyPermissionHap_Test_001 end");
 }
 
@@ -484,6 +485,8 @@ HWTEST_F(PermissionManagerIsUserRealAddrTest, Permission_Manager_SystemHapAndAdv
     AccessTokenKit::hapTokenInfo_.bundleName = "";
     TokenIdKit::isSystemApp_ = true;
     g_appIdMock = "";
+    EXPECT_TRUE(PermissionManager::IsSystemHap(0));
+    EXPECT_FALSE(PermissionManager::IsInAdvWhiteList(1));
     HILOGI("Permission_Manager_SystemHapAndAdvWhiteList_Test_001 end");
 }
 }  // namespace Bluetooth

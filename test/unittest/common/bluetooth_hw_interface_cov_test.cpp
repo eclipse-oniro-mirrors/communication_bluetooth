@@ -63,6 +63,13 @@ constexpr uint8_t K_DEVICE_DESCRIPTION_LEN = 21;
 constexpr uint8_t K_DEFAULT_ECHO_TYPE = 0x01;
 constexpr size_t K_HIECHO_INFO_LEN_INDEX = 2;
 constexpr size_t K_HIECHO_INFO_LEN_SHIFT = 8;
+constexpr uint8_t K_HIECHO_REP_TYPE = 0x01;
+constexpr uint8_t K_DEVICE_CTRL_MSG = 0x25;
+constexpr uint8_t K_DEVICE_CTRL_OBJECT_OFFSET = 0x01;
+constexpr uint8_t K_DEVICE_CTRL_OBJECT = 2;
+constexpr size_t K_DEVICE_CTRL_REQ_LEN = 6;
+constexpr uint8_t K_ECHO_INVALID_VAL = 0xFF;
+constexpr size_t K_DTS_REPORT_HEADER_LEN = 3;
 
 int g_sendHiechoCalls = 0;
 int g_startSnoopCalls = 0;
@@ -70,6 +77,8 @@ int g_stopSnoopCalls = 0;
 int g_hdapStartSessionCalls = 0;
 bool g_snoopActive = false;
 uint8_t g_localEchoType = K_DEFAULT_ECHO_TYPE;
+uint8_t g_lastHiechoType = 0;
+std::vector<uint8_t> g_lastHiechoData;
 
 bt_status_t FakeInitMock(BthwifCallbacks *callbacks)
 {
@@ -109,6 +118,11 @@ void FakeDeleteSensorhubFilterMock(char filterID)
 void FakeSendHiechoDataMock(uint8_t type, uint8_t *source, uint16_t len, uint8_t *args)
 {
     g_sendHiechoCalls++;
+    g_lastHiechoType = type;
+    g_lastHiechoData.clear();
+    if (source != nullptr && len > 0) {
+        g_lastHiechoData.assign(source, source + len);
+    }
 }
 
 void FakeHwConnAttrSetMock(uint8_t transport, const ::RawAddress &addr, const HwConnAttr *attr)
@@ -255,6 +269,8 @@ public:
         g_hdapStartSessionCalls = 0;
         g_snoopActive = false;
         g_localEchoType = K_DEFAULT_ECHO_TYPE;
+        g_lastHiechoType = 0;
+        g_lastHiechoData.clear();
         fakeBt_.Reset();
         fakeBt_.SetProfileInterface(BT_VENDOR_INTERFACE_ID, &fakeInterface_);
         fakeBt_.Install();
@@ -289,7 +305,7 @@ HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_Init_001, Test
 /*
  * @tc.number: BluetoothHwInterfaceCovTest_AccountHash_001
  * @tc.name: reject a hash buffer whose length is not supported
- * @tc.desc: verify the length guard of GetSha256EncryptHwHashAccount
+ * @tc.desc: verify the length guard and the account lookup path of GetSha256EncryptHwHashAccount
  */
 HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_AccountHash_001, TestSize.Level1)
 {
@@ -298,7 +314,7 @@ HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_AccountHash_00
     BluetoothHwInterface *hwInterface = BluetoothHwInterface::GetInstance();
     EXPECT_FALSE(hwInterface->GetSha256EncryptHwHashAccount(hash, 0));
     EXPECT_FALSE(hwInterface->GetSha256EncryptHwHashAccount(hash, K_ACCOUNT_HASH_LEN - 1));
-    hwInterface->GetSha256EncryptHwHashAccount(hash, K_ACCOUNT_HASH_LEN);
+    EXPECT_FALSE(hwInterface->GetSha256EncryptHwHashAccount(hash, K_ACCOUNT_HASH_LEN));
     HILOGI("BluetoothHwInterfaceCovTest_AccountHash_001 end");
 }
 
@@ -338,9 +354,16 @@ HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_HiechoCtrl_001
     g_sendHiechoCalls = 0;
     for (uint32_t type = 0; type <= 5; type++) {
         hwInterface->HwHiechoDeviceCtrl(remoteAddr, type, 1, 0);
-        hwInterface->HwHiechoDeviceCtrl(remoteAddr, type, 0, 2);
+        hwInterface->HwHiechoDeviceCtrl(remoteAddr, type, 0, K_DEVICE_CTRL_OBJECT);
     }
     EXPECT_EQ(g_sendHiechoCalls, 12);
+    EXPECT_EQ(g_lastHiechoType, K_HIECHO_REP_TYPE);
+    const std::vector<uint8_t> expectedCtrl = { K_DEVICE_CTRL_MSG,
+        static_cast<uint8_t>(K_DEVICE_CTRL_REQ_LEN), 0,
+        static_cast<uint8_t>(K_DEVICE_CTRL_OBJECT + K_DEVICE_CTRL_OBJECT_OFFSET),
+        K_ECHO_INVALID_VAL, K_ECHO_INVALID_VAL, K_ECHO_INVALID_VAL, K_ECHO_INVALID_VAL,
+        K_ECHO_INVALID_VAL };
+    EXPECT_EQ(g_lastHiechoData, expectedCtrl);
     HILOGI("BluetoothHwInterfaceCovTest_HiechoCtrl_001 end");
 }
 
@@ -452,8 +475,16 @@ HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_HiechoComb_001
     EXPECT_EQ(g_sendHiechoCalls, 0);
     HwHiechoCombRspData(K_MSG_DTS_CAP, data, static_cast<uint16_t>(sizeof(data)), args.data());
     EXPECT_EQ(g_sendHiechoCalls, 1);
+    EXPECT_EQ(g_lastHiechoType, K_HIECHO_RSP);
+    const std::vector<uint8_t> expectedRsp = { K_MSG_DTS_CAP, static_cast<uint8_t>(sizeof(data)), 0,
+        0x01, 0x02, 0x03, 0x04 };
+    EXPECT_EQ(g_lastHiechoData, expectedRsp);
     hwInterface->HwHiechoCombRepData(K_MSG_DEVICE_CONN, data, static_cast<uint16_t>(sizeof(data)), args.data());
     EXPECT_EQ(g_sendHiechoCalls, 2);
+    EXPECT_EQ(g_lastHiechoType, K_HIECHO_REP_TYPE);
+    ASSERT_EQ(g_lastHiechoData.size(), sizeof(data) + K_HIECHO_HEADER_LEN);
+    EXPECT_EQ(g_lastHiechoData[0], K_MSG_DEVICE_CONN);
+    EXPECT_EQ(g_lastHiechoData[K_HIECHO_HEADER_LEN], 0x01);
 
     hwInterface->SetBtHwInterface(nullptr);
     hwInterface->HwHiechoCombRepData(K_MSG_DEVICE_CONN, data, static_cast<uint16_t>(sizeof(data)), args.data());
@@ -597,6 +628,10 @@ HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_HiechoReport_0
     EXPECT_EQ(g_sendHiechoCalls, 0);
     report(K_HIECHO_REQ, "AT+AB=1\r\n", K_HIECHO_ARGS_LEN - 3);
     EXPECT_EQ(g_sendHiechoCalls, 1);
+    EXPECT_EQ(g_lastHiechoType, K_HIECHO_RSP);
+    ASSERT_GT(g_lastHiechoData.size(), K_HIECHO_HEADER_LEN + K_DTS_REPORT_HEADER_LEN);
+    EXPECT_EQ(g_lastHiechoData[0], K_MSG_DTS_REPORT);
+    EXPECT_EQ(g_lastHiechoData[K_HIECHO_HEADER_LEN + K_DTS_REPORT_HEADER_LEN], 'A');
 
     report(K_HIECHO_REQ, "AT+AB=1\r\n", K_HIECHO_ARGS_LEN);
     EXPECT_EQ(g_sendHiechoCalls, 2);
@@ -731,10 +766,6 @@ static void VerifyProfileStateGuards()
     ProcessA2dpProfileState(RawAddress(address), static_cast<uint8_t>(A2DP_STATUS_INVALID));
     ProcessA2dpProfileState(RawAddress(), static_cast<uint8_t>(A2DP_STATUS_ENABLE));
     ProcessA2dpProfileState(RawAddress(), static_cast<uint8_t>(A2DP_STATUS_DISABLE_NO_SEIZE));
-    EXPECT_TRUE(audioManager.GetProfileStatus(address, a2dpState, hfpState));
-    EXPECT_EQ(a2dpState, static_cast<uint8_t>(A2DP_STATUS_DISABLE_NO_SEIZE));
-    EXPECT_EQ(hfpState, static_cast<uint8_t>(HFP_STATUS_ENABLE));
-    EXPECT_EQ(g_hdapStartSessionCalls, 0);
 }
 
 /*
@@ -748,6 +779,12 @@ HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_ProfileState_0
     VerifyHdapConnectCallback();
     VerifyProfileStateTransitions();
     VerifyProfileStateGuards();
+    uint8_t a2dpState = 0;
+    uint8_t hfpState = 0;
+    EXPECT_TRUE(BluetoothAudioManager::GetInstance().GetProfileStatus("AA:BB:CC:DD:EE:22", a2dpState, hfpState));
+    EXPECT_EQ(a2dpState, static_cast<uint8_t>(A2DP_STATUS_DISABLE_NO_SEIZE));
+    EXPECT_EQ(hfpState, static_cast<uint8_t>(HFP_STATUS_ENABLE));
+    EXPECT_EQ(g_hdapStartSessionCalls, 0);
     HILOGI("BluetoothHwInterfaceCovTest_ProfileState_001 end");
 }
 
@@ -877,6 +914,8 @@ HWTEST_F(BluetoothHwInterfaceCovTest, BluetoothHwInterfaceCovTest_CapsuleHelpers
     VerifyEnableCapsuleNotifications();
     VerifyDisableCapsuleNotifications();
     VerifyShowCapsuleHelper();
+    EXPECT_TRUE(RefusePlayHelper::GetInstance()->IsShowCapsuleAfterHangUp("AA:BB:CC:DD:EE:31"));
+    EXPECT_FALSE(RefusePlayHelper::GetInstance()->IsShowCapsuleAfterHangUp("AA:BB:CC:DD:EE:99"));
     HILOGI("BluetoothHwInterfaceCovTest_CapsuleHelpers_001 end");
 }
 

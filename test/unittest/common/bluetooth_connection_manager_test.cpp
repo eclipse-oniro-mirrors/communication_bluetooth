@@ -607,7 +607,8 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_018, TestSize.L
     EXPECT_FALSE(connectionManager->IsConnectTooFrequently(cooledDown));
 
     connectionManager->RemoveConnectRecords(9002);
-    EXPECT_FALSE(connectionManager->connectTokenList_.IsExist(9002));
+    EXPECT_FALSE(connectionManager->IsConnectTooFrequently(controlled));
+    connectionManager->RemoveConnectRecords(9002);
     HILOGI("connection_manager_test_018 end");
 }
 
@@ -681,17 +682,15 @@ HWTEST_F(BluetoothConnectionManagerTest, connection_manager_test_020, TestSize.L
     HILOGI("connection_manager_test_020 enter");
     auto connectionManager = BluetoothConnectionManager::GetInstance();
     connectionManager->bleLinks_.Clear();
-    connectionManager->CheckNeedReportConnectedDevice();
-    EXPECT_TRUE(connectionManager->bleLinks_.Empty());
-
     const std::string bleAddr = "AA:00:00:00:00:08";
-    connectionManager->AddAclLinks(bleAddr, 1, "");
-    std::string frontAddr;
-    EXPECT_TRUE(connectionManager->bleLinks_.Front(frontAddr));
-    EXPECT_EQ(frontAddr, bleAddr);
+    EXPECT_FALSE(connectionManager->IsBleConnected(bleAddr));
+
     connectionManager->CheckNeedReportConnectedDevice();
+    connectionManager->AddAclLinks(bleAddr, 1, "");
+    EXPECT_TRUE(connectionManager->IsBleConnected(bleAddr));
+    connectionManager->CheckNeedReportConnectedDevice();
+    EXPECT_TRUE(connectionManager->IsBleConnected(bleAddr));
     connectionManager->RemoveAclLinks(bleAddr, 1);
-    connectionManager->bleLinks_.Clear();
     EXPECT_FALSE(connectionManager->IsBleConnected(bleAddr));
     HILOGI("connection_manager_test_020 end");
 }

@@ -1044,6 +1044,9 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_handleCommEvent_002, TestS
     ASSERT_NE(manager.supportedHighPowerLevel_, BT_HIGH_POWER_DISABLE);
     VerifyWifiAndHotspotEvents(manager);
     VerifyScreenAndHostStateEvents(manager);
+    EXPECT_TRUE(manager.isBluetoothEnable_);
+    EXPECT_TRUE(manager.isDisabledByCCM_);
+    EXPECT_EQ(manager.currentWifiScenario_, WifiScenario::WIFI_2GHZ_ACTIVE);
     HILOGI("HighPower_Mgr_handleCommEvent_002 end");
 }
 
@@ -1175,6 +1178,9 @@ HWTEST_F(BluetoothHighPowerManagerTest, HighPower_Mgr_ObserverCallbacks_001, Tes
         ProfileServiceManager::GetInstance()->GetProfileService(PROFILE_NAME_A2DP_SRC));
     ASSERT_NE(a2dpService, nullptr);
     VerifyA2dpObserverCallbacks(manager, a2dpService);
+    EXPECT_FALSE(manager.hfpAudioOn_);
+    EXPECT_FALSE(manager.a2dpPlaying_);
+    EXPECT_EQ(manager.currentBtScenario_, BluetoothScenario::BT_INACTIVE);
     hfpAgService->activeAddr_.clear();
     hfpAgService->isVirtualCallStarted_ = false;
     a2dpService->activeDevice_ = RawAddress();
