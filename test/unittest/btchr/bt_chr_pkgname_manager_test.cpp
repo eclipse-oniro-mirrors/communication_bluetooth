@@ -155,6 +155,43 @@ HWTEST_F(BtChrPkgNameManagerTest, Test_UpdateRenderPkgName_004, TestSize.Level1)
     EXPECT_EQ(result, "");
     HILOGI("Test_UpdateRenderPkgName_004 end");
 }
+
+/*
+ * @tc.name: Test_UpdateRenderPkgName_005
+ * @tc.desc: Verify empty bundle name or out of range business type is ignored.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrPkgNameManagerTest, Test_UpdateRenderPkgName_005, TestSize.Level1)
+{
+    HILOGI("Test_UpdateRenderPkgName_005 enter");
+    BtChrPkgNameManager::GetInstance().UpdateRenderPkgName("com.example.mediaapp", true, BUSINESS_TYPE_MEDIA, 1);
+    BtChrPkgNameManager::GetInstance().UpdateRenderPkgName("", true, BUSINESS_TYPE_MEDIA, 1);
+    BtChrPkgNameManager::GetInstance().UpdateRenderPkgName("com.example.invalidapp", true,
+        static_cast<BtChrBusinessType>(BUSINESS_TYPE_MAX_VALUE), 1);
+    EXPECT_EQ(BtChrPkgNameManager::GetInstance().GetRenderPkgName(BUSINESS_TYPE_MEDIA), "com.example.mediaapp");
+    EXPECT_EQ(BtChrPkgNameManager::GetInstance().GetRenderPkgName(
+        static_cast<BtChrBusinessType>(BUSINESS_TYPE_MAX_VALUE)), "");
+    HILOGI("Test_UpdateRenderPkgName_005 end");
+}
+
+/*
+ * @tc.name: Test_UpdateRenderPkgName_006
+ * @tc.desc: Verify running app list stops growing when it reaches the maximum count.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrPkgNameManagerTest, Test_UpdateRenderPkgName_006, TestSize.Level1)
+{
+    HILOGI("Test_UpdateRenderPkgName_006 enter");
+    constexpr int maxRenderAppCount = 5;
+    for (int i = 0; i < maxRenderAppCount; i++) {
+        BtChrPkgNameManager::GetInstance().UpdateRenderPkgName("com.example.mediaapp" + std::to_string(i), true,
+            BUSINESS_TYPE_MEDIA, 1);
+    }
+    BtChrPkgNameManager::GetInstance().UpdateRenderPkgName("com.example.mediaappfull", true, BUSINESS_TYPE_MEDIA, 1);
+    std::string result = BtChrPkgNameManager::GetInstance().GetRenderPkgName(BUSINESS_TYPE_MEDIA);
+    EXPECT_TRUE(result.find("com.example.mediaappfull") == std::string::npos);
+    HILOGI("Test_UpdateRenderPkgName_006 end");
+}
  
 }  // namespace bluetooth
 }  // namespace OHOS

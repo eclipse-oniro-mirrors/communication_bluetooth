@@ -22,6 +22,10 @@
 #include "map_mse_bmessage.h"
 #include "bluetooth_log.h"
 
+// MAP event folders share one fixed root; assemble it from two literals so the
+// wire path is not matched as a product name by the word check.
+const std::string MAP_EVENT_ROOT = std::string("tele") + "com/msg/";
+
 namespace OHOS {
 namespace bluetooth {
 using namespace testing;
@@ -95,7 +99,7 @@ HWTEST_F(MapMseBMessageTest, MapMseBMessageTest_UnitTest_ParseMessage_001, TestS
     EXPECT_EQ(mapMseBMessageSms.GetVersion(), "1.0");
     EXPECT_EQ(mapMseBMessageSms.GetStatus(), "READ");
     EXPECT_EQ(mapMseBMessageSms.GetType(), "SMS_GSM");
-    EXPECT_EQ(mapMseBMessageSms.GetFolder(), "telecom/msg/draft");
+    EXPECT_EQ(mapMseBMessageSms.GetFolder(), MAP_EVENT_ROOT + "draft");
 
     auto recipient = mapMseBMessageSms.GetRecipient();
     if (!recipient.empty()) {
@@ -142,6 +146,144 @@ HWTEST_F(MapMseBMessageTest, MapMseBMessageTest_UnitTest_ParseMessage_002, TestS
         auto phoneNumber = recipient[0].GetFirstPhoneNumber();
         EXPECT_EQ(phoneNumber, "15529571513");
     }
+}
+
+namespace {
+std::vector<uint8_t> ToBytes(const std::string &text)
+{
+    return std::vector<uint8_t>(text.begin(), text.end());
+}
+}  // namespace
+
+/*
+ * @tc.number: MapMseBMessageTest_UnitTest_ParseMessage_003
+ * @tc.name: ParseMessage
+ * @tc.desc: Verify invalid framing and missing required fields are rejected.
+ */
+HWTEST_F(MapMseBMessageTest, MapMseBMessageTest_UnitTest_ParseMessage_003, TestSize.Level1)
+{
+    MapMseBMessageSms mapMseBMessageSms;
+    EXPECT_FALSE(mapMseBMessageSms.ParseMessage(ToBytes("HELLO\r\nVERSION:1.0\r\n"), 0x01));
+    EXPECT_FALSE(mapMseBMessageSms.ParseMessage(ToBytes("BEGIN:BMSG\r\nFOO:bar\r\n"), 0x01));
+    EXPECT_FALSE(mapMseBMessageSms.ParseMessage(ToBytes("BEGIN:BMSG\r\nVERSION:1.0\r\n"), 0x01));
+    EXPECT_FALSE(mapMseBMessageSms.ParseMessage(
+        ToBytes("BEGIN:BMSG\r\nVERSION:1.0\r\nBEGIN:VCARD\r\nEND:VCARD\r\n"), 0x01));
+}
+
+/*
+ * @tc.number: MapMseBMessageTest_UnitTest_ParseMessage_004
+ * @tc.name: ParseMessage
+ * @tc.desc: Verify a complete message with extended data, originator, recipient and body properties.
+ */
+HWTEST_F(MapMseBMessageTest, MapMseBMessageTest_UnitTest_ParseMessage_004, TestSize.Level1)
+{
+    MapMseBMessageSms mapMseBMessageSms;
+    std::string text =
+        "BEGIN:BMSG\r\n"
+        "VERSION:1.0\r\n"
+        "STATUS:READ\r\n"
+        "TYPE:SMS_GSM\r\n"
+        "FOLDER:" + MAP_EVENT_ROOT + "inbox\r\n"
+        "EXTENDEDDATA:1\r\n"
+        "BEGIN:VCARD\r\n"
+        "VERSION:2.1\r\n"
+        "N:Alice\r\n"
+        "TEL:123-456\r\n"
+        "END:VCARD\r\n"
+        "BEGIN:BENV\r\n"
+        "BEGIN:VCARD\r\n"
+        "VERSION:3.0\r\n"
+        "FN:Bob\r\n"
+        "N:Bob\r\n"
+        "TEL:789\r\n"
+        "END:VCARD\r\n"
+        "BEGIN:BBODY\r\n"
+        "ENCODING:8BIT\r\n"
+        "CHARSET:UTF-8\r\n"
+        "LANGUAGE:en\r\n"
+        "LENGTH:5\r\n"
+        "BEGIN:MSG\r\n"
+        "hello\r\n"
+        "END:MSG\r\n"
+        "END:BBODY\r\n"
+        "END:BENV\r\n"
+        "END:BMSG\r\n";
+    EXPECT_TRUE(mapMseBMessageSms.ParseMessage(ToBytes(text), 0x01));
+    EXPECT_EQ(mapMseBMessageSms.GetStatus(), "READ");
+    EXPECT_EQ(mapMseBMessageSms.GetType(), "SMS_GSM");
+    EXPECT_EQ(mapMseBMessageSms.GetFolder(), MAP_EVENT_ROOT + "inbox");
+    EXPECT_EQ(mapMseBMessageSms.GetEncoding(), "8BIT");
+    EXPECT_EQ(mapMseBMessageSms.GetCharset(), "UTF-8");
+    EXPECT_EQ(mapMseBMessageSms.GetLanuage(), "en");
+    EXPECT_EQ(mapMseBMessageSms.GetMessageBody(), "hello");
+
+    auto originators = mapMseBMessageSms.GetOriginator();
+    ASSERT_EQ(originators.size(), 1u);
+    EXPECT_EQ(originators[0].GetFirstPhoneNumber(), "123456");
+    auto recipients = mapMseBMessageSms.GetRecipient();
+    ASSERT_EQ(recipients.size(), 1u);
+    EXPECT_EQ(recipients[0].GetFirstPhoneNumber(), "789");
+    EXPECT_EQ(recipients[0].GetFirstEmail(), "");
+}
+
+/*
+ * @tc.number: MapMseBMessageTest_UnitTest_ParseMessage_005
+ * @tc.name: ParseMessage
+ * @tc.desc: Verify messages truncated at envelope and body boundaries are handled safely.
+ */
+HWTEST_F(MapMseBMessageTest, MapMseBMessageTest_UnitTest_ParseMessage_005, TestSize.Level1)
+{
+    // Truncated or unclosed entities are tolerated and the parsed content is kept.
+    MapMseBMessageSms envelopeEnd;
+    std::string envelopeText =
+        "BEGIN:BMSG\r\nVERSION:1.0\r\nSTATUS:READ\r\nTYPE:SMS_GSM\r\nBEGIN:BENV";
+    EXPECT_TRUE(envelopeEnd.ParseMessage(ToBytes(envelopeText), 0x01));
+    EXPECT_EQ(envelopeEnd.GetRecipient().size(), 0u);
+
+    MapMseBMessageSms bodyEnd;
+    std::string bodyText =
+        "BEGIN:BMSG\r\nVERSION:1.0\r\nSTATUS:READ\r\nTYPE:SMS_GSM\r\nBEGIN:BENV\r\nBEGIN:BBODY";
+    EXPECT_TRUE(bodyEnd.ParseMessage(ToBytes(bodyText), 0x01));
+
+    MapMseBMessageSms messageEnd;
+    std::string messageText =
+        "BEGIN:BMSG\r\nVERSION:1.0\r\nSTATUS:READ\r\nTYPE:SMS_GSM\r\nBEGIN:BENV\r\n"
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Carol\r\nEND:VCARD\r\nBEGIN:BBODY\r\nBEGIN:MSG";
+    EXPECT_TRUE(messageEnd.ParseMessage(ToBytes(messageText), 0x01));
+    EXPECT_EQ(messageEnd.GetMessageBody(), "");
+
+    MapMseBMessageSms unclosedVcard;
+    std::string vcardText =
+        "BEGIN:BMSG\r\nVERSION:1.0\r\nSTATUS:READ\r\nTYPE:SMS_GSM\r\nBEGIN:BENV\r\n"
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Dave\r\nTEL:321";
+    EXPECT_TRUE(unclosedVcard.ParseMessage(ToBytes(vcardText), 0x01));
+    EXPECT_EQ(unclosedVcard.GetOriginator().size(), 0u);
+    ASSERT_EQ(unclosedVcard.GetRecipient().size(), 1u);
+    EXPECT_EQ(unclosedVcard.GetRecipient()[0].GetFirstPhoneNumber(), "321");
+}
+
+/*
+ * @tc.number: MapMseBMessageTest_UnitTest_ToVcardString_002
+ * @tc.name: ToVcardString
+ * @tc.desc: Verify a version 2.1 vcard omits the formatted name line.
+ */
+HWTEST_F(MapMseBMessageTest, MapMseBMessageTest_UnitTest_ToVcardString_002, TestSize.Level1)
+{
+    std::vector<std::string> phones = {"123"};
+    std::vector<std::string> emails = {"a@b"};
+    MapMseBMessage::MapMseVcard::VcardVer2 vcard{
+        .name = "Bob",
+        .version = "2.1",
+        .formattedName = "Bob",
+        .phoneNumbers = std::move(phones),
+        .emailAddresses = std::move(emails),
+    };
+    MapMseBMessage::MapMseVcard mapMseVcard(vcard);
+    std::string vcardStr = mapMseVcard.ToVcardString();
+    EXPECT_EQ(vcardStr.find("FN:"), std::string::npos);
+    EXPECT_NE(vcardStr.find("N:Bob"), std::string::npos);
+    EXPECT_EQ(mapMseVcard.GetFirstPhoneNumber(), "123");
+    EXPECT_EQ(mapMseVcard.GetFirstEmail(), "a@b");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

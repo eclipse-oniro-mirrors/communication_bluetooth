@@ -122,5 +122,53 @@ HWTEST_F(PbapPseAppParamTest, PbapPse_ModuleTest_ParseApplicationParameter_00200
     EXPECT_FALSE(pbapPseAppParam.ParseApplicationParameter(param10));
     HILOGI("PbapPse_ModuleTest_ParseApplicationParameter_00200 end");
 }
+
+/*
+ * @tc.number: PbapPse_ModuleTest_ParseApplicationParameter_00300
+ * @tc.name: ParseApplicationParameter
+ * @tc.desc: Verify unknown tag, zero property selector and max list count boundary values.
+ */
+HWTEST_F(PbapPseAppParamTest, PbapPse_ModuleTest_ParseApplicationParameter_00300, TestSize.Level0)
+{
+    HILOGI("PbapPse_ModuleTest_ParseApplicationParameter_00300 start");
+    PbapPseAppParam unknownParam;
+    const std::vector<uint8_t> unknownTag = {TRIPLET_TAGID_PHONEBOOKSIZE};
+    EXPECT_FALSE(unknownParam.ParseApplicationParameter(unknownTag));
+
+    PbapPseAppParam zeroSelectorParam;
+    const std::vector<uint8_t> zeroSelector = {TRIPLET_TAGID_PROPERTY_SELECTOR, TRIPLET_LENGTH_PROPERTY_SELECTOR,
+        0, 0, 0, 0, 0, 0, 0, 0};
+    EXPECT_TRUE(zeroSelectorParam.ParseApplicationParameter(zeroSelector));
+    EXPECT_EQ(zeroSelectorParam.propertySelector_, 0u);
+    EXPECT_TRUE(zeroSelectorParam.ignorefilter_);
+
+    PbapPseAppParam highByteParam;
+    const std::vector<uint8_t> highByteCount = {TRIPLET_TAGID_MAXLISTCOUNT, TRIPLET_LENGTH_MAXLISTCOUNT, 1, 0};
+    EXPECT_TRUE(highByteParam.ParseApplicationParameter(highByteCount));
+    EXPECT_EQ(highByteParam.maxListCount_, static_cast<uint16_t>(1 << BASE_BIT_LEN_8));
+
+    PbapPseAppParam zeroCountParam;
+    const std::vector<uint8_t> zeroCount = {TRIPLET_TAGID_MAXLISTCOUNT, TRIPLET_LENGTH_MAXLISTCOUNT, 0, 0};
+    EXPECT_TRUE(zeroCountParam.ParseApplicationParameter(zeroCount));
+    EXPECT_TRUE(zeroCountParam.isNeedPbSize_);
+    HILOGI("PbapPse_ModuleTest_ParseApplicationParameter_00300 end");
+}
+
+/*
+ * @tc.number: PbapPse_ModuleTest_ParseApplicationParameter_00400
+ * @tc.name: ParseApplicationParameter
+ * @tc.desc: Verify an overlong search value does not read past the parameter buffer.
+ */
+HWTEST_F(PbapPseAppParamTest, PbapPse_ModuleTest_ParseApplicationParameter_00400, TestSize.Level0)
+{
+    HILOGI("PbapPse_ModuleTest_ParseApplicationParameter_00400 start");
+    constexpr uint8_t overlongSearchValueLen = TRIPLET_LENGTH_ORDER + TRIPLET_LENGTH_SEARCH_ATTRIBUTE +
+        TRIPLET_LENGTH_MAXLISTCOUNT;
+    const std::vector<uint8_t> overlongSearch = {TRIPLET_TAGID_SEARCH_VALUE, overlongSearchValueLen, 'a'};
+    PbapPseAppParam pbapPseAppParam;
+    EXPECT_TRUE(pbapPseAppParam.ParseApplicationParameter(overlongSearch));
+    EXPECT_EQ(pbapPseAppParam.searchValue_, "");
+    HILOGI("PbapPse_ModuleTest_ParseApplicationParameter_00400 end");
+}
 }  // namespace Bluetooth
 }  // namespace OHOS
