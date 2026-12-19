@@ -14,15 +14,18 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <chrono>
 #include <future>
 #include <memory>
 
 #include "btgatt_interface_inner.h"
 #include "btgatt_server_interface_mock.h"
 #include "gatt_server_service.h"
+#include "bluetooth_errorcode.h"
 #include "bluetooth_gatt_interface.h"
 #include "gatt_server_callback_mock.h"
 #include "bluetooth_log.h"
+#include "bluetooth_state_manager.h"
 #include "profile_service_manager.h"
 #include "service_util.h"
 #include "bluetooth_host.h"
@@ -996,5 +999,126 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_GetConnectedState001, TestSi
     EXPECT_EQ(gattService_->GetConnectedState(deviceId), 3);
     HILOGI("gatt_server_service_GetConnectedState001 end");
 }
+
+constexpr auto WAIT_2S = std::chrono::seconds(2);
+
+// Wait until the GATT thread has processed all tasks queued so far.
+static void WaitGattThreadIdleCov()
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInGattThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(WAIT_2S), std::future_status::ready);
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyInvalidAddr_001
+ * @tc.desc: Verify SetPhy rejects an invalid device address.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyInvalidAddr_001, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyInvalidAddr_001 start");
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    RawAddress invalidAddr("");
+    int ret = gattService_->SetPhy(appId_, invalidAddr, phy1M, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INTERNAL_ERROR);
+    HILOGI("gatt_server_service_SetPhyInvalidAddr_001 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyNotConnected_002
+ * @tc.desc: Verify SetPhy and ReadPhy reject a device that is not connected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyNotConnected_002, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyNotConnected_002 start");
+    const std::string deviceId = "33:44:55:66:77:88";
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    RawAddress deviceAddr(deviceId);
+    int ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
+    ret = gattService_->ReadPhy(appId_, deviceAddr);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
+    HILOGI("gatt_server_service_SetPhyNotConnected_002 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyInvalidParam_003
+ * @tc.desc: Verify SetPhy rejects out-of-range phy options and tx/rx phy values for a connected device.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyInvalidParam_003, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyInvalidParam_003 start");
+    const std::string deviceId = "11:22:33:44:55:66";
+    const std::string otherDeviceId = "22:33:44:55:66:77";
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    const int32_t invalidPhy = 99;
+    const int32_t invalidOption = static_cast<int32_t>(BLE_PHY_CODED_S8) + 1;
+    RawAddress deviceAddr(deviceId);
+    RawAddress otherAddr(otherDeviceId);
+    BluetoothStateManager::GetInstance()->AddClientDeviceList(deviceId);
+    EXPECT_EQ(gattService_->GetConnectedState(deviceAddr), static_cast<int>(BTConnectState::CONNECTED));
+    EXPECT_EQ(gattService_->GetConnectedState(otherAddr), static_cast<int>(BTConnectState::DISCONNECTED));
+    int ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, invalidOption);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, -1);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, 0, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, invalidPhy, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, 0, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, invalidPhy, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    BluetoothStateManager::GetInstance()->RemoveClientDeviceList(deviceId);
+    HILOGI("gatt_server_service_SetPhyInvalidParam_003 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyAndReadPhy_004
+ * @tc.desc: Verify SetPhy and ReadPhy succeed for a valid application and connected device.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyAndReadPhy_004, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyAndReadPhy_004 start");
+    const std::string deviceId = "11:22:33:44:55:66";
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    RawAddress deviceAddr(deviceId);
+    BluetoothStateManager::GetInstance()->AddClientDeviceList(deviceId);
+    // ReadPhy reaches the application thread body; the application has no matching connection yet.
+    int ret = gattService_->ReadPhy(appId_, deviceAddr);
+    EXPECT_EQ(ret, GattStatus::GATT_SUCCESS);
+    WaitGattThreadIdleCov();
+
+    g_btgattCallbacks->server->connection_cb(DUMMY_CONN_ID, appId_, 1, STACK::RawAddress(DUMMY_ADDRESS), 0);
+    WaitGattThreadIdleCov();
+    EXPECT_CALL(gBtgattServerInterfaceMock, SetPreferredPhy(_, _, _, _))
+        .WillOnce(Return(BT_STATUS_SUCCESS));
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, 0);
+    EXPECT_EQ(ret, GattStatus::GATT_SUCCESS);
+    WaitGattThreadIdleCov();
+    BluetoothStateManager::GetInstance()->RemoveClientDeviceList(deviceId);
+    HILOGI("gatt_server_service_SetPhyAndReadPhy_004 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_ReadPhyInvalidAddr_005
+ * @tc.desc: Verify ReadPhy rejects an invalid device address.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_ReadPhyInvalidAddr_005, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_ReadPhyInvalidAddr_005 start");
+    RawAddress invalidAddr("");
+    int ret = gattService_->ReadPhy(appId_, invalidAddr);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INTERNAL_ERROR);
+    HILOGI("gatt_server_service_ReadPhyInvalidAddr_005 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS

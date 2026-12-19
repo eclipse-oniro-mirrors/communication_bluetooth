@@ -143,6 +143,43 @@ ohos_unittest("btfw_gatt_client_service_unit_test") {
   }
 }
 
+ohos_unittest("btfw_gatt_client_service_cov_unit_test") {
+  module_out_path = module_output_path
+
+  sources = [
+    "gatt_client_service_cov_test.cpp",
+    "btgatt_interface.cpp",
+  ]
+
+  configs = [
+    ":module_private_config",
+    "${bluetooth_config_path}:feature_flags",
+    ]
+
+  deps = [
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
+    "$PART_DIR/service:btservice_static",
+    "$PART_DIR/stack_interface:stack_interface",
+  ]
+
+  external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "resource_management:global_resmgr",
+  ]
+
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+}
+
 ohos_unittest("btfw_gatt_client_application_unit_test") {
   cflags_cc = [ "-DCOMM_PROTOCOL_RESOURCE_MGR_ENABLE" ]
 
@@ -506,6 +543,7 @@ group("unittest") {
       ":btfw_gatt_client_application_unit_test",
       ":btfw_gatt_server_application_unit_test",
       ":btfw_gatt_client_service_unit_test",
+      ":btfw_gatt_client_service_cov_unit_test",
     ]
   }
 }

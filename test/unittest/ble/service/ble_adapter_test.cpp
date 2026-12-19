@@ -934,5 +934,46 @@ HWTEST_F(BleAdapterTest, ble_adapter_GetBleMacByBrMac_001, TestSize.Level1)
     EXPECT_FALSE(ret);
     HILOGI("ble_adapter_GetBleMacByBrMac_001 end");
 }
+
+/**
+ * @tc.name: ble_adapter_FreshAdapterNullMember_001
+ * @tc.desc: Verify advertising and batch scan APIs are ignored when inner managers are not created yet.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BleAdapterTest, ble_adapter_FreshAdapterNullMember_001, TestSize.Level1)
+{
+    HILOGI("ble_adapter_FreshAdapterNullMember_001 start");
+    ASSERT_NE(bleAdapter, nullptr);
+    EXPECT_EQ(bleAdapter->GetAdvertisingStatus(), BLE_ADV_STATE_IDLE);
+    bleAdapter->EnableAdvertising(0, 0);
+    bleAdapter->DisableAdvertising(0);
+    bleAdapter->BatchscanConfigStorage(0, 0, 0, 0);
+    bleAdapter->BatchscanEnable(0, 0, 0, 0, 0);
+    bleAdapter->BatchscanDisable();
+    bleAdapter->BatchscanReadReports(0, 0);
+    // No advertiser or central manager is created yet, so the guard calls leave the state untouched.
+    EXPECT_EQ(bleAdapter->GetAdvertisingStatus(), BLE_ADV_STATE_IDLE);
+    HILOGI("ble_adapter_FreshAdapterNullMember_001 end");
+}
+
+/**
+ * @tc.name: ble_adapter_SendBleAdvMsgCounter_001
+ * @tc.desc: Verify the advertising message counter guards start and stop messages.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BleAdapterTest, ble_adapter_SendBleAdvMsgCounter_001, TestSize.Level1)
+{
+    HILOGI("ble_adapter_SendBleAdvMsgCounter_001 start");
+    ASSERT_NE(bleAdapter, nullptr);
+    const int advState = bleAdapter->GetAdvertisingStatus();
+    bleAdapter->SendBleAdvMsg(false);
+    bleAdapter->SendBleAdvMsg(true);
+    bleAdapter->SendBleAdvMsg(true);
+    bleAdapter->SendBleAdvMsg(false);
+    bleAdapter->SendBleAdvMsg(false);
+    bleAdapter->SendBleAdvMsg(false);
+    EXPECT_EQ(bleAdapter->GetAdvertisingStatus(), advState);
+    HILOGI("ble_adapter_SendBleAdvMsgCounter_001 end");
+}
 }  // namespace bluetooth
 }  // namespace OHOS
