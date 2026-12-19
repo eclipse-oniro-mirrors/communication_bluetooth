@@ -26,6 +26,7 @@ namespace OHOS {
 namespace bluetooth {
 inline static const std::string CONNECTED = "Connected";
 inline static const std::string DISCONNECTED = "Disconnected";
+constexpr int UNKNOWN_BIP_EVENT = 100;
 
 std::string address("11:22:33:44:55:66");
 std::shared_ptr<ObexSocketDevice> socketDevice = std::make_shared<ObexSocketDevice>(
@@ -133,6 +134,38 @@ HWTEST_F(BipStateMachineTest, BipStateMachine_BipDisconnectedState_Exit_001, Tes
     disconnectedState->Exit();
     EXPECT_TRUE(disconnectedState->isReentry_);
     HILOGI("BipStateMachine_BipDisconnectedState_Exit_001 end");
+}
+
+/*
+ * @tc.number: BipStateMachine_DeviceState_001
+ * @tc.name: GetDeviceStateInt
+ * @tc.desc: Device state and address are safe with an empty or missing socket device, and
+ *           unknown events are ignored by both states
+ */
+HWTEST_F(BipStateMachineTest, BipStateMachine_DeviceState_001, TestSize.Level1)
+{
+    HILOGI("BipStateMachine_DeviceState_001 start");
+    EXPECT_EQ(stateMachine.GetDeviceStateInt(), BIP_STATE_DISCONNECTED);
+
+    BipStateMachine nullDeviceMachine(nullptr, serviceWeak_);
+    EXPECT_TRUE(nullDeviceMachine.GetDeviceAddress().empty());
+    nullDeviceMachine.Init();
+    EXPECT_EQ(nullDeviceMachine.GetDeviceStateInt(), BIP_STATE_DISCONNECTED);
+
+    BipMessage unknownEvent(UNKNOWN_BIP_EVENT);
+    EXPECT_TRUE(nullDeviceMachine.ProcessMessage(unknownEvent));
+    EXPECT_EQ(nullDeviceMachine.GetDeviceStateInt(), BIP_STATE_DISCONNECTED);
+
+    BipStateMachine localMachine(nullptr, serviceWeak_);
+    localMachine.Init();
+    BipConnectedState localConnectedState(CONNECTED, localMachine);
+    BipDisconnectedState localDisconnectedState(DISCONNECTED, localMachine);
+    int32_t stateBefore = localMachine.GetDeviceStateInt();
+    EXPECT_TRUE(localConnectedState.Dispatch(unknownEvent));
+    EXPECT_EQ(localMachine.GetDeviceStateInt(), stateBefore);
+    EXPECT_TRUE(localDisconnectedState.Dispatch(unknownEvent));
+    EXPECT_EQ(localMachine.GetDeviceStateInt(), stateBefore);
+    HILOGI("BipStateMachine_DeviceState_001 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS
