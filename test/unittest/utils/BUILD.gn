@@ -70,6 +70,7 @@ ohos_unittest("btfw_utils_unit_test") {
   module_out_path = module_output_path
 
   sources = [
+    "bluetooth_utils_test.cpp",
     "semaphore_test.cpp",
   ]
 
