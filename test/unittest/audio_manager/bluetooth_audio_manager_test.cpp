@@ -26,6 +26,15 @@
 #include "a2dp_src/a2dp_src_service.h"
 #include "profile_service_manager.h"
 #include "bluetooth_audio_framework_adapter.h"
+#include "bluetooth_state_manager.h"
+#include "hfp_ag/hfp_ag_defines.h"
+#if !defined(BLUETOOTH_HFP_AG_ENABLE) || \
+    (__has_include("telephony_observer.h") && __has_include("bluetooth_call_client.h"))
+#include "hfp_ag/hfp_ag_system_interface.h"
+#define BT_AUDIO_TEST_HAS_HFP_SYSTEM_INTERFACE
+#endif
+#include "refuse_play_helper.h"
+#include "thread_util.h"
 #include "btcommon/timer_manager.h"
 
 using namespace testing;
@@ -41,9 +50,52 @@ constexpr int DOUBLE_REMOVE_CHECK_TIME = 2000;
 constexpr int MAX_RESUME_PLAY_TIME_SIMPLE = 180000L; // 180s
 const std::string DEVICE_AUDIO_MANAGER_PATH = "/data/service/el1/public/bluetooth/bluetooth_audio_manager_config.xml";
 
+constexpr int64_t TEST_PAUSE_TIME = 1000;
+constexpr int64_t TEST_TIME_STEP = 500;
+
 void *A2dpSrcServiceCreate(void)
 {
     return new A2dpSrcService();
+}
+
+static void EnsureProfileService(const std::string &serviceName)
+{
+    auto manager = ProfileServiceManager::GetInstance();
+    if (manager->GetProfileService(serviceName) == nullptr) {
+        manager->SetProfileService(bluetooth::BTTransport::ADAPTER_BREDR, serviceName);
+    }
+}
+
+class A2dpMediaObserver : public IA2dpObserver {
+public:
+    void OnMediaStackChanged(const RawAddress &, int action) override { actions.push_back(action); }
+    std::vector<int> actions;
+};
+
+static void SetA2dpDeviceConnected(A2dpService *a2dpService, const std::string &address)
+{
+    a2dpService->DeleteDeviceFromList(RawAddress(address));
+    auto deviceInfo = std::make_shared<A2dpDeviceInfo>(RawAddress(address));
+    deviceInfo->SetConnectState(static_cast<int>(BTConnectState::CONNECTED));
+    a2dpService->AddDeviceToList(address, deviceInfo);
+}
+
+static void RunPauseCase(A2dpService *a2dpService, BluetoothStateManager *stateManager,
+    RefusePlayHelper *helper, const std::string &pendingAddr, const std::string &activeAddr,
+    int hfpState, bool kept)
+{
+    a2dpService->activeDevice_ = RawAddress(activeAddr);
+    stateManager->SetRemoteDeviceHfpAgState("", hfpState);
+    TimeRecord timeRecord;
+    timeRecord.pendingPlayTime = TEST_PAUSE_TIME;
+    timeRecord.pendingPlayOffset = TEST_TIME_STEP;
+    helper->mTimeRecordMap_.EnsureInsert(pendingAddr, timeRecord);
+    BluetoothAudioManager::GetInstance().DealWithPauseStatus();
+    TimeRecord result;
+    EXPECT_TRUE(helper->mTimeRecordMap_.Find(pendingAddr, result));
+    EXPECT_EQ(result.pendingPlayTime, kept ? TEST_PAUSE_TIME : DEFAULT_VALUE);
+    EXPECT_EQ(result.pendingPlayOffset, kept ? TEST_TIME_STEP : DEFAULT_VALUE);
+    helper->mTimeRecordMap_.Erase(pendingAddr);
 }
 
 class BluetoothAudioManagerTest : public testing::Test {
@@ -832,6 +884,397 @@ HWTEST_F(BluetoothAudioManagerTest, adapter_manager_test_HandleWearStateChanged_
     EXPECT_NO_FATAL_FAILURE(BluetoothAudioManager::GetInstance().HandleWearStateChanged(
         address, false, false, BluetoothAudioManager::WearingStateRecord(true, true)));
     HILOGI("adapter_manager_test_HandleWearStateChanged_001 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_ChangeActiveForNotWearing_002
+ * @tc.desc: ChangeActiveForNotWearing handles each single-side wear state
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_ChangeActiveForNotWearing_002, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_ChangeActiveForNotWearing_002 enter");
+    const std::string address = "10:20:30:40:50:61";
+    auto &manager = BluetoothAudioManager::GetInstance();
+    EnsureProfileService(PROFILE_NAME_A2DP_SRC);
+    A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
+    ASSERT_NE(a2dpService, nullptr);
+    SetA2dpDeviceConnected(a2dpService, address);
+    A2dpMediaObserver observer;
+    a2dpService->RegisterObserver(&observer);
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_A2DP, ThreadUtil::NOT_SWITCH_THREAD);
+    manager.ChangeActiveForNotWearing(address, false, true);
+    manager.ChangeActiveForNotWearing(address, true, false);
+    manager.ChangeActiveForNotWearing(address, true, true);
+    manager.ChangeActiveForNotWearing(address, false, false);
+    const std::vector<int> expectedActions = {UpdateOutputStackAction::ACTION_WEAR,
+        UpdateOutputStackAction::ACTION_WEAR, UpdateOutputStackAction::ACTION_WEAR,
+        UpdateOutputStackAction::ACTION_UNWEAR};
+    EXPECT_EQ(observer.actions, expectedActions);
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_A2DP, ThreadUtil::ENABLED);
+    a2dpService->DeregisterObserver(&observer);
+    a2dpService->DeleteDeviceFromList(RawAddress(address));
+    HILOGI("audio_manager_test_ChangeActiveForNotWearing_002 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_ChangeActiveDeviceIfNeeded_002
+ * @tc.desc: ChangeActiveDeviceIfNeeded updates wear state for every old/new combination
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_ChangeActiveDeviceIfNeeded_002, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_ChangeActiveDeviceIfNeeded_002 enter");
+    const std::string address = "10:20:30:40:50:62";
+    RawAddress device(address);
+    auto &manager = BluetoothAudioManager::GetInstance();
+    const bool states[] = {false, true};
+    constexpr int stateCombinationCount = 16;
+    for (int mask = 0; mask < stateCombinationCount; ++mask) {
+        bool recordLeft = states[mask & 1];
+        bool recordRight = states[(mask >> 1) & 1];
+        bool newLeft = states[(mask >> 2) & 1];
+        bool newRight = states[(mask >> 3) & 1];
+        manager.mAudioManagerRecordMap_.EnsureInsert(address,
+            BluetoothAudioManager::WearingStateRecord(recordLeft, recordRight));
+        bool isActiveDevWill = false;
+        manager.ChangeActiveDeviceIfNeeded(address, newLeft, newRight, isActiveDevWill);
+        EXPECT_EQ(manager.IsDeviceWearing(device), newLeft || newRight);
+        EXPECT_EQ(isActiveDevWill, !(recordLeft || recordRight) && (newLeft || newRight));
+    }
+    manager.RemoveDisconnectDevice(address);
+    HILOGI("audio_manager_test_ChangeActiveDeviceIfNeeded_002 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_HandleWearStateChanged_002
+ * @tc.desc: HandleWearStateChanged evaluates old and new wear states independently
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_HandleWearStateChanged_002, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_HandleWearStateChanged_002 enter");
+    const std::string address = "10:20:30:40:50:63";
+    RawAddress device(address);
+    auto &manager = BluetoothAudioManager::GetInstance();
+    manager.mPauseRecordMap.Clear();
+    const bool states[] = {false, true};
+    constexpr int stateCombinationCount = 16;
+    for (int mask = 0; mask < stateCombinationCount; ++mask) {
+        bool recordLeft = states[mask & 1];
+        bool recordRight = states[(mask >> 1) & 1];
+        bool newLeft = states[(mask >> 2) & 1];
+        bool newRight = states[(mask >> 3) & 1];
+        BluetoothAudioManager::WearingStateRecord record(recordLeft, recordRight);
+        manager.mAudioManagerRecordMap_.EnsureInsert(address, record);
+        manager.HandleWearStateChanged(address, newLeft, newRight, record);
+        EXPECT_EQ(manager.IsDeviceWearing(device), newLeft || newRight);
+    }
+    manager.RemoveDisconnectDevice(address);
+    HILOGI("audio_manager_test_HandleWearStateChanged_002 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_GetPauseReason_009
+ * @tc.desc: GetPauseReason classifies pause reasons while media is playing
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_GetPauseReason_009, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_GetPauseReason_009 enter");
+    const std::string address = "10:20:30:40:50:64";
+    auto &manager = BluetoothAudioManager::GetInstance();
+    const struct {
+        bool recordLeft;
+        bool recordRight;
+        int action;
+        int expected;
+    } cases[] = {
+        {true, false, BluetoothAudioManagerInfo::ACTION_REMOVE_LEFT,
+            BluetoothAudioManagerInfo::PAUSE_REASON_LEFT_REMOVE_LEFT},
+        {true, false, BluetoothAudioManagerInfo::ACTION_REMOVE_RIGHT,
+            BluetoothAudioManagerInfo::PAUSE_NO_NEED},
+        {false, true, BluetoothAudioManagerInfo::ACTION_REMOVE_RIGHT,
+            BluetoothAudioManagerInfo::PAUSE_REASON_RIGHT_REMOVE_RIGHT},
+        {false, true, BluetoothAudioManagerInfo::ACTION_REMOVE_LEFT,
+            BluetoothAudioManagerInfo::PAUSE_NO_NEED},
+        {true, true, BluetoothAudioManagerInfo::ACTION_REMOVE_LEFT,
+            BluetoothAudioManagerInfo::PAUSE_REASON_DOUBLE_REMOVE_LEFT},
+        {true, true, BluetoothAudioManagerInfo::ACTION_REMOVE_RIGHT,
+            BluetoothAudioManagerInfo::PAUSE_REASON_DOUBLE_REMOVE_RIGHT},
+        {true, true, BluetoothAudioManagerInfo::ACTION_REMOVE_DOUBLE,
+            BluetoothAudioManagerInfo::PAUSE_REASON_DOUBLE_REMOVE_DOUBLE},
+        {true, true, BluetoothAudioManagerInfo::ACTION_NONE, BluetoothAudioManagerInfo::PAUSE_NO_NEED},
+        {false, false, BluetoothAudioManagerInfo::ACTION_REMOVE_LEFT,
+            BluetoothAudioManagerInfo::PAUSE_NO_NEED},
+    };
+    for (const auto &item : cases) {
+        BluetoothAudioManager::WearingStateRecord record(item.recordLeft, item.recordRight);
+        int pauseReason = manager.GetPauseReason(address, item.action, record,
+            static_cast<int>(::bluetooth::avrcp::PlayState::PLAYING));
+        EXPECT_EQ(pauseReason, item.expected);
+    }
+    HILOGI("audio_manager_test_GetPauseReason_009 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_GetPauseReasonNotPlaying_002
+ * @tc.desc: GetPauseReasonNotPlaying evaluates pause record time and wear-state pairs
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_GetPauseReasonNotPlaying_002, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_GetPauseReasonNotPlaying_002 enter");
+    const std::string address = "10:20:30:40:50:65";
+    auto &manager = BluetoothAudioManager::GetInstance();
+    manager.mPauseRecordMap.Clear();
+    const int64_t now = GetTimeStamp();
+    BluetoothAudioManager::WearingStateRecord rightWear(false, true);
+
+    manager.mPauseRecordMap.EnsureInsert(address,
+        BluetoothAudioManager::PauseRecord(BluetoothAudioManagerInfo::PAUSE_REASON_DOUBLE_REMOVE_LEFT,
+        static_cast<long>(now - 1)));
+    EXPECT_EQ(manager.GetPauseReasonNotPlaying(address, BluetoothAudioManagerInfo::ACTION_REMOVE_RIGHT,
+        rightWear), BluetoothAudioManagerInfo::PAUSE_REASON_DOUBLE_REMOVE_DOUBLE);
+
+    manager.mPauseRecordMap.EnsureInsert(address,
+        BluetoothAudioManager::PauseRecord(BluetoothAudioManagerInfo::PAUSE_REASON_DOUBLE_REMOVE_LEFT,
+        static_cast<long>(now - MAX_RESUME_PLAY_TIME_SIMPLE)));
+    BluetoothAudioManager::WearingStateRecord noWear(false, false);
+    BluetoothAudioManager::WearingStateRecord doubleWear(true, true);
+    EXPECT_EQ(manager.GetPauseReasonNotPlaying(address, BluetoothAudioManagerInfo::ACTION_REMOVE_RIGHT,
+        noWear), BluetoothAudioManagerInfo::PAUSE_NO_NEED);
+    EXPECT_EQ(manager.GetPauseReasonNotPlaying(address, BluetoothAudioManagerInfo::ACTION_REMOVE_RIGHT,
+        doubleWear), BluetoothAudioManagerInfo::PAUSE_NO_NEED);
+    EXPECT_EQ(manager.GetPauseReasonNotPlaying(address, BluetoothAudioManagerInfo::ACTION_REMOVE_LEFT,
+        rightWear), BluetoothAudioManagerInfo::PAUSE_NO_NEED);
+    manager.mPauseRecordMap.Clear();
+    HILOGI("audio_manager_test_GetPauseReasonNotPlaying_002 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_PauseAndResumeRecord_002
+ * @tc.desc: pause recording skips duplicate sends and resume honors the valid time window
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_PauseAndResumeRecord_002, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_PauseAndResumeRecord_002 enter");
+    const std::string address = "10:20:30:40:50:66";
+    auto &manager = BluetoothAudioManager::GetInstance();
+    manager.mPauseRecordMap.Clear();
+    const int pauseReason = BluetoothAudioManagerInfo::PAUSE_REASON_LEFT_REMOVE_LEFT;
+    manager.PauseMediaAndRecordIfNeeded(address, pauseReason, static_cast<long>(TEST_PAUSE_TIME));
+    manager.PauseMediaAndRecordIfNeeded(address, pauseReason, static_cast<long>(TEST_PAUSE_TIME + TEST_TIME_STEP));
+    BluetoothAudioManager::PauseRecord pauseRecord;
+    EXPECT_TRUE(manager.mPauseRecordMap.Find(address, pauseRecord));
+    EXPECT_EQ(pauseRecord.pauseReason_, pauseReason);
+
+    manager.lastSendPlayTime_ = 0;
+    manager.TryResumePlayByRecord(address, TEST_PAUSE_TIME,
+        BluetoothAudioManager::PauseRecord(pauseReason, static_cast<long>(TEST_PAUSE_TIME + TEST_TIME_STEP)));
+    EXPECT_EQ(manager.lastSendPlayTime_, 0);
+    manager.TryResumePlayByRecord(address, TEST_PAUSE_TIME + TEST_TIME_STEP,
+        BluetoothAudioManager::PauseRecord(pauseReason, static_cast<long>(TEST_PAUSE_TIME)));
+    EXPECT_GT(manager.lastSendPlayTime_, 0);
+    const int64_t lastSendTime = manager.lastSendPlayTime_;
+    manager.TryResumePlayByRecord(address, TEST_PAUSE_TIME + MAX_RESUME_PLAY_TIME_SIMPLE + TEST_TIME_STEP,
+        BluetoothAudioManager::PauseRecord(pauseReason, static_cast<long>(TEST_PAUSE_TIME)));
+    EXPECT_EQ(manager.lastSendPlayTime_, lastSendTime);
+    manager.lastSendPlayTime_ = 0;
+    manager.mPauseRecordMap.Clear();
+    HILOGI("audio_manager_test_PauseAndResumeRecord_002 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_ChangePlayStateIfNeeded_002
+ * @tc.desc: ChangePlayStateIfNeeded dispatches remove and add actions by active state
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_ChangePlayStateIfNeeded_002, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_ChangePlayStateIfNeeded_002 enter");
+    const std::string address = "10:20:30:40:50:68";
+    EnsureProfileService(PROFILE_NAME_A2DP_SRC);
+    auto &manager = BluetoothAudioManager::GetInstance();
+    const int32_t savedPlayState = BluetoothAudioManager::playStatusState_.load();
+    manager.mPauseRecordMap.Clear();
+    manager.lastSendPlayTime_ = 0;
+    BluetoothAudioManager::playStatusState_.store(
+        static_cast<int32_t>(::bluetooth::avrcp::PlayState::PLAYING));
+    BluetoothAudioManager::WearingStateRecord doubleWear(true, true);
+    BluetoothAudioManager::PauseRecord pauseRecord;
+
+    manager.ChangePlayStateIfNeeded(address, BluetoothAudioManagerInfo::ACTION_REMOVE_DOUBLE,
+        doubleWear, true, false);
+    EXPECT_TRUE(manager.mPauseRecordMap.Find(address, pauseRecord));
+    EXPECT_EQ(pauseRecord.pauseReason_, BluetoothAudioManagerInfo::PAUSE_REASON_DOUBLE_REMOVE_DOUBLE);
+    manager.mPauseRecordMap.Clear();
+    manager.mPauseRecordMap.EnsureInsert(address,
+        BluetoothAudioManager::PauseRecord(BluetoothAudioManagerInfo::PAUSE_REASON_LEFT_REMOVE_LEFT, 0));
+    manager.ChangePlayStateIfNeeded(address, BluetoothAudioManagerInfo::ACTION_ADD_DOUBLE,
+        doubleWear, false, false);
+    EXPECT_FALSE(manager.mPauseRecordMap.Find(address, pauseRecord));
+    manager.mPauseRecordMap.EnsureInsert(address,
+        BluetoothAudioManager::PauseRecord(BluetoothAudioManagerInfo::PAUSE_REASON_LEFT_REMOVE_LEFT, 0));
+    manager.ChangePlayStateIfNeeded(address, BluetoothAudioManagerInfo::ACTION_NONE,
+        doubleWear, true, true);
+    EXPECT_TRUE(manager.mPauseRecordMap.Find(address, pauseRecord));
+
+    manager.ChangePlayStateIfNeeded(address, BluetoothAudioManagerInfo::ACTION_ADD_LEFT,
+        doubleWear, true, false);
+    EXPECT_FALSE(manager.mPauseRecordMap.Find(address, pauseRecord));
+    manager.mPauseRecordMap.EnsureInsert(address,
+        BluetoothAudioManager::PauseRecord(BluetoothAudioManagerInfo::PAUSE_REASON_LEFT_REMOVE_LEFT, 0));
+    manager.ChangePlayStateIfNeeded(address, BluetoothAudioManagerInfo::ACTION_ADD_RIGHT,
+        doubleWear, false, true);
+    EXPECT_FALSE(manager.mPauseRecordMap.Find(address, pauseRecord));
+    manager.mPauseRecordMap.Clear();
+    manager.lastSendPlayTime_ = 0;
+    BluetoothAudioManager::playStatusState_.store(savedPlayState);
+    HILOGI("audio_manager_test_ChangePlayStateIfNeeded_002 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_DealWithNewPlayingStatus_001
+ * @tc.desc: stale pause records are dropped when a new playing status arrives
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_DealWithNewPlayingStatus_001, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_DealWithNewPlayingStatus_001 enter");
+    const std::string staleAddress = "10:20:30:40:50:69";
+    const std::string freshAddress = "10:20:30:40:50:6A";
+    auto &manager = BluetoothAudioManager::GetInstance();
+    manager.mPauseRecordMap.Clear();
+    const int64_t now = GetTimeStamp();
+    manager.mPauseRecordMap.EnsureInsert(staleAddress,
+        BluetoothAudioManager::PauseRecord(BluetoothAudioManagerInfo::PAUSE_REASON_LEFT_REMOVE_LEFT,
+        static_cast<long>(now - DOUBLE_REMOVE_CHECK_TIME - 1)));
+    manager.mPauseRecordMap.EnsureInsert(freshAddress,
+        BluetoothAudioManager::PauseRecord(BluetoothAudioManagerInfo::PAUSE_REASON_LEFT_REMOVE_LEFT,
+        static_cast<long>(now)));
+    manager.DealWithNewPlayingStatus();
+    BluetoothAudioManager::PauseRecord pauseRecord;
+    EXPECT_FALSE(manager.mPauseRecordMap.Find(staleAddress, pauseRecord));
+    EXPECT_TRUE(manager.mPauseRecordMap.Find(freshAddress, pauseRecord));
+    manager.mPauseRecordMap.Clear();
+    HILOGI("audio_manager_test_DealWithNewPlayingStatus_001 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_ChangeActiveForSupportChange_001
+ * @tc.desc: wear detection enable/disable notifies only when the support value flips
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_ChangeActiveForSupportChange_001, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_ChangeActiveForSupportChange_001 enter");
+    const std::string address = "10:20:30:40:50:6B";
+    auto &manager = BluetoothAudioManager::GetInstance();
+    EnsureProfileService(PROFILE_NAME_A2DP_SRC);
+    A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
+    ASSERT_NE(a2dpService, nullptr);
+    SetA2dpDeviceConnected(a2dpService, address);
+    A2dpMediaObserver observer;
+    a2dpService->RegisterObserver(&observer);
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_A2DP, ThreadUtil::NOT_SWITCH_THREAD);
+    EXPECT_EQ(manager.SetAudioManagerSupport(address, true), BluetoothAudioManager::SET_WEARDETECTION_SUCCESS);
+    EXPECT_EQ(manager.GetAudioManagerSupport(address), BluetoothAudioManager::SUPPORT_ON);
+    manager.ChangeActiveForSupportChange(address, BluetoothAudioManager::SUPPORT_OFF);
+    EXPECT_EQ(manager.SetAudioManagerSupport(address, false), BluetoothAudioManager::SET_WEARDETECTION_SUCCESS);
+    EXPECT_EQ(manager.GetAudioManagerSupport(address), BluetoothAudioManager::SUPPORT_OFF);
+    manager.ChangeActiveForSupportChange(address, BluetoothAudioManager::SUPPORT_ON);
+    manager.mAudioManagerRecordMap_.EnsureInsert(address, BluetoothAudioManager::WearingStateRecord(true, true));
+    manager.ChangeActiveForSupportChange(address, BluetoothAudioManager::SUPPORT_ON);
+    const std::vector<int> expectedActions = {UpdateOutputStackAction::ACTION_DISABLE_WEAR_DETECTION,
+        UpdateOutputStackAction::ACTION_DISABLE_WEAR_DETECTION, UpdateOutputStackAction::ACTION_UNWEAR,
+        UpdateOutputStackAction::ACTION_ENABLE_WEAR_DETECTION, UpdateOutputStackAction::ACTION_WEAR,
+        UpdateOutputStackAction::ACTION_ENABLE_WEAR_DETECTION};
+    EXPECT_EQ(observer.actions, expectedActions);
+    manager.ClearWearDetectionSupport(address);
+    EXPECT_EQ(manager.GetAudioManagerSupport(address), BluetoothAudioManager::SUPPORT_UNKNOWN);
+    manager.RemoveDisconnectDevice(address);
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_A2DP, ThreadUtil::ENABLED);
+    a2dpService->DeregisterObserver(&observer);
+    a2dpService->DeleteDeviceFromList(RawAddress(address));
+    HILOGI("audio_manager_test_ChangeActiveForSupportChange_001 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_ShouldHandleAsWearAction_004
+ * @tc.desc: wear actions are accepted when a connected profile is in the wear path
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_ShouldHandleAsWearAction_004, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_ShouldHandleAsWearAction_004 enter");
+    const std::string address = "10:20:30:40:50:6C";
+    RawAddress device(address);
+    auto &manager = BluetoothAudioManager::GetInstance();
+    EnsureProfileService(PROFILE_NAME_A2DP_SRC);
+    EXPECT_FALSE(manager.ShouldHandleAsWearAction(address, false, true));
+    EXPECT_FALSE(manager.ShouldHandleAsWearAction(address, true, false));
+    EnsureProfileService(PROFILE_NAME_HFP_AG);
+    BluetoothStateManager *stateManager = BluetoothStateManager::GetInstance();
+    int savedHfpState = 0;
+    bool hasSavedHfpState = stateManager->FindRemoteDeviceHfpAgStateByAddr(address, savedHfpState);
+    stateManager->SetRemoteDeviceHfpAgState(address, HFP_AG_STATE_CONNECTED);
+    EXPECT_TRUE(manager.ShouldHandleAsWearAction(address, true, true));
+    EXPECT_TRUE(manager.IsDeviceWearing(device));
+    if (hasSavedHfpState) {
+        stateManager->SetRemoteDeviceHfpAgState(address, savedHfpState);
+    } else {
+        stateManager->EraseRemoteDeviceHfpAgState(address);
+    }
+    manager.RemoveDisconnectDevice(address);
+    HILOGI("audio_manager_test_ShouldHandleAsWearAction_004 end");
+}
+
+/**
+ * @tc.name: audio_manager_test_DealWithPauseStatus_001
+ * @tc.desc: DealWithPauseStatus skips an empty active device and call or sco sessions
+ * @tc.type: FUNC
+ */
+HWTEST_F(BluetoothAudioManagerTest, audio_manager_test_DealWithPauseStatus_001, TestSize.Level1)
+{
+    HILOGI("audio_manager_test_DealWithPauseStatus_001 enter");
+    const std::string emptyDevice = "10:20:30:40:50:70";
+    const std::string scoDevice = "10:20:30:40:50:72";
+    const std::string normalDevice = "10:20:30:40:50:73";
+    EnsureProfileService(PROFILE_NAME_A2DP_SRC);
+    EnsureProfileService(PROFILE_NAME_HFP_AG);
+    A2dpService *a2dpService = GetServiceInstance(A2DP_ROLE_SOURCE);
+    ASSERT_NE(a2dpService, nullptr);
+    const RawAddress savedActiveDevice = a2dpService->activeDevice_;
+    BluetoothStateManager *stateManager = BluetoothStateManager::GetInstance();
+    int savedEmptyHfpState = 0;
+    bool hasSavedEmptyHfpState = stateManager->FindRemoteDeviceHfpAgStateByAddr("", savedEmptyHfpState);
+    RefusePlayHelper *helper = RefusePlayHelper::GetInstance();
+    RunPauseCase(a2dpService, stateManager, helper, emptyDevice, "", HFP_AG_AUDIO_STATE_DISCONNECTED, true);
+#if defined(BT_AUDIO_TEST_HAS_HFP_SYSTEM_INTERFACE)
+    {
+        const std::string callDevice = "10:20:30:40:50:71";
+        HfpAgSystemInterface &systemInterface = HfpAgSystemInterface::GetInstance();
+        const int savedCallNumber = systemInterface.GetActiveCallNumber();
+        const int savedCallState = systemInterface.GetCallState();
+        systemInterface.SetActiveCallNumber(1);
+        systemInterface.SetCallState(HFP_AG_CALL_STATE_INCOMING);
+        RunPauseCase(a2dpService, stateManager, helper, callDevice, callDevice,
+            HFP_AG_AUDIO_STATE_DISCONNECTED, true);
+        systemInterface.SetActiveCallNumber(savedCallNumber);
+        systemInterface.SetCallState(savedCallState);
+    }
+#endif
+    RunPauseCase(a2dpService, stateManager, helper, scoDevice, scoDevice, HFP_AG_AUDIO_STATE_CONNECTED, true);
+    RunPauseCase(a2dpService, stateManager, helper, normalDevice, normalDevice, HFP_AG_AUDIO_STATE_DISCONNECTED, false);
+    a2dpService->activeDevice_ = savedActiveDevice;
+    if (hasSavedEmptyHfpState) {
+        stateManager->SetRemoteDeviceHfpAgState("", savedEmptyHfpState);
+    } else {
+        stateManager->EraseRemoteDeviceHfpAgState("");
+    }
+    HILOGI("audio_manager_test_DealWithPauseStatus_001 end");
 }
 
 }  // namespace bluetooth

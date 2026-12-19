@@ -21,6 +21,7 @@
 #include "securec.h"
 #include "bluetooth_socket.h"
 #include "napi_bluetooth_utils.h"
+#include "napi_ha_event_utils.h"
 
 namespace OHOS {
 namespace Bluetooth {
@@ -34,6 +35,7 @@ struct SppConnectCallbackInfo : public AsyncCallbackInfo {
     std::string deviceId_ = "";
     std::shared_ptr<BluetoothRemoteDevice> device_ = nullptr;
     std::shared_ptr<SppOption> sppOption_ = nullptr;
+    std::shared_ptr<NapiHaEventUtils> haUtils_ = nullptr;
 };
 
 struct SppCallbackBuffer {

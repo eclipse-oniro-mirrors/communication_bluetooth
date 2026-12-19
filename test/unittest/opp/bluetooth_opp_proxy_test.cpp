@@ -153,7 +153,7 @@ HWTEST_F(BluetoothOppProxyTest, BluetoothOppProxyTest_WriteParcelableStringVecto
     HILOGI("BluetoothOppProxyTest_WriteParcelableStringVector_00100 start");
     std::string device("00:00:00:00:00:00");
     std::vector<std::string> mimeTypes = {"mime1", "mime2"};
-    HILOGI("file size = %{public}lu", mimeTypes.size());
+    HILOGI("file size = %{public}lu", static_cast<unsigned long>(mimeTypes.size()));
     MessageParcel data;
     data.WriteInterfaceToken(BluetoothOppProxy::GetDescriptor());
     data.WriteString(device);
@@ -172,7 +172,7 @@ HWTEST_F(BluetoothOppProxyTest, BluetoothOppProxyTest_WriteParcelableInt32Vector
     HILOGI("BluetoothOppProxyTest_WriteParcelableInt32Vector_00100 start");
     std::string device("00:00:00:00:00:00");
     std::vector<int32_t> mimeTypes = {1, 2};
-    HILOGI("file size = %{public}lu", mimeTypes.size());
+    HILOGI("file size = %{public}lu", static_cast<unsigned long>(mimeTypes.size()));
     MessageParcel data;
     data.WriteInterfaceToken(BluetoothOppProxy::GetDescriptor());
     data.WriteString(device);

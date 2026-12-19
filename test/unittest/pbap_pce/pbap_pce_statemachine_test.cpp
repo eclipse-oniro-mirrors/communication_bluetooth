@@ -26,7 +26,7 @@
 #include "profile_service_manager.h"
 #include "raw_address.h"
 #include "bt_def.h"
-#include "bt_chr_dft_exception.h"
+#include "interface_profile_pbap_pce.h"
 #include "thread_util.h"
 
 using namespace testing;
@@ -343,6 +343,55 @@ HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ConnectedState_Dispatch_
     HILOGI("Pbap_Pce_Statemachine_ConnectedState_Dispatch_00100 end");
 }
 
+namespace {
+class MockPbapSyncObserver : public IPbapPceObserver {
+public:
+    MOCK_METHOD(void, OnConnectionStateChanged, (const RawAddress &, int, int), (override));
+    MOCK_METHOD(void, OnSyncStateChange, (const RawAddress &, int), (override));
+    MOCK_METHOD(void, OnSyncEvent, (const RawAddress &, PbapPceSyncEvent, int), (override));
+};
+}  // namespace
+
+/**
+ * @tc.number: Pbap_Pce_Statemachine_SyncStarted_00100
+ * @tc.name: PceConnectedState download trigger
+ * @tc.desc: Only an accepted download triggers STARTED, independently of DOWNLOADING.
+ */
+HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_SyncStarted_00100, TestSize.Level1)
+{
+    const RawAddress device(g_pbapPceStmAddress);
+    auto observer = std::make_shared<StrictMock<MockPbapSyncObserver>>();
+    auto stateMachine = std::make_shared<PbapPceStateMachine>(device, *g_pbapPceStmServiceImpl_,
+        *g_pbapPceStmServiceImpl_->pbapPceSdp_, observer);
+    PceConnectedState state(PCE_CONNECTED_STATE, *stateMachine, observer);
+    utility::Message download(PCE_REQ_DOWNLOAD);
+
+    EXPECT_TRUE(state.Dispatch(download)); // No OBEX client.
+    stateMachine->CreatePceObexClient(PbapPceObexConfig {});
+    ASSERT_TRUE(stateMachine->SetBusy(true));
+    EXPECT_TRUE(state.Dispatch(download)); // Already downloading.
+    ASSERT_TRUE(stateMachine->SetBusy(false));
+
+    auto &threadUtil = ThreadUtil::GetInstance();
+    auto previousState = ThreadUtil::ENABLED;
+    threadUtil.threadStateMap_.Find(THREAD_ID_PBAP_SYNC, previousState);
+    threadUtil.ChangeThreadState(THREAD_ID_PBAP_SYNC, ThreadUtil::DISABLED);
+    EXPECT_CALL(*observer, OnSyncEvent(_, PbapPceSyncEvent::STARTED, PBAP_PCE_SYNC_FAIL_NONE))
+        .WillOnce([&device](const RawAddress &addr, PbapPceSyncEvent, int) {
+            EXPECT_EQ(addr.GetAddress(), device.GetAddress());
+        });
+    EXPECT_TRUE(state.Dispatch(download)); // Accepted, but the worker cannot run in this test.
+    EXPECT_TRUE(state.Dispatch(download)); // A second queued request must not emit another STARTED.
+    threadUtil.ChangeThreadState(THREAD_ID_PBAP_SYNC, previousState);
+
+    EXPECT_CALL(*observer, OnSyncStateChange(_, static_cast<int>(PBAP_PCE_PHONEBOOK_STATE_DOWNLOADING)));
+    EXPECT_TRUE(state.Dispatch(utility::Message(PCE_PULLPHONEBOOKSIZE_COMPLETED)));
+
+    // Abort ends the sync through PCE_DOWNLOAD_FAILED, so its completion must not emit FINISHED.
+    EXPECT_CALL(*observer, OnSyncStateChange(_, static_cast<int>(PBAP_PCE_PHONEBOOK_STATE_DOWNLOAD_ERROR)));
+    EXPECT_TRUE(state.Dispatch(utility::Message(PCE_ABORTDOWNLOADING_COMPLETED)));
+}
+
 /**
  * @tc.number: Pbap_Pce_Statemachine_DisconnectingState_Dispatch_00100
  * @tc.name: PceDisconnectingState Dispatch
@@ -357,8 +406,15 @@ HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_DisconnectingState_Dispa
     utility::Message msgTransit(PCE_REQ_TRANSIT_TARGET_STATE);
     EXPECT_TRUE(disconnectingState->Dispatch(msgTransit));
 
+    auto observer = std::make_shared<StrictMock<MockPbapSyncObserver>>();
+    PceDisconnectingState state(PCE_DISCONNECTING_STATE, *g_pbapPceStmStateMachine_, observer);
+    InSequence sequence;
+    EXPECT_CALL(*observer, OnSyncEvent(_, PbapPceSyncEvent::FINISHED, PBAP_PCE_SYNC_FAIL_NONE));
     utility::Message msgDownloadComplete(PCE_DOWNLOAD_COMPLETE);
-    EXPECT_TRUE(disconnectingState->Dispatch(msgDownloadComplete));
+    EXPECT_TRUE(state.Dispatch(msgDownloadComplete));
+    EXPECT_CALL(*observer, OnSyncEvent(_, PbapPceSyncEvent::FINISHED, PBAP_PCE_SYNC_FAIL_LOCAL_SESSION));
+    utility::Message msgDownloadFailed(PCE_DOWNLOAD_FAILED, PBAP_PCE_SYNC_FAIL_LOCAL_SESSION);
+    EXPECT_TRUE(state.Dispatch(msgDownloadFailed));
 
     utility::Message msgUnknown(0xFFFF);
     EXPECT_FALSE(disconnectingState->Dispatch(msgUnknown));
@@ -447,80 +503,6 @@ HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ConnectFailReason_00100,
     EXPECT_FALSE(g_pbapPceStmStateMachine_->IsConnectFailed());
     EXPECT_EQ(g_pbapPceStmStateMachine_->GetConnectFailReason(), PBAP_PCE_CONN_FAIL_NONE);
     HILOGI("Pbap_Pce_Statemachine_ConnectFailReason_00100 end");
-}
-
-/**
- * @tc.number: Pbap_Pce_Statemachine_ContactsConnecting_00100
- * @tc.name: RecordContactsConnecting
- * @tc.desc: Verify connecting time is recorded and sync fields are reset when a new connection starts.
- */
-HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ContactsConnecting_00100, TestSize.Level1)
-{
-    HILOGI("Pbap_Pce_Statemachine_ContactsConnecting_00100 start");
-    g_pbapPceStmStateMachine_->RecordContactsConnecting();
-    EXPECT_GT(g_pbapPceStmStateMachine_->chrConnConnectingTime_, 0);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrConnConnectedTime_, 0);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncStartTime_, 0);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncEndTime_, 0);
-    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncStarted_);
-    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncFailed_);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncFailReason_, PBAP_PCE_SYNC_FAIL_NONE);
-    HILOGI("Pbap_Pce_Statemachine_ContactsConnecting_00100 end");
-}
-
-/**
- * @tc.number: Pbap_Pce_Statemachine_ContactsSync_00100
- * @tc.name: MarkChrSyncStart and MarkChrSyncFinish
- * @tc.desc: Verify sync start/finish times, result and fail reason are recorded.
- */
-HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ContactsSync_00100, TestSize.Level1)
-{
-    HILOGI("Pbap_Pce_Statemachine_ContactsSync_00100 start");
-    g_pbapPceStmStateMachine_->RecordContactsConnecting();
-    g_pbapPceStmStateMachine_->MarkChrConnConnected();
-    g_pbapPceStmStateMachine_->MarkChrSyncStart();
-    EXPECT_GT(g_pbapPceStmStateMachine_->chrConnConnectedTime_, 0);
-    EXPECT_TRUE(g_pbapPceStmStateMachine_->chrSyncStarted_);
-    EXPECT_GT(g_pbapPceStmStateMachine_->chrSyncStartTime_, 0);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncEndTime_, 0);
-
-    g_pbapPceStmStateMachine_->MarkChrSyncFinish(true, PBAP_PCE_SYNC_FAIL_OBEX_ERR);
-    EXPECT_TRUE(g_pbapPceStmStateMachine_->chrSyncFailed_);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncFailReason_, PBAP_PCE_SYNC_FAIL_OBEX_ERR);
-    EXPECT_GT(g_pbapPceStmStateMachine_->chrSyncEndTime_, 0);
-
-    g_pbapPceStmStateMachine_->RecordContactsSyncFinish(false, PBAP_PCE_SYNC_FAIL_NONE);
-    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncFailed_);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncFailReason_, PBAP_PCE_SYNC_FAIL_NONE);
-    HILOGI("Pbap_Pce_Statemachine_ContactsSync_00100 end");
-}
-
-/**
- * @tc.number: Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00100
- * @tc.name: ReportContactsSynUeEvent
- * @tc.desc: Verify CONTACTS_SYN_STATUS_RECORD is reported and local record is reset after reporting.
- */
-HWTEST_F(PbapPceStatemachineTest, Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00100, TestSize.Level1)
-{
-    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00100 start");
-    g_pbapPceStmStateMachine_->RecordContactsConnecting();
-    g_pbapPceStmStateMachine_->MarkChrConnConnected();
-    g_pbapPceStmStateMachine_->MarkChrSyncStart();
-    g_pbapPceStmStateMachine_->RecordContactsSyncFinish(false, PBAP_PCE_SYNC_FAIL_NONE);
-    g_pbapPceStmStateMachine_->SetConnectFailReason(PBAP_PCE_CONN_FAIL_TRANSPORT);
-    g_pbapPceStmStateMachine_->MarkConnectFailed();
-
-    g_pbapPceStmStateMachine_->ReportContactsSynUeEvent(true,
-        g_pbapPceStmStateMachine_->GetConnectFailReason());
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrConnConnectingTime_, 0);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrConnConnectedTime_, 0);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncStartTime_, 0);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncEndTime_, 0);
-    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncStarted_);
-    EXPECT_FALSE(g_pbapPceStmStateMachine_->chrSyncFailed_);
-    EXPECT_EQ(g_pbapPceStmStateMachine_->chrSyncFailReason_, PBAP_PCE_SYNC_FAIL_NONE);
-    g_pbapPceStmStateMachine_->ClearConnectFailed();
-    HILOGI("Pbap_Pce_Statemachine_ReportContactsSynUeEvent_00100 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

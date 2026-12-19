@@ -15,6 +15,9 @@
 
 #include <gtest/gtest.h>
 #include <cstring>
+#include <chrono>
+#include <future>
+#include "thread_util.h"
 #include "adapter_device_config.h"
 #include "opp_service_impl.h"
 #include "bluetooth_host.h"
@@ -22,6 +25,8 @@
 #include "base_def.h"
 #include "bluetooth_errorcode.h"
 #include "class_creator.h"
+
+constexpr auto WAIT_2S = std::chrono::seconds(2);
 
 
 using namespace testing;
@@ -34,7 +39,19 @@ using namespace std;
 
 static BluetoothHost *host_;
 const int TIME = 4;
-static string filePath = "/data/service/el1/public/bluetooth/bluetooth_audio_manager_config.xml";
+
+// OppServiceImpl posts work onto the OPP thread capturing 'this'; drain that queue before the
+// fixture destroys the impl so a pending task cannot run on a dead object during teardown.
+static void WaitOppThreadIdle(void)
+{
+    std::promise<void> done;
+    auto future = done.get_future();
+    DoInOppThread([&done]() { done.set_value(); });
+    if (future.wait_for(WAIT_2S) != std::future_status::ready) {
+        HILOGE("WaitOppThreadIdle timeout");
+    }
+}
+static string g_filePath = "/data/service/el1/public/bluetooth/bluetooth_audio_manager_config.xml";
 
 class OppServiceImplTest : public testing::Test {
 public:
@@ -61,6 +78,7 @@ OppServiceImplTest::OppServiceImplTest()
 
 OppServiceImplTest::~OppServiceImplTest()
 {
+    WaitOppThreadIdle();
     if (OppServiceImplTest_) {
         OppServiceImplTest_->stateMachines_.clear();
     }
@@ -94,6 +112,7 @@ void OppServiceImplTest::SetUp()
 
 void OppServiceImplTest::TearDown()
 {
+    WaitOppThreadIdle();
 }
 
 /*
@@ -106,7 +125,7 @@ HWTEST_F(OppServiceImplTest, Opp_Service_Impl_SendFile_00100, TestSize.Level1)
     HILOGI("Opp_Service_Impl_SendFile_00100 start");
     const RawAddress device = RawAddress(addr_);
     std::vector<std::string> filePaths;
-    filePaths.push_back(filePath);
+    filePaths.push_back(g_filePath);
     std::vector<std::string> mimeTypes;
     mimeTypes.push_back("jpg");
     OppServiceImplTest_->StartNextTransfer();

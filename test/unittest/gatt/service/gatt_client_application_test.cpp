@@ -14,8 +14,10 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <chrono>
 #include <future>
 #include <memory>
+#include <thread>
 
 #include "btgatt_client_interface_mock.h"
 #include "gatt_client_application.h"
@@ -31,6 +33,9 @@
 #include "common/bluetooth_hw_interface.h"
 #include "adapter_config.h"
 #include "igatt_api.h"
+
+constexpr auto WAIT_1MS = std::chrono::milliseconds(1);
+constexpr auto WAIT_2S = std::chrono::seconds(2);
 
 using namespace testing;
 using namespace testing::ext;
@@ -85,7 +90,9 @@ static bthwif_interface_t g_btHwIfTest = {
     .size = sizeof(g_btHwIfTest),
     .Init = HwIfInitMock,
     .hwConnAttrSet = HwConnAttrSetMock,
+#ifdef COMM_PROTOCOL_RESOURCE_MGR_ENABLE
     .hwGetBrTransTxRxRate = HwGetBrTransTxRxRate,
+#endif
 };
 } // extern "C"
 
@@ -165,7 +172,7 @@ void GattClientApplicationTest::SetUp()
         HILOGI("gattClientService_ is nullptr");
     }
     // Wait for started
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     ASSERT_NE(g_btgattCallbacks, nullptr);
 
     // Enable gatt thread
@@ -192,6 +199,15 @@ void GattClientApplicationTest::SetConnStateConnected()
     int connId = 1;
     int status = GattStatus::GATT_SUCCESS;
     gattClientApplication_->ConnectCallback(connId, status, clientId, STACK::RawAddress());
+}
+
+// Wait until the GATT thread has processed all tasks queued so far.
+static void WaitGattThreadIdle()
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInGattThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(WAIT_2S), std::future_status::ready);
 }
 
 static constexpr int WAIT_TIMEOUT = 1100; // 1.1s
@@ -288,7 +304,7 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_Connect_003, TestSiz
 {
     HILOGI("gatt_client_application_Connect_003 start");
     SetConnStateConnected();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     gattClientApplication_->Connect(false);
     EXPECT_TRUE(gattClientApplication_->IsConnected());
     HILOGI("gatt_client_application_Connect_003 end");
@@ -370,7 +386,7 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_Disconnect_002, Test
 {
     HILOGI("gatt_client_application_Disconnect_002 start");
     SetConnStateConnected();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     EXPECT_CALL(gattClientInterfaceMock_, Disconnect(_, _, _))
         .WillOnce(Return(BT_STATUS_SUCCESS));
     gattClientApplication_->Disconnect();
@@ -387,7 +403,7 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_Disconnect_003, Test
 {
     HILOGI("gatt_client_application_Disconnect_003 start");
     SetConnStateConnected();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     EXPECT_CALL(gattClientInterfaceMock_, Disconnect(_, _, _))
         .WillOnce(Return(BT_STATUS_FAIL));
     gattClientApplication_->Disconnect();
@@ -504,7 +520,7 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_DiscoveryServices_00
 {
     HILOGI("gatt_client_application_DiscoveryServices_001 start");
     SetConnStateConnected();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     EXPECT_CALL(gattClientInterfaceMock_, SearchService(_, _))
         .WillOnce(Return(BT_STATUS_FAIL));
     gattClientApplication_->DiscoveryServices();
@@ -533,7 +549,7 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_DiscoveryServices_00
 {
     HILOGI("gatt_client_application_DiscoveryServices_003 start");
     SetConnStateConnected();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     EXPECT_CALL(gattClientInterfaceMock_, SearchService(_, _))
         .WillOnce(Return(BT_STATUS_SUCCESS))
         .WillOnce(Return(BT_STATUS_SUCCESS));;
@@ -740,11 +756,11 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_WriteCharacteristicN
         .WillOnce(Return(BT_STATUS_SUCCESS));
     std::vector<uint8_t> value;
     uint16_t handle = 1;
-    std::shared_ptr<utility::Semaphore> semaphore = std::make_shared<utility::Semaphore>(0);
-    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, semaphore);
-    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, semaphore);
+    std::shared_ptr<GattSyncResult> result = std::make_shared<GattSyncResult>();
+    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, result);
+    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, result);
     gattClientApplication_->btIfGattClient_ = nullptr;
-    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, semaphore);
+    gattClientApplication_->WriteCharacteristicNoRespond(handle, value, result);
     HILOGI("gatt_client_application_WriteCharacteristicNoRespond_001 end");
 }
 
@@ -957,7 +973,7 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_RequestConnectionPri
     HILOGI("gatt_client_application_RequestConnectionPriority_001 start");
     int connPriority = 2;
     SetConnStateConnected();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     EXPECT_CALL(gattClientInterfaceMock_, ConnParameterUpdate(_, _, _, _, _, _, _))
         .Times(2)
         .WillOnce(Return(BT_STATUS_FAIL))
@@ -978,7 +994,7 @@ HWTEST_F(GattClientApplicationTest, gatt_client_application_RequestConnectionPri
 {
     HILOGI("gatt_client_application_RequestConnectionPriority_002 start");
     SetConnStateConnected();
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    std::this_thread::sleep_for(WAIT_1MS);
     int connPriority = static_cast<int>(GattConnectionPriority::HIGH);
     gattClientApplication_->RequestConnectionPriority(connPriority);
     connPriority = static_cast<int>(GattConnectionPriority::BALANCED);
@@ -1353,6 +1369,247 @@ HWTEST_F(GattClientApplicationTest, gatt_client_ConvertDisconnectReason_001, Tes
     GattServiceBase::ConvertDisconnectReason(convertReason, reason, reasonMessage);
     EXPECT_EQ(reasonMessage, GATT_DIS_MSG_NO_CONN_TO_CANCEL);
     HILOGI("gatt_client_application_ConvertDisconnectReason_001 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_CancelOpenCallback_002
+ * @tc.desc: Verify CancelOpenCallback ignores a mismatched clientIf and a failed status.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_CancelOpenCallback_002, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_CancelOpenCallback_002 start");
+    const int connId = 1;
+    const int otherClientIf = 2;
+    const int successStatus = GattStatus::GATT_SUCCESS;
+    const int failureStatus = GattStatus::GATT_FAILURE;
+    EXPECT_CALL(*callback_, OnConnectionStateChanged(_, _, _, _, _)).Times(1);
+    gattClientApplication_->CancelOpenCallback(connId, successStatus, otherClientIf, STACK::RawAddress());
+    gattClientApplication_->CancelOpenCallback(connId, failureStatus, clientIf, STACK::RawAddress());
+    gattClientApplication_->CancelOpenCallback(connId, successStatus, clientIf, STACK::RawAddress());
+    EXPECT_FALSE(gattClientApplication_->IsConnected());
+    HILOGI("gatt_client_application_CancelOpenCallback_002 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_RefreshServices_002
+ * @tc.desc: Verify RefreshServices handles disconnected state, missing interface and stack failures.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_RefreshServices_002, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_RefreshServices_002 start");
+    gattClientApplication_->RefreshServices();
+    SetConnStateConnected();
+    const btgatt_client_interface_t *savedInterface = gattClientApplication_->btIfGattClient_;
+    gattClientApplication_->btIfGattClient_ = nullptr;
+    gattClientApplication_->RefreshServices();
+    gattClientApplication_->btIfGattClient_ = savedInterface;
+
+    EXPECT_CALL(gattClientInterfaceMock_, Refresh(_, _)).WillOnce(Return(BT_STATUS_FAIL));
+    gattClientApplication_->RefreshServices();
+    EXPECT_CALL(gattClientInterfaceMock_, Refresh(_, _)).WillOnce(Return(BT_STATUS_SUCCESS));
+    EXPECT_CALL(gattClientInterfaceMock_, SearchService(_, _)).WillOnce(Return(BT_STATUS_FAIL));
+    gattClientApplication_->RefreshServices();
+    EXPECT_CALL(gattClientInterfaceMock_, Refresh(_, _)).WillOnce(Return(BT_STATUS_SUCCESS));
+    EXPECT_CALL(gattClientInterfaceMock_, SearchService(_, _)).WillOnce(Return(BT_STATUS_SUCCESS));
+    gattClientApplication_->RefreshServices();
+    EXPECT_TRUE(gattClientApplication_->IsConnected());
+    HILOGI("gatt_client_application_RefreshServices_002 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_AuthRetryRead_003
+ * @tc.desc: Verify the read characteristic authentication retry reports failure and supports a successful retry.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_AuthRetryRead_003, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_AuthRetryRead_003 start");
+    SetConnStateConnected();
+    const uint16_t handle = 1;
+    const uint16_t valueLen = 1;
+    uint8_t value = 0;
+    btgatt_read_params_t readData {};
+    readData.handle = handle;
+    readData.value.value[0] = value;
+    readData.value.len = valueLen;
+    const int connId = gattClientApplication_->connId_;
+    EXPECT_CALL(*callback_, OnCharacteristicRead(GattStatus::GATT_FAILURE, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, ReadCharacteristic(_, _, _)).WillOnce(Return(BT_STATUS_FAIL));
+    gattClientApplication_->ReadCharacteristicCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, &readData);
+    WaitGattThreadIdle();
+
+    // A normal callback resets the retry state; the retried read then succeeds without another callback.
+    EXPECT_CALL(*callback_, OnCharacteristicRead(GattStatus::GATT_SUCCESS, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, ReadCharacteristic(_, _, _)).WillOnce(Return(BT_STATUS_SUCCESS));
+    gattClientApplication_->ReadCharacteristicCallback(connId, GattStatus::GATT_SUCCESS, &readData);
+    WaitGattThreadIdle();
+    gattClientApplication_->ReadCharacteristicCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, &readData);
+    WaitGattThreadIdle();
+    EXPECT_TRUE(gattClientApplication_->IsConnected());
+    HILOGI("gatt_client_application_AuthRetryRead_003 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_AuthRetryReadDescriptor_004
+ * @tc.desc: Verify the read descriptor authentication retry reports failure and supports a successful retry.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_AuthRetryReadDescriptor_004, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_AuthRetryReadDescriptor_004 start");
+    SetConnStateConnected();
+    const uint16_t handle = 1;
+    const uint16_t valueLen = 1;
+    uint8_t value = 0;
+    btgatt_read_params_t readData {};
+    readData.handle = handle;
+    readData.value.value[0] = value;
+    readData.value.len = valueLen;
+    const int connId = gattClientApplication_->connId_;
+    EXPECT_CALL(*callback_, OnDescriptorRead(GattStatus::GATT_FAILURE, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, ReadDescriptor(_, _, _)).WillOnce(Return(BT_STATUS_FAIL));
+    gattClientApplication_->ReadDescriptorCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, readData);
+    WaitGattThreadIdle();
+
+    EXPECT_CALL(*callback_, OnDescriptorRead(GattStatus::GATT_SUCCESS, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, ReadDescriptor(_, _, _)).WillOnce(Return(BT_STATUS_SUCCESS));
+    gattClientApplication_->ReadDescriptorCallback(connId, GattStatus::GATT_SUCCESS, readData);
+    WaitGattThreadIdle();
+    gattClientApplication_->ReadDescriptorCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, readData);
+    WaitGattThreadIdle();
+    EXPECT_TRUE(gattClientApplication_->IsConnected());
+    HILOGI("gatt_client_application_AuthRetryReadDescriptor_004 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_AuthRetryWriteDescriptor_005
+ * @tc.desc: Verify the write descriptor authentication retry reports failure and supports a successful retry.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_AuthRetryWriteDescriptor_005, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_AuthRetryWriteDescriptor_005 start");
+    SetConnStateConnected();
+    const uint16_t handle = 1;
+    const int connId = gattClientApplication_->connId_;
+    EXPECT_CALL(*callback_, OnDescriptorWrite(GattStatus::GATT_FAILURE, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, WriteDescriptor(_, _, _, _)).WillOnce(Return(BT_STATUS_FAIL));
+    gattClientApplication_->WriteDescriptorCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, handle);
+    WaitGattThreadIdle();
+
+    EXPECT_CALL(*callback_, OnDescriptorWrite(GattStatus::GATT_SUCCESS, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, WriteDescriptor(_, _, _, _)).WillOnce(Return(BT_STATUS_SUCCESS));
+    gattClientApplication_->WriteDescriptorCallback(connId, GattStatus::GATT_SUCCESS, handle);
+    WaitGattThreadIdle();
+    gattClientApplication_->WriteDescriptorCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, handle);
+    WaitGattThreadIdle();
+    EXPECT_TRUE(gattClientApplication_->IsConnected());
+    HILOGI("gatt_client_application_AuthRetryWriteDescriptor_005 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_AuthRetryWriteCharacteristic_006
+ * @tc.desc: Verify the write characteristic authentication retry reports failure and supports a successful retry.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_AuthRetryWriteCharacteristic_006, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_AuthRetryWriteCharacteristic_006 start");
+    SetConnStateConnected();
+    const uint16_t handle = 1;
+    btgatt_rsp_params_t rsp {};
+    const int connId = gattClientApplication_->connId_;
+    EXPECT_CALL(*callback_, OnCharacteristicWrite(GattStatus::GATT_FAILURE, _, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, WriteCharacteristic(_, _, _, _, _)).WillOnce(Return(BT_STATUS_FAIL));
+    gattClientApplication_->WriteCharacteristicCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, handle, rsp);
+    WaitGattThreadIdle();
+
+    EXPECT_CALL(*callback_, OnCharacteristicWrite(GattStatus::GATT_SUCCESS, _, _)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, WriteCharacteristic(_, _, _, _, _))
+        .WillOnce(Return(BT_STATUS_SUCCESS));
+    gattClientApplication_->WriteCharacteristicCallback(connId, GattStatus::GATT_SUCCESS, handle, rsp);
+    WaitGattThreadIdle();
+    gattClientApplication_->WriteCharacteristicCallback(
+        connId, OHOS_GATT_INSUFFICIENT_AUTHENTICATION, handle, rsp);
+    WaitGattThreadIdle();
+    EXPECT_TRUE(gattClientApplication_->IsConnected());
+    HILOGI("gatt_client_application_AuthRetryWriteCharacteristic_006 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_CongestionCallback_002
+ * @tc.desc: Verify CongestionCallback handles matched and mismatched connection ids without side effects.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_CongestionCallback_002, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_CongestionCallback_002 start");
+    SetConnStateConnected();
+    const int otherConnId = 2;
+    gattClientApplication_->CongestionCallback(gattClientApplication_->connId_, true);
+    gattClientApplication_->CongestionCallback(otherConnId, false);
+    EXPECT_TRUE(gattClientApplication_->IsConnected());
+    HILOGI("gatt_client_application_CongestionCallback_002 end");
+}
+
+/**
+ * @tc.name: gatt_client_application_SetPhy_002
+ * @tc.desc: Verify SetPhy reports failure on a stack error and stays silent on success.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_SetPhy_002, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_SetPhy_002 start");
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    EXPECT_CALL(*callback_, OnBlePhyUpdate(0, 0, GattStatus::GATT_FAILURE)).Times(1);
+    EXPECT_CALL(gattClientInterfaceMock_, SetPreferredPhy(_, _, _, _))
+        .WillOnce(Return(BT_STATUS_FAIL))
+        .WillOnce(Return(BT_STATUS_SUCCESS));
+    gattClientApplication_->SetPhy(phy1M, phy1M, 0);
+    gattClientApplication_->SetPhy(phy1M, phy1M, 0);
+    HILOGI("gatt_client_application_SetPhy_002 end");
+}
+
+static bool g_readPhyCalled = false;
+static bt_status_t g_readPhyStatus = BT_STATUS_FAIL;
+
+/**
+ * @tc.name: gatt_client_application_ReadPhy_002
+ * @tc.desc: Verify ReadPhy reports failure on a stack error and stays silent on success.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattClientApplicationTest, gatt_client_application_ReadPhy_002, TestSize.Level1)
+{
+    HILOGI("gatt_client_application_ReadPhy_002 start");
+    const btgatt_client_interface_t *savedInterface = gattClientApplication_->btIfGattClient_;
+    btgatt_client_interface_t probeInterface = *savedInterface;
+    probeInterface.read_phy = [](const STACK::RawAddress &bdAddr,
+        std::function<void(uint8_t txPhy, uint8_t rxPhy, uint8_t status)> cb) -> bt_status_t {
+        g_readPhyCalled = true;
+        return g_readPhyStatus;
+    };
+    gattClientApplication_->btIfGattClient_ = &probeInterface;
+    g_readPhyCalled = false;
+    g_readPhyStatus = BT_STATUS_FAIL;
+    EXPECT_CALL(*callback_, OnBlePhyRead(0, 0, GattStatus::GATT_FAILURE)).Times(1);
+    gattClientApplication_->ReadPhy();
+    EXPECT_TRUE(g_readPhyCalled);
+
+    g_readPhyCalled = false;
+    g_readPhyStatus = BT_STATUS_SUCCESS;
+    gattClientApplication_->ReadPhy();
+    EXPECT_TRUE(g_readPhyCalled);
+    gattClientApplication_->btIfGattClient_ = savedInterface;
+    HILOGI("gatt_client_application_ReadPhy_002 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

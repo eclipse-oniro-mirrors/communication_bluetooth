@@ -78,6 +78,40 @@ ohos_unittest("btfw_gatt_client_c_unit_test") {
   }
 }
 
+ohos_unittest("btfw_c_adapter_unit_test") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+
+  sources = [
+    "c_adapter_gap_test.cpp",
+    "c_adapter_gatt_server_test.cpp",
+    "c_adapter_gatt_scan_test.cpp",
+  ]
+
+  configs = [ ":module_private_config" ]
+  configs += [ "${bluetooth_unittest_utils_path}:unittest_utils_config" ]
+
+  deps = [
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
+    "${bluetooth_unittest_utils_path}:unittest_utils_static",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "hilog:libhilog",
+    "googletest:gtest_main",
+    "resource_management:global_resmgr",
+  ]
+
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+}
+
 group("unittest") {
   testonly = true
 
@@ -87,6 +121,7 @@ group("unittest") {
     deps += [
       ":btfw_gatt_c_unit_test",
       ":btfw_gatt_client_c_unit_test",
+      ":btfw_c_adapter_unit_test",
     ]
   }
 }

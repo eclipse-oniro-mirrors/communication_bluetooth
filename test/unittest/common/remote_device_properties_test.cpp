@@ -17,13 +17,18 @@
 #include <gtest/gtest.h>
 #include <cstring>
 #include <cstdlib>
+#include <chrono>
+#include <future>
 #include "remote_device_properties.h"
+#include "thread_util.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_host.h"
 #include "bluetooth_log.h"
 #include "bluetooth_hw_interface.h"
 #include "bluetooth_workspace_manager.h"
 #include "btcommon/timer_manager.h"
+
+constexpr auto WAIT_2S = std::chrono::seconds(2);
 
 using namespace testing;
 using namespace testing::ext;
@@ -34,6 +39,18 @@ namespace bluetooth {
 static BluetoothHost *host_;
 constexpr int TIME = 2;
 RemoteDeviceProperties remoteDeviceProperties;
+
+// Some cases dispatch RemoteDeviceProperties callbacks onto the adapter-manager thread; drain
+// that queue before the file-scope object (captured as 'this') is destroyed at process exit.
+static void WaitAdapterManagerThreadIdle(void)
+{
+    std::promise<void> done;
+    auto future = done.get_future();
+    DoInAdapterManagerThread([&done]() { done.set_value(); });
+    if (future.wait_for(WAIT_2S) != std::future_status::ready) {
+        HILOGE("WaitAdapterManagerThreadIdle timeout");
+    }
+}
 
 static std::string ToHexString(int value)
 {
@@ -61,6 +78,7 @@ public:
     }
     static void TearDownTestCase()
     {
+        WaitAdapterManagerThreadIdle();
         host_ = nullptr;
         utility::CloseAllTimer();
     }
@@ -254,6 +272,20 @@ HWTEST_F(RemoteDevicePropertiesTest, remote_device_properties_test_012, TestSize
     RawAddress device = RawAddress("00:11:22:33:44:55");
     EXPECT_FALSE(remoteDeviceProperties.RemovePair(device));
     HILOGI("remote_device_properties_test_012 end");
+}
+
+/*
+ * @tc.number: remote_device_properties_test_012_caller_name
+ * @tc.name: RemovePairWithCallerName
+ * @tc.desc:
+ */
+HWTEST_F(RemoteDevicePropertiesTest, remote_device_properties_remove_pair_with_caller_name_001, TestSize.Level1)
+{
+    HILOGI("remote_device_properties_remove_pair_with_caller_name_001 enter");
+    RawAddress device = RawAddress("00:11:22:33:44:55");
+    EXPECT_FALSE(remoteDeviceProperties.RemovePair(device, "com.example.app"));
+    EXPECT_FALSE(remoteDeviceProperties.RemovePair(device, ""));
+    HILOGI("remote_device_properties_remove_pair_with_caller_name_001 end");
 }
 
 /*

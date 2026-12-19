@@ -210,7 +210,9 @@ int32_t BluetoothGattClientStub::WriteCharacteristicInner(MessageParcel &data, M
     }
     bool withoutRespond = data.ReadBool();
     bool isWithContext = data.ReadBool();
-    int result = WriteCharacteristic(appId, characteristic.get(), withoutRespond, isWithContext);
+    bool isCongestionReportEnabled = data.ReadBool();
+    int result = WriteCharacteristic(appId, characteristic.get(), withoutRespond, isWithContext,
+        isCongestionReportEnabled);
     bool ret = reply.WriteInt32(result);
     if (!ret) {
         HILOGE("BluetoothGattClientStub: reply writing failed.");

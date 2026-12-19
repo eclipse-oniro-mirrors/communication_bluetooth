@@ -1378,7 +1378,7 @@ bool BluetoothHost::IsBtProhibitedByEdm(void)
     return false;
 }
 
-static bool IsBluetoothSystemAbilityOn(void)
+bool BluetoothHost::IsBluetoothSystemAbilityOn() const
 {
     auto samgrProxy = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
     CHECK_AND_RETURN_LOG_RET(samgrProxy != nullptr, false, "samgrProxy is nullptr");
@@ -1511,7 +1511,7 @@ int32_t BluetoothHost::GetVirtualAddressByHash(int hashAlgorithmType,
 {
     CHECK_AND_RETURN_LOG_RET(IS_BT_ENABLED(), BT_ERR_INVALID_STATE, "bluetooth is off.");
     sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
-    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INTERNAL_ERROR, "proxy is nullptr");
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_PROXY_NULL, "proxy is nullptr");
     return proxy->GetVirtualAddressByHash(hashAlgorithmType, hashValue, virtualAddress);
 }
 
@@ -1572,6 +1572,22 @@ int BluetoothHost::GetBleMacByBrMac(const std::string &brMac, std::string &bleMa
     sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
     CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_UNAVAILABLE_PROXY, "proxy is nullptr");
     return proxy->GetBleMacByBrMac(brMac, bleMac);
+}
+
+int BluetoothHost::StartSnoopCapture(int &fd)
+{
+    sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
+    // IsBrEnabled() also treats a null proxy as "off"; keep the API result
+    // consistent and treat an unavailable service as Bluetooth not fully on.
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INVALID_STATE, "proxy is nullptr");
+    return proxy->StartSnoopCapture(fd);
+}
+
+int BluetoothHost::StopSnoopCapture()
+{
+    sptr<IBluetoothHost> proxy = GetRemoteProxy<IBluetoothHost>(BLUETOOTH_HOST);
+    CHECK_AND_RETURN_LOG_RET(proxy != nullptr, BT_ERR_INVALID_STATE, "proxy is nullptr");
+    return proxy->StopSnoopCapture();
 }
 } // namespace Bluetooth
 } // namespace OHOS

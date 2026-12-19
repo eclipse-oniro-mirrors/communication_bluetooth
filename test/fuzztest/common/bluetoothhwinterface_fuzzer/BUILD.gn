@@ -34,6 +34,7 @@ ohos_fuzztest("BluetoothHwInterfaceFuzzTest") {
     "-Wno-non-c-typedef-for-linkage",
     "-Wimplicit-const-int-float-conversion",
   ]
+  cflags_cc = [ "-Wno-return-type-c-linkage" ]
   include_dirs = [
     "$SUBSYSTEM_DIR/bluetooth/frameworks/inner/include",
     "$SUBSYSTEM_DIR/bluetooth/interfaces/inner_api/include",

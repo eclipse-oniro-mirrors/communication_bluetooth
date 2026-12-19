@@ -252,8 +252,7 @@
     _ZN4OHOS9Bluetooth10GattClient18ReadCharacteristicERNS0_18GattCharacteristicE;
     _ZN4OHOS9Bluetooth10GattClient18RequestFastestConnEv;
     _ZN4OHOS9Bluetooth10GattClient19ReadRemoteRssiValueEv;
-    _ZN4OHOS9Bluetooth10GattClient19WriteCharacteristicERNS0_18GattCharacteristicENSt3__h6vectorIhNS4_9allocatorIhEEEEb;
-    _ZN4OHOS9Bluetooth10GattClient19WriteCharacteristicERNS0_18GattCharacteristicEb;
+    *Bluetooth*GattClient*WriteCharacteristic*;
     _ZN4OHOS9Bluetooth10GattClient23SetNotifyCharacteristicERNS0_18GattCharacteristicEb;
     _ZN4OHOS9Bluetooth10GattClient24ReadCharacteristicByUuidERKNSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEii;
     _ZN4OHOS9Bluetooth10GattClient25RequestConnectionPriorityEi;
@@ -293,7 +292,7 @@
     _ZN4OHOS9Bluetooth10GattServer16CancelConnectionERKNS0_21BluetoothRemoteDeviceE;
     _ZN4OHOS9Bluetooth10GattServer17GetConnectedStateERKNSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEERi;
     _ZN4OHOS9Bluetooth10GattServer17RemoveGattServiceERKNS0_11GattServiceE;
-    _ZN4OHOS9Bluetooth10GattServer27NotifyCharacteristicChangedERKNS0_21BluetoothRemoteDeviceERKNS0_18GattCharacteristicEb;
+    *Bluetooth*GattServer*NotifyCharacteristicChanged*;
     _ZN4OHOS9Bluetooth10GattServer4impl12BuildServiceERKNS0_20BluetoothGattServiceE;
     _ZN4OHOS9Bluetooth10GattServer4impl14BuildRequestIdEhh;
     _ZN4OHOS9Bluetooth10GattServer4impl14FindDescriptorEt;
@@ -521,9 +520,11 @@
     _ZN4OHOS9Bluetooth13BluetoothHost16SetBtChannelScanEbj;
     _ZN4OHOS9Bluetooth13BluetoothHost16SetFastScanLevelEi;
     _ZN4OHOS9Bluetooth13BluetoothHost16StartBtDiscoveryEv;
+    _ZN4OHOS9Bluetooth13BluetoothHost16StopSnoopCaptureEv;
     _ZN4OHOS9Bluetooth13BluetoothHost17CancelBtDiscoveryEv;
     _ZN4OHOS9Bluetooth13BluetoothHost17RestrictBluetoothENSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE;
     _ZN4OHOS9Bluetooth13BluetoothHost17SetCarKeyCardDataERKNSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEEi;
+    _ZN4OHOS9Bluetooth13BluetoothHost17StartSnoopCaptureERi;
     _ZN4OHOS9Bluetooth13BluetoothHost18DeregisterObserverENSt3__h10shared_ptrINS0_21BluetoothHostObserverEEE;
     _ZN4OHOS9Bluetooth13BluetoothHost18NotifyDialogResultEjb;
     _ZN4OHOS9Bluetooth13BluetoothHost18UpdateRefusePolicyE*;
@@ -1896,6 +1897,7 @@
     _ZNK4OHOS9Bluetooth13BluetoothHost23GetBtDiscoveryEndMillisEv;
     _ZNK4OHOS9Bluetooth13BluetoothHost23GetVirtualAddressByHashEiRKNSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEERS8_;
     _ZNK4OHOS9Bluetooth13BluetoothHost25DisconnectAllowedProfilesERKNSt3__h12basic_stringIcNS2_11char_traitsIcEENS2_9allocatorIcEEEE;
+    _ZNK4OHOS9Bluetooth13BluetoothHost26IsBluetoothSystemAbilityOnEv;
     _ZNK4OHOS9Bluetooth13BluetoothHost30GetBleMaxAdvertisingDataLengthEv;
     _ZNK4OHOS9Bluetooth13BluetoothHost30GetMaxNumConnectedAudioDevicesEv;
     _ZNK4OHOS9Bluetooth13HandsFreeUnit11GetScoStateERKNS0_21BluetoothRemoteDeviceE;

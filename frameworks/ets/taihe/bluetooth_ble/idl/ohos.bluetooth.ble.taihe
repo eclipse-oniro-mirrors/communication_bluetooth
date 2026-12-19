@@ -247,7 +247,7 @@ struct GattPermissions {
 }
 
 union UndefinedType {
-    @undefined undefined;
+    undefined: @undefined unit;
 }
 
 function StopAdvertising(): void;
@@ -347,6 +347,12 @@ interface GattClientDevice {
     @rename("writeCharacteristicValue")
     WriteCharacteristicValueAsync(characteristic: BLECharacteristic, writeType: GattWriteType, callback: @sts_type("AsyncCallback<void>") Opaque): void;
 
+    @rename("writeCharacteristicValue")
+    WriteCharacteristicValueCongestionPromise(characteristic: BLECharacteristic, writeType: GattWriteType, isCongestionReportEnabled: bool):  @sts_type("Promise<void>") Opaque;
+
+    OnCongestionChange(callback:(data: CongestionChangeState) => void): void;
+    OffCongestionChange(callback: Optional<(data: CongestionChangeState) => void>): void;
+
     OnBLEMtuChange(callback:(data: i32) => void): void;
     OffBLEMtuChange(callback: Optional<(data: i32) => void>): void;
 
@@ -390,6 +396,12 @@ interface GattServer {
 
     @rename("notifyCharacteristicChanged")
     NotifyCharacteristicChangedAsync(deviceId: String, notifyCharacteristic: NotifyCharacteristic, callback: @sts_type("AsyncCallback<void>") Opaque): void;
+
+    @rename("notifyCharacteristicChanged")
+    NotifyCharacteristicChangedCongestionPromise(deviceId: String, notifyCharacteristic: NotifyCharacteristic, isCongestionReportEnabled: bool):  @sts_type("Promise<void>") Opaque;
+
+    OnCongestionChange(callback:(data: CongestionChangeState) => void): void;
+    OffCongestionChange(callback: Optional<(data: CongestionChangeState) => void>): void;
 
     OnBlePhyUpdate(callback:(data: PhyValue) => void): void;
     OffBlePhyUpdate(callback: Optional<(data: PhyValue) => void>): void;
@@ -468,6 +480,11 @@ struct BLEConnectionChangeState {
     state: ProfileConnectionState;
     reason: Optional<GattDisconnectReason>;
     reasonMessage: Optional<String>;
+}
+
+struct CongestionChangeState {
+    deviceId: String;
+    congested: bool;
 }
 
 enum GattDisconnectReason: i32 {

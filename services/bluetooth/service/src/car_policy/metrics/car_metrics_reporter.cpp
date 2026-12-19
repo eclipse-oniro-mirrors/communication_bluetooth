@@ -21,9 +21,31 @@
 #include "log.h"
 
 #include "bt_chr_ue_manager.h"
+#include "interface_profile_pbap_pce.h"
 
 namespace OHOS {
 namespace bluetooth {
+namespace {
+constexpr int32_t CONTACTS_RESULT_FAIL = 0;
+constexpr int32_t CONTACTS_RESULT_SUCCESS = 1;
+
+void FillPbapSyncResult(const PbapSyncRecord &record, ContactsSynStatusRecord &out)
+{
+    // 即使未采集到开始时点，也保留已知的同步结束结果。
+    if (record.syncStart.empty() && record.syncEnd.empty()) {
+        return;
+    }
+    out.hasSyncResult = true;
+    if (!record.syncFailed && !record.syncEnd.empty()) {
+        out.syncResult = CONTACTS_RESULT_SUCCESS;
+        out.syncFailReason = PBAP_PCE_SYNC_FAIL_NONE;
+        return;
+    }
+    int reason = record.syncFailed ? record.syncFailReason : PBAP_PCE_SYNC_FAIL_DISCONNECT;
+    out.syncResult = CONTACTS_RESULT_FAIL;
+    out.syncFailReason = (reason > PBAP_PCE_SYNC_FAIL_NONE) ? reason : PBAP_PCE_SYNC_FAIL_OBEX_ERR;
+}
+}  // namespace
 
 void CarMetricsReporter::ReportCallRecord(const std::string &callIncoming, const std::string &callStart,
                                           const std::string &callEnd, const std::string &scoSwitch)
@@ -36,8 +58,7 @@ void CarMetricsReporter::ReportCallRecord(const std::string &callIncoming, const
     ue->WriteCallServiceStatusRecordUe(callIncoming, callStart, callEnd, scoSwitch);
 }
 
-void CarMetricsReporter::ReportPbapSync(const std::string &connecting, const std::string &connected,
-                                        const std::string &syncStart, const std::string &syncEnd,
+void CarMetricsReporter::ReportPbapSync(const std::string &addr, const PbapSyncRecord &record,
                                         const std::string &disconnected)
 {
     auto ue = BtChrUeManager::GetInstance();
@@ -45,7 +66,24 @@ void CarMetricsReporter::ReportPbapSync(const std::string &connecting, const std
         HILOGW("BtChrUeManager null, skip ReportPbapSync");
         return;
     }
-    ue->WriteContactsSynStatusRecordUe(connecting, connected, syncStart, syncEnd, disconnected);
+    ue->WriteContactsSynStatusRecordUe(BuildPbapSyncReport(addr, record, disconnected));
+}
+
+ContactsSynStatusRecord CarMetricsReporter::BuildPbapSyncReport(
+    const std::string &addr, const PbapSyncRecord &record, const std::string &disconnected)
+{
+    ContactsSynStatusRecord out;
+    out.addr = addr;
+    out.pbapConnecting = record.connecting;
+    out.pbapConnected = record.connected;
+    out.syncStart = record.syncStart;
+    out.syncEnd = record.syncEnd;
+    out.pbapDisconnected = disconnected;
+    bool connSucceeded = !record.connected.empty() && record.connFailReason == PBAP_PCE_CONN_FAIL_NONE;
+    out.connResult = connSucceeded ? CONTACTS_RESULT_SUCCESS : CONTACTS_RESULT_FAIL;
+    out.connFailReason = record.connFailReason;
+    FillPbapSyncResult(record, out);
+    return out;
 }
 
 void CarMetricsReporter::ReportProfileLinkRecord(int profileType, int reconnect,

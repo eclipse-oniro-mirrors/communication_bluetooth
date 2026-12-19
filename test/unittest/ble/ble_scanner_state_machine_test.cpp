@@ -29,6 +29,8 @@
 #include "btcommon/timer_manager.h"
 #include "bluetooth_log.h"
 
+constexpr auto WAIT_300MS = std::chrono::milliseconds(300);
+
 using namespace OHOS;
 using namespace OHOS::Bluetooth;
 using namespace OHOS::bluetooth;
@@ -624,22 +626,34 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_007, TestSiz
 
     const int timeoutDelay = 30;
     stateMachine_->SetTimeoutMs(timeoutDelay);
+    // The 30 ms scan timeout fires on the event runner; poll for the stopped state instead of
+    // sleeping exactly the timeout, which raced under load.
+    auto waitForStopped = [this]() {
+        const int waitTimeoutMs = 500;
+        const int stepMs = 5;
+        for (int waited = 0; waited <= waitTimeoutMs; waited += stepMs) {
+            if (GetCurrentState() == BLE_SCAN_STOPPED) {
+                return;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(stepMs));
+        }
+    };
     CHECK_STATE_STOPPED();
     stateMachine_->SendMessage(T_START_EVENT_1);
     CHECK_STATE_STARTING();
-    std::this_thread::sleep_for(std::chrono::milliseconds(timeoutDelay));
+    waitForStopped();
     CHECK_STATE_STOPPED();
 
     StartCycleInit(T_START_EVENT_1);
     stateMachine_->SendMessage(T_STOP_EVENT_1);
     CHECK_STATE_STOPPING();
-    std::this_thread::sleep_for(std::chrono::milliseconds(timeoutDelay));
+    waitForStopped();
     CHECK_STATE_STOPPED();
 
     StartCycleInit(T_START_EVENT_1);
     stateMachine_->SendMessage(T_START_EVENT_2);
     CHECK_STATE_INNER_STOPPING();
-    std::this_thread::sleep_for(std::chrono::milliseconds(timeoutDelay));
+    waitForStopped();
     CHECK_STATE_STOPPED();
     HILOGI("ble_scanner_state_machine_test_007 end");
 }
@@ -2042,7 +2056,7 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_044, TestSiz
     EnableShCollaboration();
     stateMachine_->SendMessage(T_STOP_EVENT_1);
     CHECK_STATE_SH_COLLABORATION();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::this_thread::sleep_for(WAIT_300MS);
     CHECK_STATE_STOPPING();
     stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
     CHECK_STATE_STOPPED();
@@ -2094,7 +2108,7 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_045, TestSiz
     EnableShCollaboration();
     stateMachine_->SendMessage(T_START_EVENT_2);
     CHECK_STATE_SH_COLLABORATION();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::this_thread::sleep_for(WAIT_300MS);
     CHECK_STATE_INNER_STOPPING();
     stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
     CHECK_STATE_STARTING();
@@ -2618,4 +2632,74 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_058, TestSiz
     CHECK_STATE_STARTED();
     EXPECT_FALSE(stateMachine_->optimalParam_.legacy);
     HILOGI("ble_scanner_state_machine_test_058 end");
+}
+
+/**
+ * @tc.name: ble_scanner_state_machine_test_059
+ * @tc.desc: Verify the BleScannerStateMachine:
+ *           Start(app2 60/600)->StartSuccess->Start(app4 1000/1000)->StopSuccess->
+ *           Start(app4)->StartSuccess->(app4 stopped scan)->Stop(app4) with the
+ *           resume START_EVENT(app4) pending. The stale pending START_EVENT is not counted in
+ *           the optimal parameter calculation, so the parameter re-negotiation is triggered and
+ *           the scan is restarted with the parameters of the apps which all still scanning instead
+ *           of keeping the parameters of the stopped app.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_059, TestSize.Level0)
+{
+    HILOGI("ble_scanner_state_machine_test_059 enter");
+    NiceMock<BleScannerInterfaceMock> interface;
+    appActiveScan_ = true;
+    InitStateMachine(interface, true);
+    {
+        InSequence s;
+        EXPECT_CALL(interface, StartScan(GetTestScanSetting(T_START_EVENT_2)));
+        EXPECT_CALL(interface, ReportStartedEvent(20, 20, 2, 0)).Times(1);
+        EXPECT_CALL(interface, StopScan());
+        EXPECT_CALL(interface, StartScan(GetTestScanSetting(T_START_EVENT_4)));
+        EXPECT_CALL(interface, ReportStartedEvent(40, 40, 4, 0)).Times(1);
+        EXPECT_CALL(interface, ReportStoppedEvent(40, 40, 4, 0)).Times(1);
+        EXPECT_CALL(interface, StopScan());
+        EXPECT_CALL(interface, StartScan(GetTestScanSetting(T_START_EVENT_2)));
+    }
+
+    /* app2(60/600) is scanning */
+    CHECK_STATE_STOPPED();
+    StartCycleInit(T_START_EVENT_2);
+    CHECK_STATE_STARTED();
+
+    /* app4(1000/1000, larger duty cycle) joins and thescan is restarted for re-negotiation,
+       then app4 stops and starts again quickly, so the events are pending in the queue:
+       [inner Start(app4), Stop(app4), Start(app4)] */
+    stateMachine_->SendMessage(T_START_EVENT_4);
+    CHECK_STATE_INNER_STOPPING();
+    stateMachine_->SendMessage(T_STOP_EVENT_4);
+    stateMachine_->SendMessage(T_START_EVENT_4);
+    CHECK_STATE_INNER_STOPPING();
+    EXPECT_EQ(stateMachine_->priorityEventQueue_.size(), 3);
+
+    /* the inner Start(app4) is dispatched and app4 becomes the current app*/
+    stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
+    CHECK_STATE_STARTING();
+
+    /* app4 stopped scan before its pending resume START_EVENT is dispatched*/
+    stoppedScannerIds_.insert(4);
+    stateMachine_->SendMessage(T_START_SUCCESS_EVENT);
+    CHECK_STATE_STOPPING();
+
+    /* the stale pending Start(app4) is not counted, the optimal parameter is changed and
+       the scan is restarted with the parameters of app2 which is still scanning */
+    EXPECT_EQ(stateMachine_->appQueue_.size(), 1);
+    EXPECT_EQ(stateMachine_->priorityEventQueue_.size(), 2);
+    stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
+    CHECK_STATE_STARTING();
+    stateMachine_->SendMessage(T_START_SUCCESS_EVENT);
+    CHECK_STATE_STARTED();
+
+    /* the pending resume START_EVENT(app4) is discarded and no parameter of app4 remains */
+    EXPECT_EQ(stateMachine_->appQueue_.size(), 1);
+    EXPECT_EQ(stateMachine_->priorityEventQueue_.size(), 0);
+    EXPECT_EQ(stateMachine_->optimalParam_.scanWindow, BLE_SCAN_MODE_OP_P10_60_600_WINDOW_MS);
+    EXPECT_EQ(stateMachine_->optimalParam_.scanInterval, BLE_SCAN_MODE_OP_P10_60_600_INTERVAL_MS);
+    HILOGI("ble_scanner_state_machine_test_059 end");
 }

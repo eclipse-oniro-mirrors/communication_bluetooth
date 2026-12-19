@@ -29,6 +29,8 @@ namespace OHOS {
 namespace bluetooth {
 constexpr int TIME = 2;
 constexpr int MAX_DEVICE_INFO_NUM = 100;
+constexpr int MAX_AUTH_RESULT_INFO_SIZE = 5;
+constexpr int AUTH_RESULT_ADD_COUNT = 6;
 static BluetoothHost *host_;
 class BtChrSubeventManagerTest : public testing::Test {
 public:
@@ -77,6 +79,19 @@ HWTEST_F(BtChrSubeventManagerTest, Test_GetDeviceInfoFromMap_001, TestSize.Level
     EXPECT_TRUE(GetDeviceInfoFromMap(addr, deviceInfo));
     EXPECT_TRUE(deviceInfo.linkType == 1);
     HILOGI("Test_GetDeviceInfoFromMap_001 end");
+}
+
+/**
+ * @tc.name: Test_SetLocalDeviceNameNull_001
+ * @tc.desc: A null update keeps the existing local name in BTCOMMON.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrSubeventManagerTest, Test_SetLocalDeviceNameNull_001, TestSize.Level1)
+{
+    char name[] = "DeviceName";
+    BtChrSetLocalDeviceName(name);
+    BtChrSetLocalDeviceName(nullptr);
+    EXPECT_NE(BtChrGetBtCommonJsonStr("").find("\"LOCALDEVICENAME\":\"DeviceName\""), std::string::npos);
 }
 
 /**
@@ -482,6 +497,30 @@ HWTEST_F(BtChrSubeventManagerTest, Test_BtChrAddAuthResultInfo_001, TestSize.Lev
 }
 
 /**
+ * @tc.name: Test_BtChrAuthResultJson_001
+ * @tc.desc: Verify auth result queue keeps at most the latest records and is erased after query.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrSubeventManagerTest, Test_BtChrAuthResultJson_001, TestSize.Level1)
+{
+    HILOGI("Test_BtChrAuthResultJson_001 enter");
+    std::string missingAddr = "aa:bb:cc:dd:ee:01";
+    EXPECT_TRUE(BtChrGetAuthResultJsonStr(missingAddr).empty());
+
+    std::string addr = "aa:bb:cc:dd:ee:02";
+    for (int i = 0; i < AUTH_RESULT_ADD_COUNT; i++) {
+        BtChrAddAuthResultInfo(addr, i);
+    }
+    std::string authJson = BtChrGetAuthResultJsonStr(addr);
+    cJSON* root = cJSON_Parse(authJson.c_str());
+    ASSERT_NE(root, nullptr);
+    EXPECT_EQ(cJSON_GetArraySize(root), MAX_AUTH_RESULT_INFO_SIZE);
+    cJSON_Delete(root);
+    EXPECT_TRUE(BtChrGetAuthResultJsonStr(addr).empty());
+    HILOGI("Test_BtChrAuthResultJson_001 end");
+}
+
+/**
  * @tc.name: Test_BtChrAddConnSceneInfo_001
  * @tc.desc: Verify the BtChrAddConnSceneInfo function.
  * @tc.type: FUNC
@@ -709,7 +748,6 @@ HWTEST_F(BtChrSubeventManagerTest, Test_BtChrUpdateAntennaStatus_001, TestSize.L
     HILOGI("Test_BtChrUpdateAntennaStatus_001 end");
 }
 
-
 /**
  * @tc.name: Test_BtChrUpdateAntennaStatus_002
  * @tc.desc: Verify the Test_BtChrUpdateAntennaStatus_002 function.
@@ -781,6 +819,30 @@ HWTEST_F(BtChrSubeventManagerTest, Test_BtChrUpdateAudioAntennaSwitchStatus_001,
     std::string antSwitch(antSwitchStr);
     EXPECT_TRUE(!antSwitch.empty());
     HILOGI("Test_BtChrUpdateAudioAntennaSwitchStatus_001 end");
+}
+
+/**
+ * @tc.name: Test_SubEventJsonBoundary_001
+ * @tc.desc: Verify empty address and missing chip info are handled when querying sub event json.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrSubeventManagerTest, Test_SubEventJsonBoundary_001, TestSize.Level1)
+{
+    HILOGI("Test_SubEventJsonBoundary_001 enter");
+    std::string emptyAddr = "";
+    EXPECT_TRUE(BtChrGetChipInfoJsonStr(emptyAddr, CHR_USER_DISCONNECT).empty());
+    BtChrDelAudioChipInfo(emptyAddr);
+    EXPECT_FALSE(BtChrGetConnSceneJsonStr(emptyAddr).empty());
+
+    std::string addr = "aa:bb:cc:dd:ee:03";
+    std::string realTimeEventKey = CHR_USER_DISCONNECT + addr;
+    EXPECT_FALSE(BtChrGetChipInfoJsonStr(addr, realTimeEventKey).empty());
+    std::string audioEventKey = CHR_A2DP_AUDIO_EXCEPTION + addr;
+    EXPECT_TRUE(BtChrGetChipInfoJsonStr(addr, audioEventKey).empty());
+    BtChrUpdateGoodChannelNum(addr, 5);
+    EXPECT_FALSE(BtChrGetChipInfoJsonStr(addr, audioEventKey).empty());
+    BtChrDelAudioChipInfo(addr);
+    HILOGI("Test_SubEventJsonBoundary_001 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

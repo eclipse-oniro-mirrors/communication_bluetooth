@@ -348,7 +348,8 @@ void BtChrBaseReleaseAll(const std::vector<std::string> &notClearAddrs)
     BtChrReleaseMap(g_btChrEventMap, notClearAddrs, BT_CHR_EVENT_MAP);
 }
 
-void BtChrUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam>& params)
+static void WriteUeEvent(const char *domain, const std::string& eventName,
+    std::vector<BtChrEventParam>& params)
 {
     HITRACE_METER(BT_TRACE_TAG);
     HILOGD("eventName: %{public}s, params size: %{public}zu", eventName.c_str(), params.size());
@@ -369,10 +370,18 @@ void BtChrUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam
     if (hiSysEventParams.size() == 0) {
         return;
     }
-    HiSysEventParam eventParamArr[hiSysEventParams.size()];
-    std::copy(hiSysEventParams.begin(), hiSysEventParams.end(), eventParamArr);
-    OH_HiSysEvent_Write(
-        "BLUETOOTH_UE", eventName.c_str(), HISYSEVENT_BEHAVIOR, eventParamArr, hiSysEventParams.size());
+    OH_HiSysEvent_Write(domain, eventName.c_str(), HISYSEVENT_BEHAVIOR, hiSysEventParams.data(),
+        hiSysEventParams.size());
+}
+
+void BtChrUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam>& params)
+{
+    WriteUeEvent("BLUETOOTH_UE", eventName, params);
+}
+
+void BtChrCarUeEventWrite(const std::string& eventName, std::vector<BtChrEventParam>& params)
+{
+    WriteUeEvent("CAR_BLUETOOTH_UE", eventName, params);
 }
 
 void BtChrStaticticsEventWrite(uint8_t eventType, const std::string& eventValue)

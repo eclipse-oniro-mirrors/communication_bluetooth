@@ -65,6 +65,8 @@ ohos_unittest("btfw_gatt_service_unit_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -98,6 +100,9 @@ ohos_unittest("btfw_gatt_client_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -126,6 +131,9 @@ ohos_unittest("btfw_disable_ble_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -159,6 +167,9 @@ ohos_unittest("btfw_gatt_server_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -185,6 +196,9 @@ ohos_unittest("btfw_gatt_manager_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -211,6 +225,9 @@ ohos_unittest("btfw_gatt_descriptor_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -239,6 +256,9 @@ ohos_unittest("btfw_gatt_characteristic_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -266,6 +286,9 @@ ohos_unittest("btfw_gatt_data_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -297,12 +320,15 @@ group("unittest") {
       ":btfw_gatt_service_unit_test",
       ":btfw_gatt_data_unit_test",
       "service:btfw_ble_gatt_client_server_test",
+      "service:btfw_gatt_server_service_unit_test",
       "service:btfw_ble_advertiser_server_unit_test",
       "service:btfw_ble_gatt_server_server_test",
       "service:btfw_ble_central_manager_server_test",
+      "service:btfw_ble_central_manager_server_public_test",
       "service:btfw_gatt_client_application_unit_test",
       "service:btfw_gatt_server_application_unit_test",
       "service:btfw_gatt_client_service_unit_test",
+      "service:btfw_gatt_client_service_cov_unit_test",
     ]
   }
 }

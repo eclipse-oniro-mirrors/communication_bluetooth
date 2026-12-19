@@ -2225,16 +2225,19 @@ int32_t BluetoothHostProxy::GetVirtualAddressByHash(
 {
     MessageParcel data;
     CHECK_AND_RETURN_LOG_RET(data.WriteInterfaceToken(BluetoothHostProxy::GetDescriptor()),
-        BT_ERR_INTERNAL_ERROR, "WriteToken err");
+        BT_ERR_IPC_TRANSACTION_FAILED, "WriteToken err");
     CHECK_AND_RETURN_LOG_RET(data.WriteInt32(hashAlgorithmType),
-        BT_ERR_INTERNAL_ERROR, "write hash algorithm type error");
-    CHECK_AND_RETURN_LOG_RET(data.WriteString(hashValue), BT_ERR_INTERNAL_ERROR, "write hashValue error");
+        BT_ERR_IPC_TRANSACTION_FAILED, "write hash algorithm type error");
+    CHECK_AND_RETURN_LOG_RET(data.WriteString(hashValue), BT_ERR_IPC_TRANSACTION_FAILED, "write hashValue error");
     MessageParcel reply;
     MessageOption option = {MessageOption::TF_SYNC};
     int32_t error = InnerTransact(BluetoothHostInterfaceCode::GET_VIRTUAL_ADDRESS_BY_HASH, option, data, reply);
     if (error != BT_NO_ERROR) {
         HILOGE("BluetoothHostProxy::GetVirtualAddressByHash fail, error: %{public}d", error);
-        return error;
+        if (error == BT_ERR_RANDOM_ADDRESS_CONVERT_FAILED) {
+            return error;
+        }
+        return (error < 0) ? BT_ERR_IPC_TRANSACTION_FAILED : error;
     }
     int errCode = reply.ReadInt32();
     if (errCode != BT_NO_ERROR) {
@@ -2365,6 +2368,51 @@ int32_t BluetoothHostProxy::GetBleMacByBrMac(const std::string &brMac, std::stri
         bleMac = reply.ReadString();
     }
     return exception;
+}
+
+int32_t BluetoothHostProxy::StartSnoopCapture(int &fd)
+{
+    MessageParcel data;
+    if (!data.WriteInterfaceToken(BluetoothHostProxy::GetDescriptor())) {
+        HILOGE("WriteInterfaceToken error");
+        return BT_ERR_INTERNAL_ERROR;
+    }
+
+    MessageParcel reply;
+    MessageOption option = {MessageOption::TF_SYNC};
+    int32_t error = InnerTransact(BluetoothHostInterfaceCode::BT_START_SNOOP_CAPTURE, option, data, reply);
+    if (error != BT_NO_ERROR) {
+        HILOGE("fail, error: %{public}d", error);
+        return BT_ERR_INTERNAL_ERROR;
+    }
+    int32_t exception = reply.ReadInt32();
+    if (exception != BT_NO_ERROR) {
+        return exception;
+    }
+    fd = reply.ReadFileDescriptor();
+    if (fd < 0) {
+        HILOGE("no fd in reply");
+        return BT_ERR_INTERNAL_ERROR;
+    }
+    return exception;
+}
+
+int32_t BluetoothHostProxy::StopSnoopCapture()
+{
+    MessageParcel data;
+    if (!data.WriteInterfaceToken(BluetoothHostProxy::GetDescriptor())) {
+        HILOGE("WriteInterfaceToken error");
+        return BT_ERR_INTERNAL_ERROR;
+    }
+
+    MessageParcel reply;
+    MessageOption option = {MessageOption::TF_SYNC};
+    int32_t error = InnerTransact(BluetoothHostInterfaceCode::BT_STOP_SNOOP_CAPTURE, option, data, reply);
+    if (error != BT_NO_ERROR) {
+        HILOGE("fail, error: %{public}d", error);
+        return BT_ERR_INTERNAL_ERROR;
+    }
+    return reply.ReadInt32();
 }
 }  // namespace Bluetooth
 }  // namespace OHOS

@@ -348,12 +348,20 @@ export default class BluetoothReceiveUIAbility extends UIAbility {
                 if (data.result != RESULT_SUCCESS && data.filePath != undefined && data.filePath.trim().length > 0) {
                     this.unlinkFile();
                 }
+                if (data.result != RESULT_SUCCESS && data.result == RESULT_ERROR_NOT_ACCEPTABLE) {
+                    this.oppProfile.off('transferStateChange');
+                    this.pullUpReceiveResultNotification();
+                    this.handleTerminate();
+                    return;
+                }
                 if (data.currentCount == data.totalCount || data.result == RESULT_ERROR_CANCELED ||
                     data.result == RESULT_ERROR_TRANSFER_FAILED) {
                     this.tapEventIsAllowed = true;
                     this.cancelAllNotification();
                     this.cancelSendProgressNotification();
-                    this.pullUpReceiveResultNotification();
+                    if (this.totalCount != 0) {
+                        this.pullUpReceiveResultNotification();
+                    }
                     this.oppProfile.off('transferStateChange');
                     console.info(TAG, 'transferStateChange' + data.result);
                 }

@@ -22,6 +22,10 @@
 #include "log.h"
 #include "control_intercept_plugin.h"
 #include "ipc_skeleton.h"
+#ifdef MULTI_A2DP_ENABLED
+#include "multi_a2dp_manager.h"
+#include "thread_util.h"
+#endif
 
 namespace OHOS {
 namespace bluetooth {
@@ -72,7 +76,7 @@ void AvrcpServiceManager::Connect(const RawAddress &rawAddr)
     ControlInterceptMessage msg {
         .addr = rawAddr.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG(ControlInterceptIsAllowedAvrcpConn(msg), "Restricted by control intercept");
     if (avrcpServiceInterface_) {
@@ -123,9 +127,24 @@ void AvrcpServiceManager::SetActiveDevice(const RawAddress &rawAddr)
 }
 
 #ifdef MULTI_A2DP_ENABLED
-bool AvrcpServiceManager::SyncAbsVolumeOnZoneBound(const RawAddress &rawAddr)
+void AvrcpServiceManager::RegisterAbsVolumeSyncOnZoneBound()
 {
-    return g_volumeInterface.SyncAbsVolumeOnZoneBound(ServiceUtil::AddrToStack(rawAddr));
+    Bluetooth::MultiA2dpManager::RegisterDeviceBoundCallback([](const std::string &addr) {
+        DoInAvrcpTgThread([addr]() {
+            /* DisableNative clears the bindings on this thread, so a sync queued before
+             * AVRCP TG was disabled finds the device unbound and is dropped here. */
+            if (Bluetooth::MultiA2dpManager::GetDisplayIdByAddr(addr) < 0) {
+                HILOGI("Multi A2DP: %{public}s no longer zone bound, skip sync.", GetEncryptAddr(addr).c_str());
+                return;
+            }
+            g_volumeInterface.SyncAbsVolumeOnZoneBound(ServiceUtil::AddrToStack(RawAddress(addr)));
+        });
+    });
+}
+
+void AvrcpServiceManager::UnregisterAbsVolumeSyncOnZoneBound()
+{
+    Bluetooth::MultiA2dpManager::UnregisterDeviceBoundCallback();
 }
 
 void AvrcpServiceManager::AddActiveDevice(const RawAddress &rawAddr)

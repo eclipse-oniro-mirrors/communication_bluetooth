@@ -81,6 +81,14 @@ public:
     bool InitBtHwInterface(const bthwif_interface_t *bthwif);
     const bthwif_interface_t* GetBtHwInterface(void);
     void SetBtHwInterface(const bthwif_interface_t* interface);
+    /**
+     * Hands a stream descriptor over to the stack, which writes the btsnoop encoded HCI
+     * stream into it. Returns BT_NO_ERROR, BT_ERR_INTERNAL_ERROR when the vendor library
+     * does not provide the hook, or the vendor return code otherwise.
+     */
+    int32_t HwStartSnoopStreamCapture(int streamFd);
+    void HwStopSnoopStreamCapture(void);
+    bool HwIsSnoopStreamCaptureActive(void);
     void AddSensorhubObserver(SensorhubObserver &observer);
     void RemoveSensorhubObserver(SensorhubObserver &observer);
     void CleanHfpScoOccupied(const RawAddress &device);

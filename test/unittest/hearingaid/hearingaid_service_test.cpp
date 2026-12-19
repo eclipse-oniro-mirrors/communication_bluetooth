@@ -81,13 +81,8 @@ public:
         HILOGI("hearing aid test interface SetVolume %{public}d", volume);
     }
 
-    /** Set the volume by device address */
-    MOCK_METHOD(void, SetVolumeByAddr, (const RawAddress &address, int volume));
-
-    void SetVolumeByAddr(const RawAddress &address, int8_t volume)
-    {
-        HILOGI("hearing aid test interface SetVolumeByAddr %{public}s", address.ToString().c_str());
-    };
+    /** Set the volume by device address; must override HearingAidInterface's virtual (int8_t) overload */
+    MOCK_METHOD(void, SetVolumeByAddr, (const RawAddress &address, int8_t volume));
 
     /** Start hearing aid audio session by deivice address */
     void StartSendingAudio(const RawAddress &address)

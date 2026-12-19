@@ -36,6 +36,8 @@ using namespace std;
 using namespace Bluetooth;
 
 constexpr int TIME = 4;
+constexpr int32_t TEST_IMAGE_SIZE = 50;
+constexpr const char *AVSESSION_TEST_DEVICE_ADDRESS = "11:22:33:44:55:66";
 static BluetoothHost *host_;
 static AvrcpMediaInterfaceImpl g_mediaInterface;
  
@@ -55,6 +57,9 @@ public:
             host_->EnableBt();
             sleep(TIME);
         }
+        // Run media-thread tasks inline: the tests also call impl directly.
+        ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_AVRCP_TG_MEDIA,
+            ThreadUtil::NOT_SWITCH_THREAD);
         std::shared_ptr<AvrcpMediaInterfaceImpl::impl> impl1 = std::make_shared<AvrcpMediaInterfaceImpl::impl>();
         std::weak_ptr<AvrcpMediaInterfaceImpl::impl> impl2 = impl1;
         g_mediaInterface.pimpl_->Init(impl2);
@@ -62,6 +67,7 @@ public:
     }
     static void TearDownTestCase()
     {
+        ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_AVRCP_TG_MEDIA, ThreadUtil::ENABLED);
     }
     void SetUp();
     void TearDown();
@@ -97,6 +103,40 @@ void MockMediaListCallback(uint16_t curPlayer, std::vector<MediaPlayerInfo> info
 {
     HILOGI("enter");
     return;
+}
+
+class CountingMediaCallbacks : public MediaCallbacks {
+public:
+    using MediaCallbacks::SendActiveDeviceChanged;
+
+    void SendMediaUpdate(bool trackChanged, bool playState, bool queue) override
+    {
+        HILOGI("trackChanged: %{public}d, playState: %{public}d, queue: %{public}d", trackChanged, playState, queue);
+        sendMediaUpdateCount_++;
+    }
+
+    void SendFolderUpdate(bool, bool, bool) override
+    {
+    }
+
+    void SendActiveDeviceChanged(const ::RawAddress &)
+    {
+    }
+
+    void SendActiveDeviceChanged(const RawAddress &)
+    {
+    }
+
+    int sendMediaUpdateCount_ = 0;
+};
+
+static std::shared_ptr<AVSession::AVSessionPixelMap> CreateTestInnerPixelMap()
+{
+    Media::InitializationOptions options;
+    options.size.width = TEST_IMAGE_SIZE;
+    options.size.height = TEST_IMAGE_SIZE;
+    std::shared_ptr<Media::PixelMap> pixelMap = Media::PixelMap::Create(options);
+    return AVSession::AVSessionPixelMapAdapter::ConvertAndSetInnerImgBuffer(pixelMap);
 }
  
 /**
@@ -310,8 +350,8 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SetAppSettingsMode
     impl->SetAppSettingsMode(shuffleMode, repeatMode);
     repeatMode = REPEAT_OFF;
     impl->SetAppSettingsMode(shuffleMode, repeatMode);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::PUSHED);
-    impl->SendKeyEventByWearDetection(AVRC_ID_VENDOR, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::PUSHED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_VENDOR, KeyState::RELEASED);
     impl->RegisterAvSessionListener();
     impl->AttemptCreateAvSessionController();
     impl->PlaySilenceSound();
@@ -344,7 +384,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendKeyEventByWear
     HILOGI("AvrcpTgAvSessionMediaTest_SendKeyEventByWearDetection_001 enter");
     auto impl = g_mediaInterface.pimpl_;
     EXPECT_TRUE(impl != nullptr);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     impl->RegisterAvSessionListener();
     impl->AttemptCreateAvSessionController();
     impl->CreateAvSessionController("123");
@@ -352,11 +392,11 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendKeyEventByWear
     des.sessionId_ = "123";
     des.isTopSession_ = true;
     impl->OnTopSessionChange(des);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     des.isTopSession_ = false;
-    impl->SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     EXPECT_FALSE(impl->IsTopSessionInCast());
     AVSession::DeviceInfo deviceInfo;
     deviceInfo.castCategory_ = AVSession::AVCastCategory::CATEGORY_REMOTE;
@@ -384,12 +424,12 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendKeyEventByWear
     des.sessionId_ = "123";
     des.isTopSession_ = true;
     impl->OnTopSessionChange(des);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PAUSE, KeyState::RELEASED);
     impl->CreateAvSessionController("456");
     des.sessionId_ = "456";
     des.isTopSession_ = true;
     impl->OnTopSessionChange(des);
-    impl->SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
+    g_mediaInterface.SendKeyEventByWearDetection(AVRC_ID_PLAY, KeyState::RELEASED);
     EXPECT_NE(nullptr, impl->avsessionStatusChangeListener_);
     HILOGI("AvrcpTgAvSessionMediaTest_SendKeyEventByWearDetection_002 end");
 }
@@ -436,6 +476,245 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToS
     EXPECT_EQ(std::string("media_id_1"), song.media_id);
     EXPECT_FALSE(song.attributes.empty());
     HILOGI("AvrcpTgAvSessionMediaTest_ConvertMetaDataToSongInfo_002 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_ObserverCallback_001
+ * @tc.desc: live observers forward metadata updates while expired observers drop callbacks
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ObserverCallback_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_ObserverCallback_001 enter");
+    auto aliveImpl = std::make_shared<AvrcpMediaInterfaceImpl::impl>();
+    std::weak_ptr<AvrcpMediaInterfaceImpl::impl> aliveWeak = aliveImpl;
+    AvrcpMediaInterfaceImpl::impl::AVSessionObserverImpl sessionObserver(aliveWeak);
+    AvrcpMediaInterfaceImpl::impl::AVControllerObserverImpl controllerObserver(aliveWeak);
+    AVSession::AVSessionDescriptor descriptor;
+    descriptor.sessionId_ = "observer_session";
+    sessionObserver.OnSessionRelease(descriptor);
+    sessionObserver.OnTopSessionChange(descriptor);
+    AVSession::AVMetaData metaData;
+    metaData.SetAssetId("observer_asset");
+    controllerObserver.OnMetaDataChange(metaData);
+    EXPECT_EQ(aliveImpl->currMateData_.GetAssetId(), "observer_asset");
+    EXPECT_EQ(aliveImpl->avSessionController_, nullptr);
+    AVSession::AVPlaybackState playbackState;
+    playbackState.SetState(AVSession::AVPlaybackState::PLAYBACK_STATE_PLAY);
+    controllerObserver.OnPlaybackStateChange(playbackState);
+
+    // Expired observers must drop the callback silently.
+    std::weak_ptr<AvrcpMediaInterfaceImpl::impl> expiredWeak;
+    AvrcpMediaInterfaceImpl::impl::AVSessionObserverImpl expiredSessionObserver(expiredWeak);
+    AvrcpMediaInterfaceImpl::impl::AVControllerObserverImpl expiredControllerObserver(expiredWeak);
+    expiredSessionObserver.OnSessionRelease(descriptor);
+    expiredSessionObserver.OnTopSessionChange(descriptor);
+    AVSession::AVMetaData expiredMetaData;
+    expiredMetaData.SetAssetId("expired_asset");
+    expiredControllerObserver.OnMetaDataChange(expiredMetaData);
+    EXPECT_EQ(aliveImpl->currMateData_.GetAssetId(), "observer_asset");
+    expiredControllerObserver.OnPlaybackStateChange(playbackState);
+    aliveImpl->CleanUp();
+    HILOGI("AvrcpTgAvSessionMediaTest_ObserverCallback_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_SetActiveDevice_001
+ * @tc.desc: key events reach the session both before and after an active device is set
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SetActiveDevice_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_SetActiveDevice_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    ASSERT_NE(impl, nullptr);
+    const std::string savedActiveAddress = impl->activeAddress_;
+    impl->activeAddress_ = "00:00:00:00:00:00";
+    impl->SendKeyEvent(AVRC_ID_PLAY, KeyState::PUSHED);
+
+    STACK::RawAddress stackAddress;
+    ASSERT_TRUE(STACK::RawAddress::FromString(AVSESSION_TEST_DEVICE_ADDRESS, stackAddress));
+    impl->SetActiveDevice(stackAddress);
+    EXPECT_EQ(impl->activeAddress_, AVSESSION_TEST_DEVICE_ADDRESS);
+    impl->SetActiveDevice(stackAddress);
+    EXPECT_EQ(impl->activeAddress_, AVSESSION_TEST_DEVICE_ADDRESS);
+    impl->SendKeyEvent(AVRC_ID_PLAY, KeyState::PUSHED);
+    impl->activeAddress_ = savedActiveAddress;
+    HILOGI("AvrcpTgAvSessionMediaTest_SetActiveDevice_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_QueryAppSettingsMode_001
+ * @tc.desc: query the loop mode without a controller reports the default settings
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_QueryAppSettingsMode_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_QueryAppSettingsMode_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    const auto savedCallback = impl->appSettingsCallback_;
+    uint8_t shuffleMode = SHUFFLE_ALL_TRACKS;
+    uint8_t repeatMode = REPEAT_ALL_TRACKS;
+    impl->AppSettingsSupport([&shuffleMode, &repeatMode](uint8_t shuffle, uint8_t repeat) {
+        shuffleMode = shuffle;
+        repeatMode = repeat;
+    });
+    impl->QueryAppSettingsMode();
+    EXPECT_EQ(shuffleMode, SHUFFLE_OFF);
+    EXPECT_EQ(repeatMode, REPEAT_OFF);
+
+    shuffleMode = SHUFFLE_ALL_TRACKS;
+    repeatMode = REPEAT_ALL_TRACKS;
+    impl->SetAppSettingsMode(SHUFFLE_QUERY, REPEAT_OFF);
+    EXPECT_EQ(shuffleMode, SHUFFLE_OFF);
+    EXPECT_EQ(repeatMode, REPEAT_OFF);
+    impl->appSettingsCallback_ = savedCallback;
+    HILOGI("AvrcpTgAvSessionMediaTest_QueryAppSettingsMode_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_NotifyA2dpPlayStateChange_001
+ * @tc.desc: media updates are forwarded only while a callback is registered
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_NotifyA2dpPlayStateChange_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_NotifyA2dpPlayStateChange_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    const auto savedCallback = impl->serviceCallback_;
+    CountingMediaCallbacks callbacks;
+    impl->RegisterUpdateCallback(&callbacks);
+    impl->NotifyA2dpPlayStateChange();
+    EXPECT_EQ(callbacks.sendMediaUpdateCount_, 1);
+    impl->UnregisterUpdateCallback(&callbacks);
+    impl->NotifyA2dpPlayStateChange();
+    EXPECT_EQ(callbacks.sendMediaUpdateCount_, 1);
+    impl->serviceCallback_ = savedCallback;
+    HILOGI("AvrcpTgAvSessionMediaTest_NotifyA2dpPlayStateChange_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_CheckTrackStateChanged_002
+ * @tc.desc: track changes are detected for lyric and cover image updates
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CheckTrackStateChanged_002, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_CheckTrackStateChanged_002 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    AVSession::AVMetaData savedMetaData = impl->currMateData_;
+    impl->currMateData_.Reset();
+    AVSession::AVMetaData lyricData;
+    lyricData.SetSingleLyricText("lyric");
+    EXPECT_TRUE(impl->CheckTrackStateChanged(lyricData));
+    EXPECT_FALSE(impl->CheckTrackStateChanged(lyricData));
+
+    AVSession::AVMetaData emptyData;
+    EXPECT_TRUE(impl->CheckTrackStateChanged(emptyData));
+
+    AVSession::AVMetaData imageData;
+    std::shared_ptr<AVSession::AVSessionPixelMap> pixelMap = CreateTestInnerPixelMap();
+    ASSERT_NE(pixelMap, nullptr);
+    imageData.SetMediaImage(pixelMap);
+    EXPECT_TRUE(impl->CheckTrackStateChanged(imageData));
+    impl->currMateData_ = savedMetaData;
+    HILOGI("AvrcpTgAvSessionMediaTest_CheckTrackStateChanged_002 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_ConvertMetaDataToSongInfo_003
+ * @tc.desc: convert meta data that carries a cover image into a song item
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToSongInfo_003, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_ConvertMetaDataToSongInfo_003 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    AvrcpCoverArtStorage::GetInstance()->Clear();
+    AVSession::AVMetaData data;
+    data.SetAssetId("cover_media");
+    data.SetTitle("cover_title");
+    data.SetArtist("cover_artist");
+    data.SetAlbum("cover_album");
+    std::shared_ptr<AVSession::AVSessionPixelMap> pixelMap = CreateTestInnerPixelMap();
+    ASSERT_NE(pixelMap, nullptr);
+    data.SetMediaImage(pixelMap);
+    SongInfo song;
+    EXPECT_TRUE(impl->ConvertMetaDataToSongInfo(data, song));
+    EXPECT_EQ(song.media_id, "cover_media");
+    const std::string storedHandle = AvrcpCoverArtStorage::GetInstance()->newInfo_.imageHandle;
+    bool hasCoverHandle = false;
+    for (const auto &attribute : song.attributes) {
+        if (!storedHandle.empty() && attribute.value() == storedHandle) {
+            hasCoverHandle = true;
+        }
+    }
+    EXPECT_TRUE(hasCoverHandle);
+    AvrcpCoverArtStorage::GetInstance()->Clear();
+    HILOGI("AvrcpTgAvSessionMediaTest_ConvertMetaDataToSongInfo_003 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_OnMetaDataChange_001
+ * @tc.desc: meta data changes are skipped while there is no session controller
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_OnMetaDataChange_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_OnMetaDataChange_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    AVSession::AVMetaData savedMetaData = impl->currMateData_;
+    impl->currMateData_.Reset();
+    AvrcpCoverArtStorage::GetInstance()->Clear();
+    AVSession::AVMetaData data;
+    data.SetAssetId("meta_media");
+    data.SetTitle("meta_title");
+    data.SetArtist("meta_artist");
+    data.SetAlbum("meta_album");
+    std::shared_ptr<AVSession::AVSessionPixelMap> pixelMap = CreateTestInnerPixelMap();
+    ASSERT_NE(pixelMap, nullptr);
+    data.SetMediaImage(pixelMap);
+    impl->OnMetaDataChange(data);
+    EXPECT_EQ(impl->currMateData_.GetAssetId(), "meta_media");
+    EXPECT_EQ(impl->currMateData_.GetTitle(), "meta_title");
+    EXPECT_EQ(impl->currMateData_.GetArtist(), "meta_artist");
+    EXPECT_FALSE(AvrcpCoverArtStorage::GetInstance()->newInfo_.imageHandle.empty());
+    impl->OnMetaDataChange(data);
+    EXPECT_EQ(impl->currMateData_.GetAssetId(), "meta_media");
+    EXPECT_EQ(impl->currMateData_.GetTitle(), "meta_title");
+    EXPECT_EQ(impl->currMateData_.GetArtist(), "meta_artist");
+
+    AVSession::AVMetaData lyricData = data;
+    lyricData.SetSingleLyricText("meta_lyric");
+    impl->OnMetaDataChange(lyricData);
+    EXPECT_EQ(impl->currMateData_.GetTitle(), "meta_lyric");
+    EXPECT_EQ(impl->currMateData_.GetArtist(), "meta_title - meta_artist");
+    AVSession::AVMetaData emptyData;
+    impl->OnMetaDataChange(emptyData);
+    EXPECT_TRUE(impl->currMateData_.GetAssetId().empty());
+    EXPECT_TRUE(impl->currMateData_.GetAlbum().empty());
+    impl->currMateData_ = savedMetaData;
+    AvrcpCoverArtStorage::GetInstance()->Clear();
+    HILOGI("AvrcpTgAvSessionMediaTest_OnMetaDataChange_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_ConvertAvSessionLoopModeToStack_002
+ * @tc.desc: undefined loop mode keeps the current shuffle and repeat values
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertAvSessionLoopModeToStack_002, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_ConvertAvSessionLoopModeToStack_002 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    AVSession::AVPlaybackState state;
+    state.SetLoopMode(AVSession::AVPlaybackState::LOOP_MODE_UNDEFINED);
+    uint8_t shuffleMode = SHUFFLE_QUERY;
+    uint8_t repeatMode = REPEAT_SINGLE_TRACK;
+    impl->ConvertAvSessionLoopModeToStack(state, shuffleMode, repeatMode);
+    EXPECT_EQ(shuffleMode, SHUFFLE_QUERY);
+    EXPECT_EQ(repeatMode, REPEAT_SINGLE_TRACK);
+    HILOGI("AvrcpTgAvSessionMediaTest_ConvertAvSessionLoopModeToStack_002 end");
 }
 
 }  // namespace bluetooth

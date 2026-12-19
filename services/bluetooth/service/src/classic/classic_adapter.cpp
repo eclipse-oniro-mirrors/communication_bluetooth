@@ -509,7 +509,7 @@ int32_t ClassicAdapter::StartBtDiscovery()
         return BT_ERR_DISCOVERY_STATE_ERROR;
     }
     pimpl->startDiscoveryPid_ = IPCSkeleton::GetCallingPid();
-    pimpl->startDiscoveryUid_ = IPCSkeleton::GetCallingUid();
+    pimpl->startDiscoveryUid_ = IPCSkeleton::GetCallingAppUid();
     int ret = btInterface->start_discovery();
     if (ret == BT_STATUS_SUCCESS) {
         struct timeval tv {};
@@ -748,6 +748,60 @@ int ClassicAdapter::StartPairInner(const RawAddress &device, int32_t transport,
     return ret;
 }
 
+bool ClassicAdapter::StartPairPreCheck(int32_t transport, const RawAddress &device,
+    const std::shared_ptr<BluetoothDevice> &remoteDevice, const bt_interface_t *&btInterface)
+{
+    std::string addr = device.GetAddress();
+    if (!BluetoothConnectionManager::GetInstance()->IsBrLinkAllowed(addr)) {
+        HILOGE("[ClassicAdapter] Failed connect acl link because of MAX links.");
+        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE6, remoteDevice);
+        SendPairStatusChanged(static_cast<BTTransport>(transport), device, PAIR_NONE,
+            UNBOND_CAUSE_INTERNAL_ERROR, UNBOND_MSG_MAX_LINK);
+        return false;
+    }
+    CHECK_AND_RETURN_LOG_RET(!AdapterManager::GetInstance()->IsBluetoothRestricted(), false,
+        "RestrictBluetooth state, refuse pair device");
+    if (hal_util_load_bt_library(&btInterface)) {
+        HILOGE("[ClassicAdapter] Failed to open the Bluetooth module");
+        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE2, remoteDevice);
+        return false;
+    }
+    return true;
+}
+
+void ClassicAdapter::HandleStartPairCreateBondFailure(const RawAddress &device,
+    const std::shared_ptr<BluetoothDevice> &remoteDevice)
+{
+    std::string addr = device.GetAddress();
+    HILOGE("StartPair failed!");
+    BtChrDftEventWriteInt(CHR_BT_PAIR_EXCEPTION, addr, CHR_SUB_ERRCODE, SUBERRCODE_FAIL_CREATEBOND_NATIVE);
+    WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE5, remoteDevice);
+    if (remoteDeviceProperties_->GetCloudBondState(device) == CLOUD_BOND_BONDED) {
+        remoteDeviceProperties_->SetCloudBondState(device, CLOUD_BOND_NONE);
+    }
+    if (remoteDevice->IsCloudPairInProgress()) {
+        remoteDevice->SetCloudPairInProgress(false);
+        BtChrUeManager::GetInstance()->HwChrReportFinishCloudPair(device,
+            static_cast<int>(UeCloudPairSceneCode::CONNECT_DOWN_CLOUD_DEV),
+            static_cast<int>(UeConnCloudPairSubSceneCode::CREATE_BOND_FAIL));
+    }
+}
+
+void ClassicAdapter::HandleStartPairSuccess(int32_t transport, const RawAddress &device,
+    std::shared_ptr<BluetoothDevice> &remoteDevice)
+{
+    remoteDevice->SetPairedStatus(PAIR_PAIRING);
+    if (!IsInCloudBondingState(remoteDevice)) {
+        SendPairStatusChanged(static_cast<BTTransport>(transport), device, PAIR_PAIRING,
+            PAIR_COMMON_BOND_CAUSE, BOND_MSG_NO_ERROR);
+    }
+    remoteDevice->SetBondedFromLocal(true);
+    remoteDevice->DialogControlSetActivePair(true);
+    remoteDevice->SetNeedDelayConnectFlag(false);
+    remoteDevice->SetIsConnectFromLocal(true);
+    WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE1, remoteDevice);
+}
+
 bool ClassicAdapter::StartPair(int32_t transport, const RawAddress &device, const Bluetooth::BluetoothOobData &oobData)
 {
     std::string addr = device.GetAddress();
@@ -755,26 +809,15 @@ bool ClassicAdapter::StartPair(int32_t transport, const RawAddress &device, cons
     ControlInterceptMessage msg {
         .addr = addr,
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG_RET(ControlInterceptIsAllowedPairConn(msg), false, "Restricted by control intercept");
     ReleaseBtChrInfos();
     // Record the pairing initiator's user id, used to route the pair dialog to the initiator's screen.
     remoteDeviceProperties_->SetPairCallerUserId(device, PermissionManager::GetCallingUserId());
     std::shared_ptr<BluetoothDevice> remoteDevice = remoteDeviceProperties_->FindRemoteDevice(device);
-    if (!BluetoothConnectionManager::GetInstance()->IsBrLinkAllowed(addr)) {
-        HILOGE("[ClassicAdapter] Failed connect acl link because of MAX links.");
-        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE6, remoteDevice);
-        SendPairStatusChanged(static_cast<BTTransport> (transport), device, PAIR_NONE, UNBOND_CAUSE_INTERNAL_ERROR,
-            UNBOND_MSG_MAX_LINK);
-        return false;
-    }
-    CHECK_AND_RETURN_LOG_RET(
-        !AdapterManager::GetInstance()->IsBluetoothRestricted(), false, "RestrictBluetooth state, refuse pair device");
     const bt_interface_t *btInterface = nullptr;
-    if (hal_util_load_bt_library(&btInterface)) {
-        HILOGE("[ClassicAdapter] Failed to open the Bluetooth module");
-        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE2, remoteDevice);
+    if (!StartPairPreCheck(transport, device, remoteDevice, btInterface)) {
         return false;
     }
     if (StartCloudPair(device)) {
@@ -798,30 +841,10 @@ bool ClassicAdapter::StartPair(int32_t transport, const RawAddress &device, cons
     BluetoothConnectionManager::GetInstance()->SetVirtualAutoConnectType(device, 0, 0);
     int ret = StartPairInner(device, ServiceUtil::TransportToBlueroid(transport), oobData, btInterface);
     if (ret != BT_STATUS_SUCCESS) {
-        HILOGE("StartPair failed!");
-        BtChrDftEventWriteInt(CHR_BT_PAIR_EXCEPTION, addr, CHR_SUB_ERRCODE, SUBERRCODE_FAIL_CREATEBOND_NATIVE);
-        WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE5, remoteDevice);
-        if (remoteDeviceProperties_->GetCloudBondState(device) == CLOUD_BOND_BONDED) {
-            remoteDeviceProperties_->SetCloudBondState(device, CLOUD_BOND_NONE);
-        }
-        if (remoteDevice->IsCloudPairInProgress()) {
-            remoteDevice->SetCloudPairInProgress(false);
-            BtChrUeManager::GetInstance()->HwChrReportFinishCloudPair(device,
-                static_cast<int>(UeCloudPairSceneCode::CONNECT_DOWN_CLOUD_DEV),
-                static_cast<int>(UeConnCloudPairSubSceneCode::CREATE_BOND_FAIL));
-        }
+        HandleStartPairCreateBondFailure(device, remoteDevice);
         return false;
     }
-    remoteDevice->SetPairedStatus(PAIR_PAIRING);
-    if (!IsInCloudBondingState(remoteDevice)) {
-        SendPairStatusChanged(static_cast<BTTransport> (transport), device, PAIR_PAIRING, PAIR_COMMON_BOND_CAUSE,
-            BOND_MSG_NO_ERROR);
-    }
-    remoteDevice->SetBondedFromLocal(true);
-    remoteDevice->DialogControlSetActivePair(true);
-    remoteDevice->SetNeedDelayConnectFlag(false);
-    remoteDevice->SetIsConnectFromLocal(true);
-    WriteStartPairUeEvent(device, UE_COMMON_SCENE_CASE1, remoteDevice);
+    HandleStartPairSuccess(transport, device, remoteDevice);
     return true;
 }
 
@@ -843,7 +866,7 @@ bool ClassicAdapter::CancelPairing(const RawAddress &device)
     return remoteDeviceProperties_->CancelPairing(device);
 }
 
-bool ClassicAdapter::RemovePair(int32_t transport, const RawAddress &device)
+bool ClassicAdapter::RemovePair(int32_t transport, const RawAddress &device, const std::string &callingName)
 {
     bool isConnected = (a2dpSrcService_ != nullptr &&
         a2dpSrcService_->GetDeviceState(device) != static_cast<int>(BTConnectState::DISCONNECTED)) ||
@@ -856,17 +879,19 @@ bool ClassicAdapter::RemovePair(int32_t transport, const RawAddress &device)
             REMOVEPAIR_BT_DISCONNECT_ACL);
         std::string taskName = "RemovePair-" + GetEncryptAddr((device).GetAddress());
         ThreadUtil::GetInstance().PostTask(
-            THREAD_ID_CLASSIC, [this, transport, device] {this->RemovePairInner(transport, device);},
+            THREAD_ID_CLASSIC, [this, transport, device, callingName] {
+                this->RemovePairInner(transport, device, callingName);
+            },
             DELAY_REMOVE_PAIR, taskName);
     } else {
-        return RemovePairInner(transport, device);
+        return RemovePairInner(transport, device, callingName);
     }
     return true;
 }
 
-bool ClassicAdapter::RemovePairInner(int32_t transport, const RawAddress &device) const
+bool ClassicAdapter::RemovePairInner(int32_t transport, const RawAddress &device, const std::string &callingName) const
 {
-    if (!remoteDeviceProperties_->RemovePair(device)) {
+    if (!remoteDeviceProperties_->RemovePair(device, callingName)) {
         return false;
     }
     if (transport == BT_TRANSPORT_NONE) {
@@ -969,7 +994,7 @@ int ClassicAdapter::GetDeviceClass(const RawAddress &device) const
             return BluetoothDevice::AUDIO_VIDEO_HEADPHONES;
         }
     }
-    int32_t uid = PermissionManager::GetCallingUid();
+    int32_t uid = PermissionManager::GetCallingAppUid();
     int32_t deviceCustomType = remoteDeviceProperties_->GetCustomType(device);
     if (IsNeededReturnCodForAudio(uid, deviceCustomType)) {
         auto it = customTypeToCod.find(static_cast<DeviceType>(deviceCustomType));
@@ -1399,6 +1424,9 @@ void ClassicAdapter::SaveRemoteDeviceUuids(
         uuidsToSet = mergedUuids;
     }
     remote->SetDeviceUuids(uuidsToSet);
+    // Pairing may complete before SDP returns HFP/A2DP UUIDs. Retry the CoD-based custom type
+    // once the peer newly reports HFP/A2DP capability, when no custom type has been set yet.
+    TrySetCustomTypeOnAudioUuidAdded(RawAddress(remote->GetAddress()), prevUuids, uuidsToSet);
     SendRemoteUuidChanged(RawAddress(remote->GetAddress()), uuidsToSet);
     BluetoothHelper::BluetoothCommonEventHelper::PublishRemoteUuidsChangedEvent(remote->GetAddress(),
         ServiceUtil::UuidsToUuidStrs(uuidsToSet));
@@ -1485,15 +1513,7 @@ void ClassicAdapter::SendPairStatusChanged(const BTTransport transport, const Ra
 #ifdef BLUETOOTH_FASTSCAN_ENABLE
         DoInLowPriorityThread([]() {BluetoothFastScanManagerLoader::GetInstance().Init();});
 #endif
-        int majorMinorClass = 0; //0代表默认值
-        if (remoteDevice != nullptr) {
-            majorMinorClass = remoteDevice->GetMajorMinorClass();
-        }
-        int32_t deviceCustomType = remoteDeviceProperties_->GetCustomType(device);
-        auto it = codToCustomType.find(majorMinorClass);
-        if (it != codToCustomType.end() && deviceCustomType == DeviceType::DEVICE_TYPE_DEFAULT) {
-            SetDeviceCustomType(device, it->second);
-        }
+        TrySetCustomTypeByCod(device);
     }
     if (status == PAIR_NONE) {
         if (remoteDeviceProperties_->CheckPairWhiteList(device)) {
@@ -1509,6 +1529,37 @@ void ClassicAdapter::SendPairStatusChanged(const BTTransport transport, const Ra
         (IClassicRemoteDeviceObserver &observer) {
             observer.OnPairStatusChanged(transport, device, status, cause, causeMessage);
     });
+}
+
+void ClassicAdapter::TrySetCustomTypeByCod(const RawAddress &device) const
+{
+    std::shared_ptr<BluetoothDevice> remoteDevice = remoteDeviceProperties_->GetBluetoothDeviceFromMap(device);
+    if (remoteDevice == nullptr) {
+        return;
+    }
+    int32_t deviceCustomType = remoteDeviceProperties_->GetCustomType(device);
+    auto it = codToCustomType.find(remoteDevice->GetMajorMinorClass());
+    if (it != codToCustomType.end() && deviceCustomType == DeviceType::DEVICE_TYPE_DEFAULT) {
+        SetDeviceCustomType(device, it->second);
+    }
+}
+
+void ClassicAdapter::TrySetCustomTypeOnAudioUuidAdded(const RawAddress &device,
+    const std::vector<Uuid> &prevUuids, const std::vector<Uuid> &currUuids)
+{
+    std::vector<Uuid> oldUuids = prevUuids;
+    std::vector<Uuid> newUuids = currUuids;
+    bool hfpAdded = (IsUuidSupport(newUuids, BLUETOOTH_UUID_HFP_HF) &&
+        !IsUuidSupport(oldUuids, BLUETOOTH_UUID_HFP_HF)) ||
+        (IsUuidSupport(newUuids, BLUETOOTH_UUID_HSP_HS) &&
+        !IsUuidSupport(oldUuids, BLUETOOTH_UUID_HSP_HS));
+    bool a2dpAdded = (IsUuidSupport(newUuids, BLUETOOTH_UUID_A2DP_SINK) &&
+        !IsUuidSupport(oldUuids, BLUETOOTH_UUID_A2DP_SINK)) ||
+        (IsUuidSupport(newUuids, ADV_AUDIO_DIST) &&
+        !IsUuidSupport(oldUuids, ADV_AUDIO_DIST));
+    if (hfpAdded || a2dpAdded) {
+        TrySetCustomTypeByCod(device);
+    }
 }
 
 void ClassicAdapter::SendDiscoveryStateChanged(int discoveryState) const

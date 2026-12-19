@@ -25,6 +25,9 @@
 
 #include "bluetooth_log.h"
 
+constexpr unsigned int SLEEP_1S = 1;
+constexpr unsigned int SLEEP_2S = 2;
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -91,12 +94,14 @@ void BleAdvertiserImplTest::SetUp()
     bleAdvertiserImpl = std::make_unique<BleAdvertiserImpl>(bleAdvertiserCallbackTest, *bleAdapter);
     // Enable ble thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::ENABLED);
-    sleep(1);
 }
 
 void BleAdvertiserImplTest::TearDown()
 {
-    sleep(1);
+    // OnAdvXxxEventFromStack posts an async task to the BLE thread; make sure it has
+    // finished before the advertiser and adapter are destroyed.
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::DISABLED);
+    sleep(SLEEP_1S);
     delete bleAdapter;
     bleAdapter = nullptr;
     bleAdvertiserImpl = nullptr;
@@ -285,7 +290,7 @@ HWTEST_F(BleAdvertiserImplTest, ble_advertiser_OnAdvStartedEventFromStack_002, T
     uint8_t status = 0;
     // Dsiable ble thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::DISABLED);
-    sleep(2);
+    sleep(SLEEP_2S);
     bleAdvertiserImpl->OnAdvStartedEventFromStack(advHandle, status);
     HILOGI("ble_advertiser_OnAdvStartedEventFromStack_002 end");
 }
@@ -673,7 +678,7 @@ HWTEST_F(BleAdvertiserImplTest, ble_advertiser_StopAdvertising_003, TestSize.Lev
     uint8_t advHandle = 1;
     bleAdvertiserImpl->advInstances_.EnsureInsert(advHandle, BleAdvertiserImpl::BleAdvertiserInstance(advHandle));
     bleAdvertiserImpl->StopAdvertising(advHandle);
-    sleep(1);
+    sleep(SLEEP_1S);
     HILOGI("ble_advertiser_StopAdvertising_003 end");
 }
 
@@ -689,7 +694,7 @@ HWTEST_F(BleAdvertiserImplTest, ble_advertiser_StopAdvertising_004, TestSize.Lev
     bleAdvertiserImpl->advInstances_.EnsureInsert(advHandle, BleAdvertiserImpl::BleAdvertiserInstance(advHandle));
     bleAdvertiserImpl->btifBleAdvertiser_ = nullptr;
     bleAdvertiserImpl->StopAdvertising(advHandle);
-    sleep(1);
+    sleep(SLEEP_1S);
     HILOGI("ble_advertiser_StopAdvertising_004 end");
 }
 
@@ -857,7 +862,7 @@ HWTEST_F(BleAdvertiserImplTest, ble_advertiser_OnAdvDisabledEventFromStack_001, 
     uint8_t advHandle = 1;
     uint8_t status = 0;
     bleAdvertiserImpl->OnAdvDisabledEventFromStack(advHandle, status);
-    sleep(1);
+    sleep(SLEEP_1S);
     HILOGI("ble_advertiser_OnAdvDisabledEventFromStack_001 end");
 }
 
@@ -875,7 +880,7 @@ HWTEST_F(BleAdvertiserImplTest, ble_advertiser_OnAdvDisabledEventFromStack_002, 
     // Dsiable ble thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::DISABLED);
     bleAdvertiserImpl->OnAdvDisabledEventFromStack(advHandle, status);
-    sleep(1);
+    sleep(SLEEP_1S);
     HILOGI("ble_advertiser_OnAdvDisabledEventFromStack_002 end");
 }
 
@@ -894,7 +899,7 @@ HWTEST_F(BleAdvertiserImplTest, ble_advertiser_OnAdvChangeParamsEventFromStack_0
     // Dsiable ble thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_BLE, ThreadUtil::ThreadState::DISABLED);
     bleAdvertiserImpl->OnAdvChangeParamsEventFromStack(advHandle, status, txPower);
-    sleep(1);
+    sleep(SLEEP_1S);
     HILOGI("ble_advertiser_OnAdvChangeParamsEventFromStack_001 end");
 }
 

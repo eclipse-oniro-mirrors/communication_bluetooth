@@ -142,6 +142,8 @@ private:
     int32_t SetBtChannelScanInner(MessageParcel &data, MessageParcel &reply);
     int32_t GetBrAddressByBleAddressInner(MessageParcel &data, MessageParcel &reply);
     int32_t GetBleMacByBrMacInner(MessageParcel &data, MessageParcel &reply);
+    int32_t StartSnoopCaptureInner(MessageParcel &data, MessageParcel &reply);
+    int32_t StopSnoopCaptureInner(MessageParcel &data, MessageParcel &reply);
 private:
     static const std::map<uint32_t, BluetoothHostStubFuncPerm> memberFuncMap_;
     static constexpr int HASH_ALGORITHM_SHA256 = 0;

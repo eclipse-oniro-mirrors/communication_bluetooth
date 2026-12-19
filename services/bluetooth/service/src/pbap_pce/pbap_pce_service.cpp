@@ -96,6 +96,26 @@ void PbapPceObserver::OnSyncStateChange(const RawAddress &device, int syncState)
         static_cast<PbapPcePhoneBookStateType>(syncState));
 }
 
+void PbapPceObserver::OnConnectFailed(const RawAddress &device, int reason)
+{
+    PbapPceService *pbapPceService = PbapPceService::GetService();
+    if (pbapPceService == nullptr) {
+        HILOGE("pbapPceService is null");
+        return;
+    }
+    pbapPceService->NotifyConnectFailed(device, reason);
+}
+
+void PbapPceObserver::OnSyncEvent(const RawAddress &device, PbapPceSyncEvent event, int failReason)
+{
+    PbapPceService *pbapPceService = PbapPceService::GetService();
+    if (pbapPceService == nullptr) {
+        HILOGE("pbapPceService is null");
+        return;
+    }
+    pbapPceService->NotifySyncEvent(device, event, failReason);
+}
+
 PbapPceService *PbapPceService::GetService()
 {
     auto servManager = IProfileManager::GetInstance();
@@ -108,6 +128,21 @@ void PbapPceService::NotifyStateChanged(const RawAddress &device, int state, int
     HILOGI("NotifyStateChanged ConnectState:%{public}d, cause:%{public}d", state, cause);
     pbapPceObservers_.ForEach([device, state, cause](IPbapPceObserver &observer) {
         observer.OnConnectionStateChanged(device, state, cause);
+    });
+}
+
+void PbapPceService::NotifyConnectFailed(const RawAddress &device, int reason)
+{
+    HILOGI("NotifyConnectFailed reason:%{public}d", reason);
+    pbapPceObservers_.ForEach([device, reason](IPbapPceObserver &observer) {
+        observer.OnConnectFailed(device, reason);
+    });
+}
+
+void PbapPceService::NotifySyncEvent(const RawAddress &device, PbapPceSyncEvent event, int failReason)
+{
+    pbapPceObservers_.ForEach([device, event, failReason](IPbapPceObserver &observer) {
+        observer.OnSyncEvent(device, event, failReason);
     });
 }
 

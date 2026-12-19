@@ -982,6 +982,8 @@ public:
      */
     bool IsBluetoothSupported();
 
+    bool IsBluetoothSystemAbilityOn() const;
+
     /**
      * @brief set the package name of calling app which is pairing or connecting remote bluetooth device.
      *
@@ -1070,6 +1072,38 @@ public:
      * @since 26
      */
     int GetBleMacByBrMac(const std::string &brMac, std::string &bleMac);
+
+    /**
+     * @brief Starts an HCI snoop capture session and obtains the stream descriptor.
+     *
+     * The HCI packets are encapsulated in btsnoop format by the stack and written to the
+     * returned descriptor in real time. Only one session is allowed at a time.
+     *
+     * @param[out] fd Socket descriptor of the real-time btsnoop stream. The descriptor is
+     *                duplicated for the caller; the caller owns it and must close it after use.
+     *                When the session stops, reads on it return EOF.
+     * @return Returns {@link BT_NO_ERROR} if the operation is successfully;
+     *         returns an error code defined in {@link BtErrCode} otherwise.
+     * @since 26
+     */
+    int StartSnoopCapture(int &fd);
+
+    /**
+     * @brief Stops the HCI snoop capture session.
+     *
+     * The stream reaches EOF when the session stops. The descriptor returned by
+     * {@link StartSnoopCapture} is still owned by the caller and must be closed by the caller.
+     *
+     * Stop is accepted only while Bluetooth is fully on (STATE_ON). If it is not fully
+     * on, this returns BT_ERR_INVALID_STATE (2900003); the session has already been
+     * reclaimed by the service. The caller should use EOF on its descriptor as the
+     * completion/cleanup signal instead of relying on this return code.
+     *
+     * @return Returns {@link BT_NO_ERROR} if the operation is successfully;
+     *         returns an error code defined in {@link BtErrCode} otherwise.
+     * @since 26
+     */
+    int StopSnoopCapture();
 private:
     /**
      * @brief A constructor used to create a <b>BluetoothHost</b> instance.

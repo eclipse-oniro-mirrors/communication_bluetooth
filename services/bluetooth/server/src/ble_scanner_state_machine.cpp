@@ -689,13 +689,14 @@ std::list<BleScannerStateMachine::ScannerAppInfo>::iterator BleScannerStartedSta
     if (!sm_.priorityEventQueue_.empty()) {
         nextMessage = sm_.priorityEventQueue_.front();
     }
-    if (nextMessage.appInfo.scannerId != BleScannerStateMachine::LP_DEVICE_SCANNER_ID &&
-        nextMessage.what_ == BleScannerStateMachine::START_EVENT) {
+    bool countNextStart = nextMessage.appInfo.scannerId != BleScannerStateMachine::LP_DEVICE_SCANNER_ID &&
+        nextMessage.what_ == BleScannerStateMachine::START_EVENT &&
+        sm_.IsAppScanActive(nextMessage.appInfo);
+    if (countNextStart) {
         appQueue.push_back(nextMessage.appInfo);
     }
     std::list<BleScannerStateMachine::ScannerAppInfo>::iterator it = sm_.GetOptimalParam(appQueue, optimalParam);
-    if (nextMessage.appInfo.scannerId != BleScannerStateMachine::LP_DEVICE_SCANNER_ID &&
-        nextMessage.what_ == BleScannerStateMachine::START_EVENT) {
+    if (countNextStart) {
         appQueue.pop_back();
     }
     return it;

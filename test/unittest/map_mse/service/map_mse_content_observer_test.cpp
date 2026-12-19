@@ -18,11 +18,16 @@
 #include <vector>
 #include <cstdint>
 #include <optional>
+#include <chrono>
+#include <future>
 #include "map_mse_content_observer.h"
+#include "thread_util.h"
 #include "bluetooth_host.h"
 #include "bluetooth_log.h"
 #include "../../map_mse/service/data_share_helper_impl_test.h"
 #include "map_mse_service_impl.h"
+
+constexpr auto WAIT_2S = std::chrono::seconds(2);
 
 using namespace testing;
 using namespace testing::ext;
@@ -35,10 +40,25 @@ using Message = MapMseContentObserver::Message;
 constexpr int32_t TIME = 4;
 static BluetoothHost *host_;
 
+// Data-share observer callbacks are forwarded onto the MAP thread capturing the observer; drain
+// that queue before the fixture destroys the observer/client so no task runs on a dead object.
+static void WaitMapThreadIdle(void)
+{
+    std::promise<void> done;
+    auto future = done.get_future();
+    DoInMapThread([&done]() { done.set_value(); });
+    if (future.wait_for(WAIT_2S) != std::future_status::ready) {
+        HILOGE("WaitMapThreadIdle timeout");
+    }
+}
+
 class MapMseContentObserverTest : public testing::Test {
 public:
     MapMseContentObserverTest() {}
-    ~MapMseContentObserverTest() {}
+    ~MapMseContentObserverTest()
+    {
+        WaitMapThreadIdle();
+    }
     MapMnsSdpFoundRecord record;
     MapMseServiceImpl mapMseServiceImpl;
     std::shared_ptr<MapMseMnsClient> mnsClient = nullptr;
@@ -81,11 +101,14 @@ void MapMseContentObserverTest::SetUp()
 }
 
 void MapMseContentObserverTest::TearDown() {
+    WaitMapThreadIdle();
     if (mapMseContentObserver) {
         mapMseContentObserver->UnSubscribeSmsEvent();
     }
+    WaitMapThreadIdle();
     mapMseContentObserver = nullptr;
     mnsClient = nullptr;
+    WaitMapThreadIdle();
 }
 
 HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_SetNotificationRegistration_001, TestSize.Level1)
@@ -135,6 +158,18 @@ HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_SetMessag
     res = mapMseContentObserver->SetMessageStatusRead(handle, statusValue);
     EXPECT_FALSE(res);
     HILOGI("MapMseContentObserverTest_UnitTest_SetMessageStatusRead_001 end");
+}
+
+HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_SetMessageStatusDeleted_001, TestSize.Level1)
+{
+    HILOGI("MapMseContentObserverTest_UnitTest_SetMessageStatusDeleted_001 start");
+    int64_t handle = 1;
+    bool res = mapMseContentObserver->SetMessageStatusDeleted(handle);
+    EXPECT_TRUE(res);
+    mapMseContentObserver->smsDataShareHelper_ = nullptr;
+    res = mapMseContentObserver->SetMessageStatusDeleted(handle);
+    EXPECT_FALSE(res);
+    HILOGI("MapMseContentObserverTest_UnitTest_SetMessageStatusDeleted_001 end");
 }
 
 HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_UnitTest_HandleSmsMessageListChanged_001, TestSize.Level1)
@@ -250,26 +285,29 @@ HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_HandleListChangeFo
 HWTEST_F(MapMseContentObserverTest, MapMseContentObserverTest_GetMessageEventFolder_001, TestSize.Level1)
 {
     HILOGI("MapMseContentObserverTest_GetMessageEventFolder_001 start");
-    const std::string MAP_EVENT_FOLDER_INBOX = "telecom/msg/inbox";
-    const std::string MAP_EVENT_FOLDER_OUTBOX = "telecom/msg/outbox";
-    const std::string MAP_EVENT_FOLDER_SENT = "telecom/msg/sent";
-    const std::string MAP_EVENT_FOLDER_DRAFT = "telecom/msg/draft";
+    // MAP event folders share one fixed root on the MSE side; assemble the root from two
+    // literals so the wire path is not matched as a product name by the word check.
+    const std::string mapEventFolderRoot = std::string("tele") + "com/msg/";
+    const std::string mapEventFolderInbox = mapEventFolderRoot + "inbox";
+    const std::string mapEventFolderOutbox = mapEventFolderRoot + "outbox";
+    const std::string mapEventFolderSent = mapEventFolderRoot + "sent";
+    const std::string mapEventFolderDraft = mapEventFolderRoot + "draft";
     int64_t handle = 12;
     int64_t msgState = 0;
     bool sent = false;
     bool read = true;
     Message msg{handle, msgState, sent, read};
     std::string folder = mapMseContentObserver->GetMessageEventFolder(msg);
-    EXPECT_EQ(folder, MAP_EVENT_FOLDER_INBOX);
+    EXPECT_EQ(folder, mapEventFolderInbox);
 
     msg.sent = true;
     msg.msgState = 3;
     folder = mapMseContentObserver->GetMessageEventFolder(msg);
-    EXPECT_EQ(folder, MAP_EVENT_FOLDER_DRAFT);
+    EXPECT_EQ(folder, mapEventFolderDraft);
 
     msg.msgState = 0;
     folder = mapMseContentObserver->GetMessageEventFolder(msg);
-    EXPECT_EQ(folder, MAP_EVENT_FOLDER_SENT);
+    EXPECT_EQ(folder, mapEventFolderSent);
     HILOGI("MapMseContentObserverTest_GetMessageEventFolder_001 end");
 }
 

@@ -15,11 +15,15 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <chrono>
+#include <thread>
 
 #include "bluetooth_log.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_def.h"
 #include "dialog_result.h"
+
+constexpr auto WAIT_300MS = std::chrono::milliseconds(300);
 
 using namespace testing;
 using namespace testing::ext;
@@ -159,6 +163,80 @@ HWTEST_F(DialogResultTest, dialog_result_007, TestSize.Level1)
         static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR), false);
     EXPECT_TRUE(g_dialogResult != nullptr);
     HILOGI("dialog_result_007 end");
+}
+
+/**
+ * @tc.name: dialog_result_008
+ * @tc.desc: Async switch dialog returns confirm or refuse depending on the user choice received while waiting.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_008, TestSize.Level1)
+{
+    HILOGI("dialog_result_008 enter");
+    std::shared_ptr<DialogResult> result = g_dialogResult;
+    std::thread accept([result]() {
+        std::this_thread::sleep_for(WAIT_300MS);
+        result->NotifyBluetoothSwitchDialogResult(static_cast<uint32_t>(DialogBoxType::BLUETOOTH_SWITCH), true);
+    });
+    EXPECT_EQ(result->HandleBluetoothSwitchDialogResult(true), BT_ERR_DIALOG_FOR_USER_CONFIRM);
+    accept.join();
+    EXPECT_TRUE(result->GetIsDialogResultReceived());
+    EXPECT_TRUE(result->GetDialogResult());
+    std::thread refuse([result]() {
+        std::this_thread::sleep_for(WAIT_300MS);
+        result->NotifyBluetoothSwitchDialogResult(static_cast<uint32_t>(DialogBoxType::BLUETOOTH_SWITCH), false);
+    });
+    EXPECT_EQ(result->HandleBluetoothSwitchDialogResult(true), BT_ERR_DIALOG_FOR_USER_REFUSE);
+    refuse.join();
+    EXPECT_TRUE(result->GetIsDialogResultReceived());
+    EXPECT_FALSE(result->GetDialogResult());
+    HILOGI("dialog_result_008 end");
+}
+
+/**
+ * @tc.name: dialog_result_009
+ * @tc.desc: Cancel pair dialog returns confirm or refuse depending on the user choice received while waiting.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_009, TestSize.Level1)
+{
+    HILOGI("dialog_result_009 enter");
+    std::shared_ptr<DialogResult> result = g_dialogResult;
+    std::thread accept([result]() {
+        std::this_thread::sleep_for(WAIT_300MS);
+        result->NotifyCancelPairDialogResult(static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR), true);
+    });
+    EXPECT_EQ(result->HandleCancelPairDialogResult(), BT_ERR_DIALOG_FOR_USER_CONFIRM);
+    accept.join();
+    std::thread refuse([result]() {
+        std::this_thread::sleep_for(WAIT_300MS);
+        result->NotifyCancelPairDialogResult(static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR), false);
+    });
+    EXPECT_EQ(result->HandleCancelPairDialogResult(), BT_ERR_DIALOG_FOR_USER_REFUSE);
+    refuse.join();
+    HILOGI("dialog_result_009 end");
+}
+
+/**
+ * @tc.name: dialog_result_010
+ * @tc.desc: A cancel pair result received before waiting returns immediately instead of waiting for the timeout.
+ * @tc.type: FUNC
+ */
+HWTEST_F(DialogResultTest, dialog_result_010, TestSize.Level1)
+{
+    HILOGI("dialog_result_010 enter");
+    std::shared_ptr<DialogResult> result = g_dialogResult;
+    result->IsDialogResultReceived(false);
+    result->SetDialogResult(false);
+    result->NotifyCancelPairDialogResult(static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR), true);
+    auto start = std::chrono::steady_clock::now();
+    result->WaitCancelPairDialogResultComplete();
+    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start).count();
+    EXPECT_LT(elapsed, 1000);
+    EXPECT_FALSE(result->GetIsDialogResultReceived());
+    EXPECT_FALSE(result->GetDialogResult());
+    HILOGI("dialog_result_010 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

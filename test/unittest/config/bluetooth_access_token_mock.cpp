@@ -14,6 +14,12 @@
  */
 #include "bluetooth_access_token_mock.h"
 
+#include <dirent.h>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
 #include "accesstoken_kit.h"
 #include "nativetoken_kit.h"
 #include "token_setproc.h"
@@ -25,6 +31,70 @@ __attribute__((weak)) int GetFfrtQueueId(void)
 
 namespace OHOS {
 namespace Bluetooth {
+namespace {
+// The bluetooth service only grants ACCESS_BLUETOOTH (a user_grant permission) to a
+// caller whose token carries it; the synthetic native token below has no HAP permission
+// record, so on images whose access-token service still enforces the user_grant rule the
+// native caller is rejected. Act as an installed system HAP that already holds the Bluetooth
+// permissions; otherwise keep the native token behaviour.
+constexpr const char *HAP_BUNDLE_CANDIDATES[] = {
+    "com.ohos.bluetooth",
+    "com.ohos.settings",
+};
+constexpr const char *HAP_BUNDLE_ROOT = "/data/app/el1/bundle/public";
+constexpr const char *HAP_SETTINGS_SUFFIX = ".settings";
+constexpr int32_t HAP_USER_ID = 100;
+constexpr int32_t HAP_INST_INDEX = 0;
+
+// The settings HAP is a system app whose Bluetooth permissions are granted on commercial
+// images; find it by its installed bundle directory instead of hard-coding a vendor name.
+std::vector<std::string> CollectHapBundles()
+{
+    std::vector<std::string> bundles;
+    const std::string suffix = HAP_SETTINGS_SUFFIX;
+    DIR *dir = opendir(HAP_BUNDLE_ROOT);
+    if (dir != nullptr) {
+        struct dirent *entry = nullptr;
+        while ((entry = readdir(dir)) != nullptr) {
+            std::string name = entry->d_name;
+            if (name.size() > suffix.size() &&
+                name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
+                bundles.emplace_back(name);
+            }
+        }
+        closedir(dir);
+        dir = nullptr;
+    }
+    std::sort(bundles.begin(), bundles.end());
+    for (const auto *bundle : HAP_BUNDLE_CANDIDATES) {
+        bundles.emplace_back(bundle);
+    }
+    return bundles;
+}
+} // namespace
+
+void BluetoothAccessTokenMock::SetHapTokenInfo()
+{
+    // The HAP token lookup is only allowed for privileged (root) callers, so establish the
+    // native token first; it is also the fallback when no suitable HAP token exists.
+    // The installed settings HAP is preferred because it is a system app whose Bluetooth
+    // permissions are granted; the common bundle names cover images that keep the standard
+    // settings bundle. The service-side permission check is authoritative, so do not
+    // pre-filter candidates with a client-side VerifyAccessToken query.
+    SetNativeTokenInfo();
+    for (const auto &bundle : CollectHapBundles()) {
+        auto tokenIdEx = Security::AccessToken::AccessTokenKit::GetHapTokenIDEx(
+            HAP_USER_ID, bundle.c_str(), HAP_INST_INDEX);
+        if (tokenIdEx.tokenIdExStruct.tokenID == 0) {
+            continue;
+        }
+        // Use the full token id (including tokenAttr), so TokenIdKit::IsSystemAppByFullTokenID()
+        // recognises a system HAP on the service side.
+        SetSelfTokenID(tokenIdEx.tokenIDEx);
+        return;
+    }
+}
+
 void BluetoothAccessTokenMock::SetNativeTokenInfo()
 {
     constexpr int permissionNum = 3;

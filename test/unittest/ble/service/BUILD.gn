@@ -66,6 +66,9 @@ ohos_unittest("btfw_ble_service_scan_filter_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -81,6 +84,10 @@ ohos_unittest("btfw_ble_service_scan_filter_unit_test") {
 
 ohos_unittest("btfw_ble_service_advertiser_impl_unit_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [ "ble_advertiser_impl_test.cpp", ]
 
@@ -95,6 +102,9 @@ ohos_unittest("btfw_ble_service_advertiser_impl_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -118,6 +128,7 @@ ohos_unittest("btfw_ble_service_central_manager_impl_unit_test") {
   sources = [ "ble_central_manager_impl_test.cpp", ]
 
   configs = [ ":module_private_config" ]
+  cflags_cc = [ "-DCOMM_PROTOCOL_RESOURCE_MGR_ENABLE" ]
 
   deps = [
     "//foundation/communication/bluetooth/frameworks/inner:btframework",
@@ -128,6 +139,9 @@ ohos_unittest("btfw_ble_service_central_manager_impl_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -151,6 +165,7 @@ ohos_unittest("btfw_ble_service_adapter_unit_test") {
   sources = [ "ble_adapter_test.cpp", ]
 
   configs = [ ":module_private_config" ]
+  cflags_cc = [ "-DCOMM_PROTOCOL_RESOURCE_MGR_ENABLE" ]
 
   deps = [
     "//foundation/communication/bluetooth/frameworks/inner:btframework",
@@ -161,6 +176,9 @@ ohos_unittest("btfw_ble_service_adapter_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -190,6 +208,9 @@ ohos_unittest("btfw_ble_service_range_impl_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -216,7 +237,8 @@ group("unittest") {
       ":btfw_ble_service_advertiser_impl_unit_test",
       ":btfw_ble_service_central_manager_impl_unit_test",
       ":btfw_ble_service_adapter_unit_test",
-      ":btfw_ble_service_scan_filter_unit_test"
+      ":btfw_ble_service_scan_filter_unit_test",
+      ":btfw_ble_service_range_impl_unit_test"
     ]
   }
 }

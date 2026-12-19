@@ -16,6 +16,7 @@
 #define BLUETOOTH_SPP_SERVER_IMPL_H
 
 #include <map>
+#include <mutex>
 
 #include "bluetooth_socket.h"
 #include "bluetooth_spp_client_impl.h"
@@ -30,6 +31,7 @@ struct SppServerImpl {
     static int32_t DeRegisterSocketObserver(std::string type, int32_t clientSocket, int64_t cbId);
 
     static std::map<int, std::shared_ptr<SppServerImpl>> serverMap;
+    static std::mutex serverMapMutex_;
     static int count;
 
     std::shared_ptr<ServerSocket> server_ = nullptr;

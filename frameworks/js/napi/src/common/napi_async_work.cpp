@@ -89,6 +89,8 @@ void NapiAsyncWork::Info::Complete(void)
         HILOGE("napiAsyncWork is nullptr");
         return;
     }
+    // Release func_ on the JS thread, so the objects captured by it are destroyed on this thread.
+    napiAsyncWork->func_ = nullptr;
 
     // need wait callback
     if (needCallback && (errCode == BT_NO_ERROR)) {
@@ -115,11 +117,18 @@ void NapiAsyncWork::Info::Complete(void)
         object = std::make_shared<NapiNativeEmpty>();
     }
 
+    // Erase the async work before invoking the app callback, so a same-type call reissued
+    // inside the error callback won't be erased by this stale entry (erase-by-type).
+    if (napiAsyncWork->releaseFunc_) {
+        napiAsyncWork->releaseFunc_();
+    }
+
     if (napiAsyncWork->napiAsyncCallback_) {
         napiAsyncWork->triggered_ = true;
         auto haUtils = napiAsyncWork->GetHaUtilsPtr();
         if (haUtils) {
             haUtils->WriteErrCode(errCode);
+            haUtils->Flush();
         }
         std::vector<int32_t> validErrCodes = napiAsyncWork->validErrCodes_;
         if (!validErrCodes.empty()) {
@@ -163,6 +172,7 @@ void NapiAsyncWork::Run(void)
         static_cast<void *>(info), &info->asyncWork);
     if (status != napi_ok) {
         HILOGE("napi_create_async_work failed, status(%{public}d)", status);
+        func_ = nullptr;
         delete info;
         return;
     }
@@ -178,6 +188,7 @@ void NapiAsyncWork::Run(void)
     if (status != napi_ok) {
         HILOGE("napi_queue_async_work failed, status(%{public}d)", status);
         napi_delete_async_work(env_, info->asyncWork);
+        func_ = nullptr;
         delete info;
         return;
     }
@@ -197,6 +208,12 @@ void NapiAsyncWork::TimeoutCallback(void)
 {
     HILOGI("enter");
     CallFunction(BT_ERR_TIMEOUT, nullptr);
+    if (releaseFunc_) {
+        // Erase the async work on timeout so the HA event can be reported; otherwise the
+        // event waits until the next same-type call replaces it. Note releaseFunc_ erases
+        // by type only and does not verify identity.
+        releaseFunc_();
+    }
 }
 
 void NapiAsyncWork::CallFunction(int errCode, std::shared_ptr<NapiNativeObject> object)
@@ -205,6 +222,7 @@ void NapiAsyncWork::CallFunction(int errCode, std::shared_ptr<NapiNativeObject> 
         HILOGE("Unsupported in no needCallback mode");
         if (haUtils_) {
             haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+            haUtils_->Flush();
         }
         return;
     }
@@ -224,6 +242,7 @@ void NapiAsyncWork::CallFunction(int errCode, std::shared_ptr<NapiNativeObject> 
             auto haUtils = asyncWorkPtr->GetHaUtilsPtr();
             if (haUtils) {
                 haUtils->WriteErrCode(errCode);
+                haUtils->Flush();
             }
             std::vector<int32_t> validErrCodes = validErrCodes_;
             if (!validErrCodes.empty()) {
@@ -281,6 +300,7 @@ bool NapiAsyncWorkMap::TryPush(NapiAsyncType type, std::shared_ptr<NapiAsyncWork
     }
 
     map_[type] = std::move(asyncWork);
+    map_[type]->releaseFunc_ = [this, type]() { Erase(type); };
     return true;
 }
 

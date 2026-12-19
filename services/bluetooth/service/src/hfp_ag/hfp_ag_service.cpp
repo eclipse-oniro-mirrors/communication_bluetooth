@@ -75,7 +75,7 @@ namespace bluetooth {
 const uint64_t DELAY_HFP_REACH_MAX_CONNECT = 1000;
 const uint64_t DELAY_TO_RETRY_CONNECT = 500;
 const uint64_t DELAY_CONNECT_VOIP_SCO = 1000;
-const uint64_t DELAY_CALL_STATE = 100;
+const uint64_t DELAY_CALL_STATE = 300;
 const uint64_t DELAY_CONNECT_CELLULAR_SCO = 1000;
 using namespace OHOS::Bluetooth;
 HfpAgService::HfpAgService() : utility::Context(PROFILE_NAME_HFP_AG, "1.7.1")
@@ -372,7 +372,7 @@ int HfpAgService::Connect(const RawAddress &device)
     ControlInterceptMessage msg {
         .addr = device.GetAddress(),
         .pid = IPCSkeleton::GetCallingPid(),
-        .uid = IPCSkeleton::GetCallingUid(),
+        .uid = IPCSkeleton::GetCallingAppUid(),
     };
     CHECK_AND_RETURN_LOG_RET(ControlInterceptIsAllowedHfpConn(msg),
         BT_ERR_INTERNAL_ERROR, "Restricted by control intercept");
@@ -641,14 +641,6 @@ void HfpAgService::CheckAndResumeSco(int numActive, int numHeld, int callState)
         return;
     }
 
-    uint8_t a2dpState = static_cast<uint8_t>(A2DP_STATUS_ENABLE);
-    uint8_t hfpState = static_cast<uint8_t>(HFP_STATUS_ENABLE);
-    if (!BluetoothAudioManager::GetInstance().GetProfileStatus(activeAddr_, a2dpState, hfpState) ||
-        hfpState > static_cast<uint8_t>(HFP_STATUS_ENABLE)) {
-        HILOGE("hfp is disabled, no need resume sco");
-        SetResumeDevice(NULL_ADDRESS);
-        return;
-    }
     std::string resumeDevice = GetResumeDevice();
     if (resumeDevice != NULL_ADDRESS && resumeDevice == activeAddr_) {
         HILOGI("need resume sco, notify SCO connect");
@@ -1338,7 +1330,8 @@ void HfpAgService::SendCallStateEvent(bool isDelay, int64_t delayTime, const Hfp
     const std::string &taskName)
 {
     if (isDelay) {
-        HILOGI("delay CIEV 2 0 1s, address:%{public}s", GET_ENCRYPT_STR_ADDR(activeAddr_));
+        HILOGI("delay CIEV, delay:%{public}dms, address:%{public}s",
+            static_cast<int>(delayTime), GET_ENCRYPT_STR_ADDR(activeAddr_));
         ThreadUtil::GetInstance().PostTask(THREAD_ID_HFP, [this, curEvent]() { this->PostEvent(curEvent); },
             delayTime, taskName);
     } else {

@@ -23,6 +23,7 @@
 #include "bluetooth_host.h"
 #include "bluetooth_log.h"
 #include <memory>
+#include <cstring>
 
 using namespace testing;
 using namespace testing::ext;
@@ -210,9 +211,9 @@ HWTEST_F(GattCharacteristicTest, GattCharacteristic_UnitTest_SetValue, TestSize.
 {
     HILOGI("GattCharacteristic_SetValue start");
     pGattCharacteristic = new GattCharacteristic(uuid_, handle_, permissions_, properties_);
-    size_t length_Set = 1;
-    uint8_t values_Set[1] = {'a'};
-    pGattCharacteristic->SetValue(values_Set, length_Set);
+    size_t lengthSet = 1;
+    uint8_t valuesSet[1] = {'a'};
+    pGattCharacteristic->SetValue(valuesSet, lengthSet);
     EXPECT_NE(pGattCharacteristic, nullptr);
     HILOGI("GattCharacteristic_SetValue end");
 }
@@ -225,15 +226,15 @@ HWTEST_F(GattCharacteristicTest, GattCharacteristic_UnitTest_GetValue, TestSize.
 {
     HILOGI("GattCharacteristic_GetValue start");
     pGattCharacteristic = new GattCharacteristic(uuid_, handle_, permissions_, properties_);
-    size_t length_Set = 1;
-    size_t length_Get = 1;
-    size_t *plength_Get = &length_Get;
-    uint8_t values_Set[1] = {'a'};
-    pGattCharacteristic->SetValue(values_Set, length_Set);
+    size_t lengthSet = 1;
+    size_t lengthGet = 1;
+    size_t *plengthGet = &lengthGet;
+    uint8_t valuesSet[1] = {'a'};
+    pGattCharacteristic->SetValue(valuesSet, lengthSet);
 
-    std::unique_ptr<uint8_t[]> values_Get = std::make_unique<uint8_t[]>(length_Get);
-    (void)memcpy_s(values_Get.get(), length_Get, pGattCharacteristic->GetValue(plength_Get).get(), length_Get);
-    const uint8_t *values = static_cast<uint8_t *>(values_Get.get());
+    std::unique_ptr<uint8_t[]> valuesGet = std::make_unique<uint8_t[]>(lengthGet);
+    (void)memcpy_s(valuesGet.get(), lengthGet, pGattCharacteristic->GetValue(plengthGet).get(), lengthGet);
+    const uint8_t *values = static_cast<uint8_t *>(valuesGet.get());
     uint8_t resultValuesArray = values[0];
     uint8_t resultValuesPointer = *values;
 
@@ -359,6 +360,121 @@ HWTEST_F(GattCharacteristicTest, GattCharacteristic_UnitTest_GetDescriptors002, 
     UUID uuid;
     EXPECT_EQ(pGattCharacteristic1->GetDescriptors().size(), 0);
     HILOGI("GattCharacteristic_UnitTest_GetDescriptors002 end");
+}
+
+
+/*
+ * @tc.number: GattClient0017
+ * @tc.name: GattCharacteristicValueCopy
+ * @tc.desc: Check the copy constructor keeps the value and clears it for an empty source
+*/
+HWTEST_F(GattCharacteristicTest, GattCharacteristic_UnitTest_GattCharacteristicValueCopy, TestSize.Level1)
+{
+    HILOGI("GattCharacteristic_UnitTest_GattCharacteristicValueCopy start");
+    GattCharacteristic source(uuid_, handle_, permissions_, properties_);
+    uint8_t values[3] = {0x01, 0x02, 0x03};
+    source.SetValue(values, sizeof(values));
+
+    GattCharacteristic copied(source);
+    size_t copiedLength = 0;
+    const std::unique_ptr<uint8_t[]> &copiedValue = copied.GetValue(&copiedLength);
+    ASSERT_EQ(copiedLength, sizeof(values));
+    ASSERT_NE(copiedValue, nullptr);
+    EXPECT_EQ(memcmp(copiedValue.get(), values, sizeof(values)), 0);
+
+    GattCharacteristic emptySource(uuid_, handle_, permissions_, properties_);
+    GattCharacteristic copiedEmpty(emptySource);
+    size_t emptyLength = 1;
+    EXPECT_EQ(copiedEmpty.GetValue(&emptyLength).get(), nullptr);
+    EXPECT_EQ(emptyLength, 0U);
+    HILOGI("GattCharacteristic_UnitTest_GattCharacteristicValueCopy end");
+}
+
+/*
+ * @tc.number: GattClient0018
+ * @tc.name: GattCharacteristicValueAssign
+ * @tc.desc: Check the assignment operator for value, self assignment and empty sources
+*/
+HWTEST_F(GattCharacteristicTest, GattCharacteristic_UnitTest_GattCharacteristicValueAssign, TestSize.Level1)
+{
+    HILOGI("GattCharacteristic_UnitTest_GattCharacteristicValueAssign start");
+    GattCharacteristic source(uuid_, handle_, permissions_, properties_);
+    uint8_t values[4] = {0x0A, 0x0B, 0x0C, 0x0D};
+    source.SetValue(values, sizeof(values));
+
+    GattCharacteristic target(uuid_, handle_, permissions_, properties_);
+    target = source;
+    size_t targetLength = 0;
+    const std::unique_ptr<uint8_t[]> &targetValue = target.GetValue(&targetLength);
+    ASSERT_EQ(targetLength, sizeof(values));
+    ASSERT_NE(targetValue, nullptr);
+    EXPECT_EQ(memcmp(targetValue.get(), values, sizeof(values)), 0);
+    EXPECT_EQ(target.GetHandle(), handle_);
+
+    // Self assignment keeps the value untouched.
+    GattCharacteristic &self = target;
+    target = self;
+    size_t selfLength = 0;
+    EXPECT_NE(target.GetValue(&selfLength).get(), nullptr);
+    EXPECT_EQ(selfLength, sizeof(values));
+
+    // Assigning an empty characteristic clears the value.
+    GattCharacteristic emptySource(uuid_, handle_, permissions_, properties_);
+    target = emptySource;
+    size_t clearedLength = 1;
+    EXPECT_EQ(target.GetValue(&clearedLength).get(), nullptr);
+    EXPECT_EQ(clearedLength, 0U);
+    HILOGI("GattCharacteristic_UnitTest_GattCharacteristicValueAssign end");
+}
+
+/*
+ * @tc.number: GattClient0019
+ * @tc.name: GattCharacteristicSetValueGuard
+ * @tc.desc: Check SetValue ignores a null buffer or a zero length and keeps the previous value
+*/
+HWTEST_F(GattCharacteristicTest, GattCharacteristic_UnitTest_SetValueGuard, TestSize.Level1)
+{
+    HILOGI("GattCharacteristic_UnitTest_SetValueGuard start");
+    GattCharacteristic characteristic(uuid_, handle_, permissions_, properties_);
+    size_t length = 1;
+    EXPECT_EQ(characteristic.GetValue(&length).get(), nullptr);
+    EXPECT_EQ(length, 0U);
+
+    uint8_t values[2] = {0x11, 0x22};
+    characteristic.SetValue(values, sizeof(values));
+    length = 0;
+    ASSERT_NE(characteristic.GetValue(&length).get(), nullptr);
+    EXPECT_EQ(length, sizeof(values));
+
+    characteristic.SetValue(nullptr, sizeof(values));
+    length = 0;
+    ASSERT_NE(characteristic.GetValue(&length).get(), nullptr);
+    EXPECT_EQ(length, sizeof(values));
+
+    characteristic.SetValue(values, 0);
+    length = 0;
+    ASSERT_NE(characteristic.GetValue(&length).get(), nullptr);
+    EXPECT_EQ(length, sizeof(values));
+    HILOGI("GattCharacteristic_UnitTest_SetValueGuard end");
+}
+
+/*
+ * @tc.number: GattClient0020
+ * @tc.name: GattCharacteristicDescriptorLookup
+ * @tc.desc: Check descriptor lookup matches an existing uuid and misses an unknown uuid
+*/
+HWTEST_F(GattCharacteristicTest, GattCharacteristic_UnitTest_DescriptorLookup, TestSize.Level1)
+{
+    HILOGI("GattCharacteristic_UnitTest_DescriptorLookup start");
+    GattCharacteristic characteristic(uuid_, handle_, permissions_, properties_);
+    GattDescriptor descriptor(uuid_, permissions_);
+    characteristic.AddDescriptor(descriptor);
+    ASSERT_EQ(characteristic.GetDescriptors().size(), 1U);
+
+    EXPECT_EQ(characteristic.GetDescriptor(uuid_), &characteristic.GetDescriptors().front());
+    UUID unknownUuid = UUID::FromString("00002901-0000-1000-8000-00805F9B34FB");
+    EXPECT_EQ(characteristic.GetDescriptor(unknownUuid), nullptr);
+    HILOGI("GattCharacteristic_UnitTest_DescriptorLookup end");
 }
 
 }  // namespace Bluetooth

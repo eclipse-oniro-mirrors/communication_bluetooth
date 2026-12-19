@@ -39,7 +39,7 @@ private:
 
 constexpr int TIME = 4;
 static Bluetooth::HidHost  *profile_;
-static std::shared_ptr<HidHostObserverTest> hidHostObserverTest = std::make_shared<HidHostObserverTest>();
+static std::shared_ptr<HidHostObserverTest> g_hidHostObserverTest = std::make_shared<HidHostObserverTest>();
 static BluetoothHost *host_;
 
 class HidHostTest : public testing::Test {
@@ -69,7 +69,7 @@ HidHostTest::~HidHostTest()
 void HidHostTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
 
     bool isBleEnable = host_->IsBleEnabled();
@@ -236,7 +236,7 @@ HWTEST_F(HidHostTest, HID_ModuleTest_RegisterObserver_00100, TestSize.Level1)
     HILOGI("HID_ModuleTest_RegisterObserver_00100 start");
 
     profile_ = HidHost::GetProfile();
-    profile_->RegisterObserver(hidHostObserverTest);
+    profile_->RegisterObserver(g_hidHostObserverTest);
 
     HILOGI("HID_ModuleTest_RegisterObserver_00100 end");
 }
@@ -251,7 +251,7 @@ HWTEST_F(HidHostTest, HID_ModuleTest_DeregisterObserver_00100, TestSize.Level1)
     HILOGI("HID_ModuleTest_DeregisterObserver_00100 start");
 
     profile_ = HidHost::GetProfile();
-    profile_->DeregisterObserver(hidHostObserverTest);
+    profile_->DeregisterObserver(g_hidHostObserverTest);
 
     HILOGI("HID_ModuleTest_DeregisterObserver_00100 end");
 }
@@ -267,7 +267,7 @@ HWTEST_F(HidHostTest, HID_ModuleTest_OnConnectionStateChanged_00100, TestSize.Le
 
     BluetoothRemoteDevice device;
     int ret = 0;
-    hidHostObserverTest->OnConnectionStateChanged(device, ret, 0);
+    g_hidHostObserverTest->OnConnectionStateChanged(device, ret, 0);
 
     HILOGI("HID_ModuleTest_OnConnectionStateChanged_00100 end");
 }

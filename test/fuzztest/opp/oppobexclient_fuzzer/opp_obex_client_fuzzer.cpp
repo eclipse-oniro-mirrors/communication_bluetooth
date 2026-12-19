@@ -296,7 +296,7 @@ void TestStateChange(FuzzedDataProvider &provider, OppServiceImpl *svcImpl)
         OPP_TRANSFER_RESULT_ERROR_CANCELED,
         OPP_TRANSFER_RESULT_ERROR_LENGTH,
     };
-    int idx = provider.ConsumeIntegralInRange<int>(0, sizeof(reasons) - 1);
+    int idx = provider.ConsumeIntegralInRange<int>(0, sizeof(reasons) / sizeof(reasons[0]) - 1);
     client->OnTransferStateChangeFaild(reasons[idx]);
 
     uint8_t responseCode = provider.ConsumeIntegral<uint8_t>();

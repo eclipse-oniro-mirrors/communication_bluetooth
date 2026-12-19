@@ -68,6 +68,15 @@ const int DUMMY_CONN_ID = 0xEE;
 const int DUMMY_TRANS_ID = 0x04;
 static Bluetooth::BluetoothHost *host_;
 constexpr int TIME = 2;
+// Drain the GATT thread so pending callback tasks finish before the fixture is torn down.
+constexpr auto GATT_THREAD_WAIT = std::chrono::seconds(2);
+static void WaitGattThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInGattThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(GATT_THREAD_WAIT), std::future_status::ready);
+}
 class GattServerApplicationTest : public testing::Test {
 public:
     GattServerApplicationTest() = default;
@@ -112,7 +121,7 @@ void GattServerApplicationTest::SetUpTestSuite(void)
 void GattServerApplicationTest::TearDownTestSuite(void)
 {
     BluetoothGattInterface::GetInstance()->ClearGattServerInValidObserver();
-    sleep(TIME);
+    WaitGattThreadIdle();
     host_ = nullptr;
 }
 
@@ -138,7 +147,7 @@ void GattServerApplicationTest::SetUp()
     // Enable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::ENABLED);
     // Wait for started
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    WaitGattThreadIdle();
     ASSERT_NE(g_btgattCallbacks, nullptr);
 
     // Enable gatt thread
@@ -282,7 +291,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ServiceAddedCallback
     gattServerApplication_->ServiceAddedCallback(status, serverIf, svc);
     serverIf = 1;
     gattServerApplication_->ServiceAddedCallback(status, serverIf, svc);
-    sleep(1);
+    WaitGattThreadIdle();
     status = GATT_FAILURE;
     gattServerApplication_->ServiceAddedCallback(status, serverIf, svc);
     // Disable gatt thread
@@ -328,7 +337,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ServiceDeletedCallba
     serverIf = 1;
     gattServerApplication_->ServiceDeletedCallback(status, serverIf, serviceHandle);
     status = GATT_FAILURE;
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->ServiceDeletedCallback(status, serverIf, serviceHandle);
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
@@ -374,7 +383,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ConnectionCallback_0
     serverIf = 1;
     gattServerApplication_->ConnectionCallback(
         connId, serverIf, connected, STACK::RawAddress(DUMMY_ADDRESS), reason);
-    sleep(1);
+    WaitGattThreadIdle();
     connected = 0;
     gattServerApplication_->ConnectionCallback(
         connId, serverIf, connected, STACK::RawAddress(DUMMY_ADDRESS), reason);
@@ -408,7 +417,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RequestReadCallback_
     context.isLong = false;
     gattServerApplication_->RequestReadCallback(context, element);
     SetConnStateConnected(context.connId);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RequestReadCallback(context, element);
     element = GattServerApplication::GattElement::CHARACTERISTIC;
     gattServerApplication_->RequestReadCallback(context, element);
@@ -435,7 +444,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RequestReadCharacter
     gattServerApplication_->RequestReadCharacteristicCallback(connId, transId, bda, attrHandle, offset, isLong);
     connId = 2;
     SetConnStateConnected(connId);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RequestReadCharacteristicCallback(connId, transId, bda, attrHandle, offset, isLong);
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
@@ -458,7 +467,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RespondCharacteristi
     int ret = 1;
     gattServerApplication_->RespondCharacteristicRead(addr, handle, value, ret);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RespondCharacteristicRead(addr, handle, value, ret);
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_RespondCharacteristicRead_001 end");
@@ -480,7 +489,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RequestReadDescripto
     bool isLong = false;
     gattServerApplication_->RequestReadDescriptorCallback(connId, transId, bda, attrHandle, offset, isLong);
     SetConnStateConnected(connId);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RequestReadDescriptorCallback(connId, transId, bda, attrHandle, offset, isLong);
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
@@ -503,7 +512,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RespondDescriptorRea
     int ret = 1;
     gattServerApplication_->RespondDescriptorRead(addr, handle, value, ret);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RespondDescriptorRead(addr, handle, value, ret);
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_RespondDescriptorRead_001 end");
@@ -556,7 +565,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RequestWriteCallback
     gattServerApplication_->RequestWriteCallback(callbackContext, type);
     callbackContext.connId = 1;
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RequestWriteCallback(callbackContext, type);
     callbackContext.needRsp = false;
     gattServerApplication_->RequestWriteCallback(callbackContext, type);
@@ -583,7 +592,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RequestWriteCharacte
     gattServerApplication_->RequestWriteCharacteristicCallback(
         connId, transId, bda, attrHandle, offset, needRsp, isPrep, value);
     SetConnStateConnected(connId);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RequestWriteCharacteristicCallback(
         connId, transId, bda, attrHandle, offset, needRsp, isPrep, value);
     // Disable gatt thread
@@ -607,7 +616,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RespondCharacteristi
     int ret = 1;
     gattServerApplication_->RespondCharacteristicWrite(addr, handle, ret);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RespondCharacteristicWrite(addr, handle, ret);
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_RespondCharacteristicWrite_001 end");
@@ -632,7 +641,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RequestWriteDescript
     gattServerApplication_->RequestWriteDescriptorCallback(
         connId, transId, bda, attrHandle, offset, needRsp, isPrep, value);
     SetConnStateConnected(connId);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RequestWriteDescriptorCallback(
         connId, transId, bda, attrHandle, offset, needRsp, isPrep, value);
     // Disable gatt thread
@@ -656,7 +665,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RespondDescriptorWri
     int ret = 1;
     gattServerApplication_->RespondDescriptorWrite(addr, handle, ret);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RespondDescriptorWrite(addr, handle, ret);
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_RespondDescriptorWrite_001 end");
@@ -683,7 +692,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ProcessLongValueRead
     context.offset = 0;
     gattServerApplication_->ProcessLongValueRead(context);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->ProcessLongValueRead(context);
     context.offset = 1;
     gattServerApplication_->ProcessLongValueRead(context);
@@ -713,7 +722,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ProcessLongValueWrit
     GattServerApplication::GattElement type = GattServerApplication::GattElement::CHARACTERISTIC;
     gattServerApplication_->ProcessLongValueWrite(callbackContext, type);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->ProcessLongValueWrite(callbackContext, type);
     callbackContext.offset = -1;
     gattServerApplication_->ProcessLongValueWrite(callbackContext, type);
@@ -737,12 +746,12 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_RequestExecWriteCall
     int execWrite = 0;
     gattServerApplication_->RequestExecWriteCallback(connId, transId, bda, execWrite);
     SetConnStateConnected(connId);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->RequestExecWriteCallback(connId, transId, bda, execWrite);
-    sleep(1);
+    WaitGattThreadIdle();
     execWrite = 1;
     gattServerApplication_->RequestExecWriteCallback(connId, transId, bda, execWrite);
-    sleep(1);
+    WaitGattThreadIdle();
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
     gattServerApplication_->RequestExecWriteCallback(connId, transId, bda, execWrite);
@@ -767,25 +776,25 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_SendResponse_001, Te
     std::vector<uint8_t> value;
     int offset = 0;
     gattServerApplication_->SendResponse(ctx, value, offset);
-    sleep(1);
+    WaitGattThreadIdle();
     value.push_back(1);
     gattServerApplication_->SendResponse(ctx, value, offset);
-    sleep(1);
+    WaitGattThreadIdle();
     ctx.ret = 0;
     gattServerApplication_->SendResponse(ctx, value, offset);
-    sleep(1);
+    WaitGattThreadIdle();
     EXPECT_CALL(gBtgattServerInterfaceMock, SendResponse(_, _, _, _))
         .Times(2)
         .WillOnce(Return(BT_STATUS_SUCCESS))
         .WillOnce(Return(BT_STATUS_FAIL));
     gattServerApplication_->SendResponse(ctx, value, offset);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->SendResponse(ctx, value, offset);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->btIfGattServer_ = nullptr;
     gattServerApplication_->SendResponse(ctx, value, offset);
-    sleep(1);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    WaitGattThreadIdle();
+    WaitGattThreadIdle();
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_SendResponse_001 end");
 }
@@ -802,7 +811,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_IndicationSentCallba
     int status = -1;
     gattServerApplication_->IndicationSentCallback(connId, status);
     SetConnStateConnected(connId);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->IndicationSentCallback(connId, status);
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
@@ -825,7 +834,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_NotifyClientInner_00
     bool needConfirm = false;
     gattServerApplication_->NotifyClientInner(addr, handle, value, needConfirm);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->NotifyClientInner(addr, handle, value, needConfirm);
     handle = GATT_HANDLE_MAX;
     EXPECT_CALL(gBtgattServerInterfaceMock, SendIndication(_, _, _, _, _))
@@ -850,19 +859,19 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_NotifyClientNoCfm_00
     RawAddress addr("11:22:33:44:55:66");
     uint16_t handle = 1;
     std::vector<uint8_t> value;
-    std::shared_ptr<utility::Semaphore> semaphore = nullptr;
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
-    semaphore = std::make_shared<utility::Semaphore>();
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
+    std::shared_ptr<GattSyncResult> result = nullptr;
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
+    result = std::make_shared<GattSyncResult>();
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
     SetConnStateConnected(1);
-    sleep(1);
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
+    WaitGattThreadIdle();
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
     EXPECT_CALL(gBtgattServerInterfaceMock, SendIndication(_, _, _, _, _))
         .Times(2)
         .WillOnce(Return(BT_STATUS_SUCCESS))
         .WillOnce(Return(BT_STATUS_FAIL));
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
-    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, semaphore);
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
+    gattServerApplication_->NotifyClientNoCfm(addr, handle, value, result);
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_NotifyClientNoCfm_001 end");
 }
@@ -879,7 +888,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_MtuChangedCallback_0
     int mtu = 1;
     gattServerApplication_->MtuChangedCallback(connId, mtu);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->MtuChangedCallback(connId, mtu);
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
@@ -903,7 +912,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ConnUpdatedCallback_
     uint8_t status = 1;
     gattServerApplication_->ConnUpdatedCallback(connId, interval, latency, timeout, status);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     gattServerApplication_->ConnUpdatedCallback(connId, interval, latency, timeout, status);
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
@@ -937,7 +946,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_CancelConnection_001
     RawAddress addr("11:22:33:44:55:66");
     gattServerApplication_->CancelConnection(addr);
     SetConnStateConnected(1);
-    sleep(1);
+    WaitGattThreadIdle();
     EXPECT_CALL(gBtgattServerInterfaceMock, Disconnect(_, _, _))
         .Times(2)
         .WillOnce(Return(BT_STATUS_SUCCESS))
@@ -982,7 +991,7 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ServiceDeletedCallba
         gattServerApplication->ServiceDeletedCallback(status, serverIf, serviceHandle);
         gattServerApplication = nullptr;
     }
-    sleep(2);
+    WaitGattThreadIdle();
     // Disable gatt thread
     ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_GATT, ThreadUtil::ThreadState::DISABLED);
     EXPECT_TRUE(gattServerApplication_ != nullptr);
@@ -1052,5 +1061,47 @@ HWTEST_F(GattServerApplicationTest, gatt_server_application_ReadPhy_001, TestSiz
     EXPECT_TRUE(gattServerApplication_ != nullptr);
     HILOGI("gatt_server_application_ReadPhy_001 end");
 }
+
+/**
+ * @tc.name: gatt_server_application_SetPhy_002
+ * @tc.desc: Verify SetPhy reports failure when the stack rejects the request or the interface is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerApplicationTest, gatt_server_application_SetPhy_002, TestSize.Level1)
+{
+    HILOGI("gatt_server_application_SetPhy_002 start");
+    RawAddress addr("11:22:33:44:55:66");
+    SetConnStateConnected(1);
+    EXPECT_CALL(gBtgattServerInterfaceMock, SetPreferredPhy(_, _, _, _))
+        .WillOnce(Return(BT_STATUS_FAIL))
+        .WillOnce(Return(BT_STATUS_SUCCESS));
+    gattServerApplication_->SetPhy(addr, 1, 1, 0);
+    gattServerApplication_->SetPhy(addr, 1, 1, 0);
+    const btgatt_server_interface_t *savedInterface = gattServerApplication_->btIfGattServer_;
+    EXPECT_NE(savedInterface, nullptr);
+    gattServerApplication_->btIfGattServer_ = nullptr;
+    gattServerApplication_->SetPhy(addr, 1, 1, 0);
+    gattServerApplication_->btIfGattServer_ = savedInterface;
+    HILOGI("gatt_server_application_SetPhy_002 end");
+}
+
+/**
+ * @tc.name: gatt_server_application_ReadPhyNullInterface_002
+ * @tc.desc: Verify ReadPhy is ignored when the stack interface is null.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerApplicationTest, gatt_server_application_ReadPhyNullInterface_002, TestSize.Level1)
+{
+    HILOGI("gatt_server_application_ReadPhyNullInterface_002 start");
+    RawAddress addr("11:22:33:44:55:66");
+    SetConnStateConnected(1);
+    const btgatt_server_interface_t *savedInterface = gattServerApplication_->btIfGattServer_;
+    EXPECT_NE(savedInterface, nullptr);
+    gattServerApplication_->btIfGattServer_ = nullptr;
+    gattServerApplication_->ReadPhy(addr);
+    gattServerApplication_->btIfGattServer_ = savedInterface;
+    HILOGI("gatt_server_application_ReadPhyNullInterface_002 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS

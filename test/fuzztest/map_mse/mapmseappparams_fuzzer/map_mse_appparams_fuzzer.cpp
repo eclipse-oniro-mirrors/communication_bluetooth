@@ -13,6 +13,10 @@
  * limitations under the License.
  */
 
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #undef private
 #define private public
 
@@ -71,6 +75,91 @@ map<uint8_t, uint8_t> appParamsFuncs = {
 };
 
 namespace OHOS {
+namespace {
+    // 扰动 TLV 的长度模式：正确 / 0 / 正确值-1 / 正确值+1 / 0xFF / 声明长度超出缓冲区
+    enum LengthMode {
+        LEN_CORRECT = 0,
+        LEN_ZERO,
+        LEN_MINUS_ONE,
+        LEN_PLUS_ONE,
+        LEN_MAX,
+        LEN_BEYOND_BUFFER,
+        LEN_MODE_COUNT,
+    };
+    constexpr size_t MAX_PERTURBED_TLVS = 24;
+    constexpr size_t RESYNC_TAIL_BYTES = 3;
+    constexpr uint8_t RAW_TAG_THRESHOLD = 0xE0;  // 选择子不小于它时直接当 tag 用（多为未知 tag）
+
+    // 前向选择子：按下标读输入字节，越界返回 0——种子文件就是一段可读的选择子串。
+    class FuzzSelector {
+    public:
+        FuzzSelector(const uint8_t *data, size_t size) : data_(data), size_(size) {}
+        uint8_t Next()
+        {
+            return pos_ < size_ ? data_[pos_++] : 0;
+        }
+        size_t Pick(size_t count)
+        {
+            return count == 0 ? 0 : static_cast<size_t>(Next()) % count;
+        }
+    private:
+        const uint8_t *data_;
+        size_t size_;
+        size_t pos_ = 0;
+    };
+
+    // 用选择子拼一段 TLV：tag 取自合法表或原始字节，长度按上面的模式扰动。
+    std::vector<uint8_t> BuildPerturbedAppParams(const uint8_t *data, size_t size)
+    {
+        static const std::vector<std::pair<uint8_t, uint8_t>> tagTable = [] {
+            std::vector<std::pair<uint8_t, uint8_t>> table;
+            for (const auto &item : appParamsFuncs) {
+                table.push_back(std::make_pair(item.first, item.second));
+            }
+            return table;
+        }();
+        FuzzSelector selector(data, size);
+        std::vector<uint8_t> buffer;
+        size_t tlvCount = selector.Pick(MAX_PERTURBED_TLVS + 1);
+        for (size_t n = 0; n < tlvCount; n++) {
+            uint8_t tagSelector = selector.Next();
+            uint8_t tag = tagSelector;
+            uint8_t correctLength = 0;
+            if (tagSelector < RAW_TAG_THRESHOLD) {
+                const auto &entry = tagTable[tagSelector % tagTable.size()];
+                tag = entry.first;
+                correctLength = entry.second;
+            }
+            int mode = static_cast<int>(selector.Pick(LEN_MODE_COUNT));
+            if (mode == LEN_BEYOND_BUFFER) {
+                // 声明长度超出缓冲区、头后只补 3 字节：命中「跳过并重同步」分支（map_mse_appparams.cpp:193-195）
+                buffer.push_back(tag);
+                buffer.push_back(static_cast<uint8_t>(selector.Next() | 0x80));
+                for (size_t i = 0; i < RESYNC_TAIL_BYTES; i++) {
+                    buffer.push_back(selector.Next());
+                }
+                break;
+            }
+            uint8_t length = 0xFF;
+            if (mode == LEN_CORRECT) {
+                length = correctLength;
+            } else if (mode == LEN_ZERO) {
+                length = 0;
+            } else if (mode == LEN_MINUS_ONE) {
+                length = static_cast<uint8_t>(correctLength > 0 ? correctLength - 1 : 0);
+            } else if (mode == LEN_PLUS_ONE) {
+                length = static_cast<uint8_t>(correctLength < 0xFF ? correctLength + 1 : 0xFF);
+            }
+            buffer.push_back(tag);
+            buffer.push_back(length);
+            for (uint16_t k = 0; k < length; k++) {
+                buffer.push_back(selector.Next());
+            }
+        }
+        return buffer;
+    }
+}
+
     bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     {
         HILOGI("start");
@@ -97,6 +186,13 @@ namespace OHOS {
             output.push_back(provider.ConsumeIntegral<uint8_t>());
         }
         mapMseAppParams->GetEncodeData(output);
+
+        // 第二遍（证据：docs/技术证据.md §1.3）：上面那张表的长度全对，各解析函数里的
+        // 「length error」分支与越界重同步分支从未执行；这里用扰动过的 TLV 再解析并编码一次。
+        std::vector<uint8_t> perturbed = BuildPerturbedAppParams(data, size);
+        bluetooth::MapMseAppParams perturbedParams(perturbed);
+        std::vector<uint8_t> perturbedOutput;
+        perturbedParams.GetEncodeData(perturbedOutput);
         HILOGI("OnRemoteRequest success");
         return true;
     }

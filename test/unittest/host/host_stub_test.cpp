@@ -14,6 +14,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <set>
 #include <thread>
 
 #include "bluetooth_host.h"
@@ -207,7 +208,7 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_CancelPairingPermItem_00100, TestSize
 /**
  * @tc.number: GetVirtualAddressByHashInner_00100
  * @tc.name:
- * @tc.desc:
+ * @tc.desc: An invalid hash value and an unsupported hash type are both rejected
  */
 HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00100, TestSize.Level1)
 {
@@ -222,9 +223,32 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00100, T
 
     int32_t ret = hostServer->GetVirtualAddressByHashInner(data, reply);
     EXPECT_EQ(ret, BT_ERR_PARAM_NOT_COMPLIANT);
+
+    MessageParcel badType;
+    badType.WriteInt32(1);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(badType, reply), BT_ERR_PARAM_NOT_COMPLIANT);
     HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00100 end");
 }
 
+/**
+ * @tc.number: GetVirtualAddressByHashInner_00200
+ * @tc.name:
+ * @tc.desc: An empty parcel and a missing hash value are rejected as IPC failures
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetVirtualAddressByHashInner_00200, TestSize.Level1)
+{
+    HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00200 start");
+
+    MessageParcel data;
+    MessageParcel reply;
+    int32_t ret = hostServer->GetVirtualAddressByHashInner(data, reply);
+    EXPECT_EQ(ret, BT_ERR_IPC_TRANSACTION_FAILED);
+
+    MessageParcel typeOnly;
+    typeOnly.WriteInt32(0);
+    EXPECT_EQ(hostServer->GetVirtualAddressByHashInner(typeOnly, reply), BT_ERR_IPC_TRANSACTION_FAILED);
+    HILOGI("HostStub_ModuleTest_GetVirtualAddressByHashInner_00200 end");
+}
 
 /**
  * @tc.number: IsValidHashValue_00100
@@ -396,6 +420,266 @@ HWTEST_F(HostStubTest, HostStub_ModuleTest_GetBleMacByBrMacInner_00200, TestSize
     int32_t ret = hostServer->GetBleMacByBrMacInner(data, reply);
     EXPECT_EQ(ret, BT_ERR_IPC_TRANS_FAILED);
     HILOGI("HostStub_ModuleTest_GetBleMacByBrMacInner_00200 end");
+}
+/**
+ * @tc.number: GetRemoteServicesInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteServicesInner_Truncated_00100
+ * @tc.desc: A parcel without the address string is rejected before the device is queried
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteServicesInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetRemoteServicesInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badAddress;
+    badAddress.WriteString("bad");
+    EXPECT_EQ(hostServer->GetRemoteServicesInner(badAddress, reply), BT_ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.number: StartRemoteSdpSearchInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_StartRemoteSdpSearchInner_Truncated_00100
+ * @tc.desc: Address present but uuid missing or malformed is rejected
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_StartRemoteSdpSearchInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badUuid;
+    badUuid.WriteString("11:22:33:44:55:66");
+    badUuid.WriteString("not-a-uuid");
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(badUuid, reply), BT_ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.number: GetRemoteDeviceInfoInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteDeviceInfoInner_Truncated_00100
+ * @tc.desc: Missing address or missing info type must fail before filling the reply
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteDeviceInfoInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetRemoteDeviceInfoInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->GetRemoteDeviceInfoInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+}
+
+/**
+ * @tc.number: SetDevicePinInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_SetDevicePinInner_Truncated_00100
+ * @tc.desc: Address without pin is rejected as a transfer failure
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_SetDevicePinInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->SetDevicePinInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->SetDevicePinInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+}
+
+/**
+ * @tc.number: GetBrAddressByBleAddressInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetBrAddressByBleAddressInner_Truncated_00100
+ * @tc.desc: Empty and malformed BLE address are rejected independently
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetBrAddressByBleAddressInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetBrAddressByBleAddressInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badAddress;
+    badAddress.WriteString("bad");
+    EXPECT_EQ(hostServer->GetBrAddressByBleAddressInner(badAddress, reply), BT_ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.number: GetBleMacByBrMacInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_GetBleMacByBrMacInner_Truncated_00100
+ * @tc.desc: Empty and malformed BR address are rejected independently
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetBleMacByBrMacInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->GetBleMacByBrMacInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel badAddress;
+    badAddress.WriteString("bad");
+    EXPECT_EQ(hostServer->GetBleMacByBrMacInner(badAddress, reply), BT_ERR_INVALID_PARAM);
+}
+
+/**
+ * @tc.number: SetCallingPackageNameInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_SetCallingPackageNameInner_Truncated_00100
+ * @tc.desc: Address and package name are both required; a complete pair is accepted
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_SetCallingPackageNameInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->SetCallingPackageNameInner(data, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel addressOnly;
+    addressOnly.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->SetCallingPackageNameInner(addressOnly, reply), BT_ERR_IPC_TRANS_FAILED);
+
+    MessageParcel complete;
+    complete.WriteString("11:22:33:44:55:66");
+    complete.WriteString("com.example.bluetooth");
+    EXPECT_EQ(hostServer->SetCallingPackageNameInner(complete, reply), BT_NO_ERROR);
+}
+
+/**
+ * @tc.number: IsProfileExistInner_Truncated_00100
+ * @tc.name: HostStub_ModuleTest_IsProfileExistInner_Truncated_00100
+ * @tc.desc: A missing profile name is reported as an internal read error
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_IsProfileExistInner_Truncated_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    EXPECT_EQ(hostServer->IsProfileExistInner(data, reply), BT_ERR_INTERNAL_ERROR);
+}
+
+/**
+ * @tc.number: GetRemoteServicesInner_Complete_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteServicesInner_Complete_00100
+ * @tc.desc: A complete address parcel gets past the validation guards and the reply carries the result
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteServicesInner_Complete_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    data.WriteString("11:22:33:44:55:66");
+    EXPECT_EQ(hostServer->GetRemoteServicesInner(data, reply), BT_NO_ERROR);
+    int32_t result = BT_ERR_INTERNAL_ERROR;
+    EXPECT_TRUE(reply.ReadInt32(result));
+}
+
+/**
+ * @tc.number: StartRemoteSdpSearchInner_Complete_00100
+ * @tc.name: HostStub_ModuleTest_StartRemoteSdpSearchInner_Complete_00100
+ * @tc.desc: A valid address and uuid pair is forwarded to the service instead of being rejected
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_StartRemoteSdpSearchInner_Complete_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    data.WriteString("11:22:33:44:55:66");
+    data.WriteString("00001101-0000-1000-8000-00805F9B34FB");
+    EXPECT_EQ(hostServer->StartRemoteSdpSearchInner(data, reply), BT_NO_ERROR);
+    int32_t result = BT_ERR_INTERNAL_ERROR;
+    EXPECT_TRUE(reply.ReadInt32(result));
+}
+
+/**
+ * @tc.number: GetRemoteDeviceInfoInner_Complete_00100
+ * @tc.name: HostStub_ModuleTest_GetRemoteDeviceInfoInner_Complete_00100
+ * @tc.desc: A complete info request fills the reply with a parcelable device info
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_GetRemoteDeviceInfoInner_Complete_00100, TestSize.Level1)
+{
+    MessageParcel data;
+    MessageParcel reply;
+    data.WriteString("11:22:33:44:55:66");
+    data.WriteInt32(0);
+    EXPECT_EQ(hostServer->GetRemoteDeviceInfoInner(data, reply), BT_NO_ERROR);
+    int32_t result = BT_ERR_INTERNAL_ERROR;
+    EXPECT_TRUE(reply.ReadInt32(result));
+}
+
+namespace {
+// Slots kept in the enum for value stability but never dispatched.
+constexpr uint32_t DEPRECATED_HANDLER_CODES[] = {
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_1),
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_2),
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_3),
+    static_cast<uint32_t>(BluetoothHostInterfaceCode::DEPRECATED_CODE_4),
+};
+
+bool IsDeprecatedHandler(uint32_t code)
+{
+    for (uint32_t deprecated : DEPRECATED_HANDLER_CODES) {
+        if (code == deprecated) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// memberFuncMap_ must hold exactly one entry per dispatchable code: the enum range minus the
+// deprecated slots and the BT_HOST_BUTT sentinel. Deriving both the count and the per-code
+// presence from the enum keeps this oracle in sync when a new interface code is appended,
+// while a code that is not wired (or a key replaced by a non-code value) still fails.
+void ExpectHandlerTableComplete()
+{
+    EXPECT_EQ(BluetoothHostStub::memberFuncMap_.size(),
+        static_cast<size_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT) -
+        static_cast<size_t>(BluetoothHostInterfaceCode::BT_REGISTER_OBSERVER) -
+        sizeof(DEPRECATED_HANDLER_CODES) / sizeof(DEPRECATED_HANDLER_CODES[0]));
+    for (uint32_t code = static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_REGISTER_OBSERVER);
+         code < static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT); ++code) {
+        EXPECT_EQ(BluetoothHostStub::memberFuncMap_.count(code), IsDeprecatedHandler(code) ? 0u : 1u)
+            << "dispatch table mismatch for code " << code;
+    }
+    for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
+        EXPECT_LT(entry.first, static_cast<uint32_t>(BluetoothHostInterfaceCode::BT_HOST_BUTT));
+        EXPECT_TRUE(entry.second.first != nullptr) << "null handler for code " << entry.first;
+    }
+}
+}  // namespace
+
+/**
+ * @tc.number: AllInnerFuncs_Empty_00100
+ * @tc.name: HostStub_ModuleTest_AllInnerFuncs_Empty_00100
+ * @tc.desc: Smoke: every handler tolerates an empty request without crashing
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_AllInnerFuncs_Empty_00100, TestSize.Level1)
+{
+    HILOGI("HostStub_ModuleTest_AllInnerFuncs_Empty_00100 start");
+    ExpectHandlerTableComplete();
+    for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
+        MessageParcel data;
+        MessageParcel reply;
+        // Smoke: an empty request must not crash or hang any handler. Whether a handler
+        // rejects it depends on its contract (some read no field at all) and is asserted by
+        // the explicit hash/truncated/complete cases above.
+        (void)entry.second.first(hostServer.GetRefPtr(), data, reply);
+    }
+    HILOGI("HostStub_ModuleTest_AllInnerFuncs_Empty_00100 end");
+}
+
+/**
+ * @tc.number: AllInnerFuncs_TruncatedPrefix_00100
+ * @tc.name: HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100
+ * @tc.desc: Smoke: a truncated request must not crash or hang any handler
+ */
+HWTEST_F(HostStubTest, HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100, TestSize.Level1)
+{
+    HILOGI("HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100 start");
+    ExpectHandlerTableComplete();
+    for (const auto &entry : BluetoothHostStub::memberFuncMap_) {
+        MessageParcel data;
+        MessageParcel reply;
+        data.WriteString("11:22:33:44:55:66");
+        // Smoke: a truncated request must not crash or hang any handler.
+        (void)entry.second.first(hostServer.GetRefPtr(), data, reply);
+    }
+    HILOGI("HostStub_ModuleTest_AllInnerFuncs_TruncatedPrefix_00100 end");
 }
 }
 }

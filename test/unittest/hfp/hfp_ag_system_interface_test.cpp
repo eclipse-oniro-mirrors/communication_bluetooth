@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <cstring>
+#include "securec.h"
 #include "hfp_ag_service.h"
 #include "hfp_ag_system_interface.h"
 #include "system_ability_definition.h"
@@ -23,6 +24,8 @@
 #include "bluetooth_raw_address.h"
 #include "bluetooth_errorcode.h"
 #include "profile_service_manager.h"
+#include "network_state.h"
+#include "signal_information.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -35,6 +38,10 @@ namespace bluetooth {
 const int TIME = 4;
 const int NETWORK_STATE_NOT_AVAILABLE = 0;
 const int NETWORK_STATE_AVAILABLE = 1;
+constexpr int TEST_CLCC_CALL_ID = 10;
+constexpr int TEST_CLCC_NEXT_CALL_ID = 20;
+constexpr int TEST_CLCC_FIRST_INDEX = 1;
+constexpr int TEST_CLCC_SECOND_INDEX = 2;
 
 static BluetoothHost *host_;
 static std::unique_ptr<HfpAgSystemInterface> hfpAgInterface_ {nullptr};
@@ -233,6 +240,68 @@ HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_QueryCurrentCallsList
     EXPECT_TRUE(hfpAgInterface_->QueryCurrentCallsList());
 
     HILOGI("Hfp_Ag_system_interface_QueryCurrentCallsList_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_system_interface_GetCallNumber_001
+ * @tc.name: GetCallNumber_VOIP_EmptyNumber
+ * @tc.desc: A VOIP call with an empty number is filled with the 11-digit all-zero placeholder.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetCallNumber_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetCallNumber_001 start");
+
+    CallAttributeInfo voipCall;
+    voipCall.callType = CallType::TYPE_VOIP;
+    voipCall.accountNumber[0] = '\0';
+
+    std::string number = HfpAgSystemInterface::GetCallNumber(voipCall);
+    EXPECT_EQ(number, "00000000000");
+    EXPECT_EQ(number.length(), 11u);
+
+    HILOGI("Hfp_Ag_system_interface_GetCallNumber_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_system_interface_GetCallNumber_002
+ * @tc.name: GetCallNumber_VOIP_NonEmptyNumber
+ * @tc.desc: A VOIP call with a real number keeps the original number unchanged.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetCallNumber_002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetCallNumber_002 start");
+
+    CallAttributeInfo voipCall;
+    voipCall.callType = CallType::TYPE_VOIP;
+    std::string originalNumber = "138000000000";
+    if (strncpy_s(voipCall.accountNumber, sizeof(voipCall.accountNumber),
+        originalNumber.c_str(), originalNumber.length()) != EOK) {
+        voipCall.accountNumber[0] = '\0';
+    }
+
+    std::string number = HfpAgSystemInterface::GetCallNumber(voipCall);
+    EXPECT_EQ(number, originalNumber);
+
+    HILOGI("Hfp_Ag_system_interface_GetCallNumber_002 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_system_interface_GetCallNumber_003
+ * @tc.name: GetCallNumber_NonVOIP_EmptyNumber
+ * @tc.desc: A non-VOIP call with an empty number keeps the empty number.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetCallNumber_003, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetCallNumber_003 start");
+
+    CallAttributeInfo csCall;
+    csCall.callType = CallType::TYPE_CS;
+    csCall.accountNumber[0] = '\0';
+
+    std::string number = HfpAgSystemInterface::GetCallNumber(csCall);
+    EXPECT_TRUE(number.empty());
+
+    HILOGI("Hfp_Ag_system_interface_GetCallNumber_003 end");
 }
 
 /*
@@ -529,6 +598,62 @@ HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSlotId_001, TestSi
 }
 
 /*
+ * @tc.number: Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001
+ * @tc.name: GetSimLabelFromCallHistory
+ * @tc.desc: Verify that when no call history record is found, GetSimLabelFromCallHistory returns false
+ *           and leaves the caller-initialized invalid simType/simIndex unchanged.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001 start");
+
+    std::string number = "00000000000";
+    int32_t simType = -1;
+    int32_t simIndex = -1;
+    EXPECT_FALSE(hfpAgInterface_->GetSimLabelFromCallHistory(number, simType, simIndex));
+    EXPECT_EQ(simType, -1);
+    EXPECT_EQ(simIndex, -1);
+
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002
+ * @tc.name: GetSimLabelFromCallHistory
+ * @tc.desc: Verify that an empty number returns false and leaves the caller-initialized
+ *           invalid simType/simIndex unchanged.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002 start");
+
+    std::string number;
+    int32_t simType = -1;
+    int32_t simIndex = -1;
+    EXPECT_FALSE(hfpAgInterface_->GetSimLabelFromCallHistory(number, simType, simIndex));
+    EXPECT_EQ(simType, -1);
+    EXPECT_EQ(simIndex, -1);
+
+    HILOGI("Hfp_Ag_system_interface_GetSimLabelFromCallHistory_002 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_system_interface_GetSlotId_002
+ * @tc.name: GetSlotId
+ * @tc.desc: Verify that GetSlotId falls back to HFP_INVALID_VALUE when the sim label is not found
+ *           in the call history, instead of resolving a slot id from an invalid label.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetSlotId_002, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_system_interface_GetSlotId_002 start");
+
+    std::string number;
+    EXPECT_EQ(hfpAgInterface_->GetSlotId(number), -1);
+
+    HILOGI("Hfp_Ag_system_interface_GetSlotId_002 end");
+}
+
+/*
  * @tc.number: Hfp_Ag_system_interface_GetIndexForCall_001
  * @tc.name: GetIndexForCall
  * @tc.desc:
@@ -661,6 +786,100 @@ HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_system_interface_GetVoipCallState_002,
     EXPECT_EQ(firstState, secondState);
 
     HILOGI("Hfp_Ag_system_interface_GetVoipCallState_002 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemInterface_ProcessCallStateEvent_001
+ * @tc.name: ProcessCallStateEvent
+ * @tc.desc: Conference join and hold-accept answer reach their call actions.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_SystemInterface_ProcessCallStateEvent_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemInterface_ProcessCallStateEvent_001 start");
+    CallAttributeInfo waitingCall;
+    waitingCall.callState = TelCallState::CALL_STATUS_WAITING;
+    hfpAgInterface_->ProcessAddCallToConversation(waitingCall);
+    CallAttributeInfo activeCall;
+    activeCall.callState = TelCallState::CALL_STATUS_ACTIVE;
+    hfpAgInterface_->ProcessAddCallToConversation(activeCall);
+
+    HfpAgService *service = HfpAgService::GetService();
+    ASSERT_NE(service, nullptr);
+    std::string resumeAddress = "00:11:22:33:44:55";
+    std::string savedResumeAddress = service->GetResumeDevice();
+    std::vector<CallAttributeInfo> callList;
+    callList.push_back(waitingCall);
+    hfpAgInterface_->ProcessReleaseHoldAccpetOther(callList, resumeAddress);
+    EXPECT_EQ(service->GetResumeDevice(), resumeAddress);
+    service->SetResumeDevice(savedResumeAddress);
+    HILOGI("Hfp_Ag_SystemInterface_ProcessCallStateEvent_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemInterface_ProcessReleaseActiveAccpetOther_001
+ * @tc.name: ProcessReleaseActiveAccpetOther
+ * @tc.desc: An active call is hung up and an incoming waiting call is answered before a held call is unheld.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_SystemInterface_ProcessReleaseActiveAccpetOther_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemInterface_ProcessReleaseActiveAccpetOther_001 start");
+    CallAttributeInfo activeCall;
+    activeCall.callState = TelCallState::CALL_STATUS_ACTIVE;
+    hfpAgInterface_->ProcessReleaseActiveAccpetOther(activeCall);
+    CallAttributeInfo waitingCall;
+    waitingCall.callState = TelCallState::CALL_STATUS_WAITING;
+    waitingCall.callDirection = CallDirection::CALL_DIRECTION_IN;
+    hfpAgInterface_->ProcessReleaseActiveAccpetOther(waitingCall);
+    HILOGI("Hfp_Ag_SystemInterface_ProcessReleaseActiveAccpetOther_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemInterface_GetIndexForCall_001
+ * @tc.name: GetIndexForCall
+ * @tc.desc: A new call index skips an index already assigned to another call.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_SystemInterface_GetIndexForCall_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemInterface_GetIndexForCall_001 start");
+    hfpAgInterface_->clccIndexMap_.Insert(TEST_CLCC_CALL_ID, TEST_CLCC_FIRST_INDEX);
+    EXPECT_EQ(hfpAgInterface_->GetIndexForCall(TEST_CLCC_NEXT_CALL_ID), TEST_CLCC_SECOND_INDEX);
+    HILOGI("Hfp_Ag_SystemInterface_GetIndexForCall_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemInterface_OnNetworkStateUpdated_001
+ * @tc.name: OnNetworkStateUpdated
+ * @tc.desc: Network state reports the operator name and service state transitions.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_SystemInterface_OnNetworkStateUpdated_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemInterface_OnNetworkStateUpdated_001 start");
+    HfpAgSystemInterface &systemInterface = HfpAgSystemInterface::GetInstance();
+    HfpAgSystemInterface::AgTelephonyObserver observer(systemInterface);
+    sptr<NetworkState> inServiceState = new NetworkState();
+    inServiceState->SetNetworkState(RegServiceState::REG_STATE_IN_SERVICE, DomainType::DOMAIN_TYPE_PS);
+    observer.OnNetworkStateUpdated(0, inServiceState);
+    sptr<NetworkState> outOfServiceState = new NetworkState();
+    outOfServiceState->SetNetworkState(RegServiceState::REG_STATE_NO_SERVICE, DomainType::DOMAIN_TYPE_CS);
+    observer.OnNetworkStateUpdated(0, outOfServiceState);
+    HILOGI("Hfp_Ag_SystemInterface_OnNetworkStateUpdated_001 end");
+}
+
+/*
+ * @tc.number: Hfp_Ag_SystemInterface_OnSignalInfoUpdated_001
+ * @tc.name: OnSignalInfoUpdated
+ * @tc.desc: A non-empty signal information list updates the signal strength state.
+ */
+HWTEST_F(HfpAgSystemInterfaceTest, Hfp_Ag_SystemInterface_OnSignalInfoUpdated_001, TestSize.Level1)
+{
+    HILOGI("Hfp_Ag_SystemInterface_OnSignalInfoUpdated_001 start");
+    HfpAgSystemInterface &systemInterface = HfpAgSystemInterface::GetInstance();
+    HfpAgSystemInterface::AgTelephonyObserver observer(systemInterface);
+    std::vector<sptr<SignalInformation>> signals;
+    sptr<SignalInformation> signal = new GsmSignalInformation();
+    signals.push_back(signal);
+    observer.OnSignalInfoUpdated(0, signals);
+    HILOGI("Hfp_Ag_SystemInterface_OnSignalInfoUpdated_001 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

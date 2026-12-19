@@ -64,6 +64,7 @@
     _ZN4OHOS9Bluetooth14NapiParseInt64E*;
     _ZN4OHOS9Bluetooth14ProcessErrCodeEiRKNSt3__h6vectorIiNS1_9allocatorIiEEEE;
     _ZN4OHOS9Bluetooth15CheckEmptyParamEP10napi_env__P20napi_callback_info__;
+    _ZN4OHOS9Bluetooth15NapiEnvValidity11GetOrCreateEP10napi_env__;
     _ZN4OHOS9Bluetooth15NapiGetInt32RetEP10napi_env__i;
     _ZN4OHOS9Bluetooth15NapiHandleScopeC1EP10napi_env__;
     _ZN4OHOS9Bluetooth15NapiHandleScopeC2EP10napi_env__;
@@ -191,10 +192,8 @@
     _ZN4OHOS9Bluetooth25GetProfileConnectionStateEi;
     _ZN4OHOS9Bluetooth25NapiIsObjectPropertyExistEP10napi_env__P12napi_value__PKc;
     _ZN4OHOS9Bluetooth25NapiParseObjectUint8ArrayEP10napi_env__P12napi_value__PKcRbRNSt3__h6vectorIhNS8_9allocatorIhEEEE;
-    _ZN4OHOS9Bluetooth25NapiPromiseEnvCleanupHookEPv;
     _ZN4OHOS9Bluetooth25SetNamedPropertyByIntegerEP10napi_env__P12napi_value__iPKc;
     _ZN4OHOS9Bluetooth26IsAccessAuthorizationValidEi;
-    _ZN4OHOS9Bluetooth26NapiCallbackEnvCleanupHookEPv;
     _ZN4OHOS9Bluetooth26NapiParseObjectArrayBufferEP10napi_env__P12napi_value__PKcRNSt3__h6vectorIhNS7_9allocatorIhEEEE;
     _ZN4OHOS9Bluetooth26NapiParseObjectUint32CheckENS0_10NapiObjectEPKcRjjj;
     _ZN4OHOS9Bluetooth27ConvertStateChangeParamToJSEP10napi_env__P12napi_value__RKNS0_20ConnStateChangeParamE;
@@ -288,6 +287,7 @@
     _ZTVN4OHOS9Bluetooth30NapiNativeSyncStateChangeParamE;
     _ZTVN4OHOS9Bluetooth32NapiNativeOppTransferInformationE;
     _ZTVN4OHOS9Bluetooth34NapiNativeDiscoveryInfoResultArrayE;
+    *NapiNativeCongestionState*;
     __cfi_check;
     _fini;
     _init;

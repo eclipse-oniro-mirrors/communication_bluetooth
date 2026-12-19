@@ -51,6 +51,8 @@ public:
 private:
     void AdjustTxPowerForWalletService(const std::string& callingName, const uint32_t& tokenId,
         bluetooth::BleAdvertiserSettingsImpl &settings);
+    // Must be called on the IPC entry thread: it reads the current caller pid/uid.
+    void TryCacheAdvPkgName(int32_t advHandle, const std::string &callingName);
 
     BleAdvTxPowerCompensator txPowerCompensator_;
 

@@ -14,6 +14,7 @@
  */
 
 #include "gattserverserver_fuzzer.h"
+#include "../../gatt_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "../../../bt_utils/fuzztest_utils.h"
 #include "bluetooth_gatt_server_stub.h"
@@ -36,17 +37,18 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     auto addr = BuildAddressString(provider);
     bluetooth::RawAddress rawAddr(addr);
     BluetoothRawAddress bluetoothAddr(rawAddr);
-    BluetoothGattDevice *gattDevice = new BluetoothGattDevice();
-    BluetoothGattCharacteristic *characteristic = new BluetoothGattCharacteristic();
+    BluetoothGattDevice gattDevice;
+    BluetoothGattCharacteristic characteristic;
 
     BluetoothGattServerServer gattServer;
-    for (uint32_t code = 0; code < MESSAGE_SIZE + 1; code++) {
+    for (uint32_t round = 0; round < 2; round++) {
+        uint32_t code = provider.ConsumeIntegralInRange<uint32_t>(0, MESSAGE_SIZE + 1);
         MessageParcel datas;
         std::u16string descriptor = BluetoothGattServerStub::GetDescriptor();
         datas.WriteInterfaceToken(descriptor);
         datas.WriteString(addr.c_str());
-        datas.WriteParcelable(gattDevice);
-        datas.WriteParcelable(characteristic);
+        datas.WriteParcelable(&gattDevice);
+        datas.WriteParcelable(&characteristic);
         datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
         datas.WriteParcelable(&bluetoothAddr);
         datas.RewindRead(0);
@@ -71,5 +73,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     /* Run your code on data */
     PermissionManager::SetAllGranted();
     OHOS::DoSomethingInterestingWithMyAPI(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzGattServerHelpers(data, size);
     return 0;
 }

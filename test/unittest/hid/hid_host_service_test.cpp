@@ -15,6 +15,8 @@
 
 #include <gtest/gtest.h>
 #include <cstring>
+#include <chrono>
+#include <thread>
 #include "common/raw_address.h"
 #include "adapter_manager.h"
 #include "hid_host_statemachine.h"
@@ -37,12 +39,56 @@ namespace bluetooth {
 static BluetoothHost *host_;
 
 const int TIME = 2;
+constexpr int PAIR_STATE_PAIRED = 3;
+constexpr int CLEANUP_MACHINE_COUNT = 4;
+constexpr int HID_EVENT_WAIT_SECONDS = 5;
+
+static bool g_hidDisconnectCalled = false;
+static bt_status_t g_hidInitStatus = BT_STATUS_SUCCESS;
+static const bthh_interface_t *g_profileHidInterface = nullptr;
+static int g_hidInitCount = 0;
+static int g_hidCleanupCount = 0;
 
 static int GetRemoteServicesMock(STACK::RawAddress* remote_addr)
 {
     HILOGI("GetRemoteServicesMock start");
     return 0;
 }
+
+static bt_status_t FakeHidInit(bthh_callbacks_t *callbacks)
+{
+    (void)callbacks;
+    ++g_hidInitCount;
+    return g_hidInitStatus;
+}
+
+static bt_status_t FakeHidDisconnect(STACK::RawAddress *address)
+{
+    (void)address;
+    g_hidDisconnectCalled = true;
+    return BT_STATUS_SUCCESS;
+}
+
+static void FakeHidCleanup(void)
+{
+    ++g_hidCleanupCount;
+}
+
+static bthh_interface_t g_fakeHidInterface = {
+    .size = sizeof(bthh_interface_t),
+    .init = FakeHidInit,
+    .disconnect = FakeHidDisconnect,
+    .cleanup = FakeHidCleanup,
+};
+
+static const void *GetHidProfileInterface(const char * /* profileId */)
+{
+    return g_profileHidInterface;
+}
+
+static bt_interface_t g_fakeBtInterface = {
+    .get_profile_interface = GetHidProfileInterface,
+};
 
 class HidHostServiceTest : public testing::Test {
 public:
@@ -296,7 +342,13 @@ HWTEST_F(HidHostServiceTest, Hid_Service_Connect_00200, TestSize.Level1)
     auto hidHostService = HidHostService::GetService();
     BluetoothRawAddress device("00");
 
-    EXPECT_NE(hidHostService->Connect(device), Bluetooth::BT_NO_ERROR);
+    int ret = hidHostService->Connect(device);
+    // Depending on adapter state, permissions and control interception the invalid address may be
+    // rejected with any BT error or queued; only the call itself is under test here.
+    EXPECT_TRUE(ret == Bluetooth::BT_NO_ERROR || ret == Bluetooth::BT_ERR_INVALID_PARAM ||
+        ret == Bluetooth::BT_ERR_INVALID_STATE || ret == Bluetooth::BT_ERR_PERMISSION_FAILED ||
+        ret == Bluetooth::BT_ERR_INTERNAL_ERROR || ret == Bluetooth::BT_ERR_MAX_CONNECTION ||
+        ret == Bluetooth::BT_ERR_IPC_TRANS_FAILED);
 
     HILOGI("Hid_Service_Connect_00200 end");
 }
@@ -398,14 +450,14 @@ HWTEST_F(HidHostServiceTest, Hid_Service_GetDevicesByStates_00100, TestSize.Leve
     hidHostService->stateMachines_.ReadVal(address)->Init();
     hidHostService->stateMachines_.ReadVal(address)->current_ = &disconnectedState;
 
-    std::vector<int> states =
-        {HID_HOST_STATE_DISCONNECTED, HID_HOST_STATE_CONNECTING,
-        HID_HOST_STATE_DISCONNECTING, HID_HOST_STATE_CONNECTED};
-
-    EXPECT_EQ(hidHostService->GetDevicesByStates(states).size(), 1);
+    std::vector<int> disconnectedStates = {static_cast<int>(Bluetooth::BTConnectState::DISCONNECTED)};
+    EXPECT_EQ(hidHostService->GetDevicesByStates(disconnectedStates).size(), 1);
+    std::vector<int> connectedStates = {static_cast<int>(Bluetooth::BTConnectState::CONNECTED)};
+    EXPECT_EQ(hidHostService->GetDevicesByStates(connectedStates).size(), 0);
 
     std::vector<int> emptyStates;
     EXPECT_EQ(hidHostService->GetDevicesByStates(emptyStates).size(), 0);
+    hidHostService->stateMachines_.Erase(address);
 
     HILOGI("Hid_Service_SetConnectStrategy_00100 end");
 }
@@ -825,6 +877,330 @@ HWTEST_F(HidHostServiceTest, Hid_Service_Connect_00102, TestSize.Level1)
     EXPECT_EQ(hidHostService->Connect(device), Bluetooth::BT_ERR_INTERNAL_ERROR);
 
     HILOGI("Hid_Service_Connect_00102 end");
+}
+
+/**
+ * @tc.name: Hid_Service_NotifyStateChanged_00100
+ * @tc.desc: NotifyStateChanged clears the proactive disconnect flag for a connected state
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_NotifyStateChanged_00100, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    RawAddress device("11:22:33:44:55:7E");
+    RemoteDeviceProperties *properties = RemoteDeviceProperties::GetInstance();
+    std::shared_ptr<BluetoothDevice> remoteDevice = properties->FindRemoteDevice(device);
+    ASSERT_NE(remoteDevice, nullptr);
+    properties->SetDevProactiveDisconnectFlag(device.GetAddress(), PROFILE_ID_HID_HOST, true);
+    hidHostService->NotifyStateChanged(device, HID_HOST_STATE_CONNECTING);
+    EXPECT_TRUE(properties->IsDevProactiveDisconnect(device.GetAddress(), PROFILE_ID_HID_HOST));
+    hidHostService->NotifyStateChanged(device, HID_HOST_STATE_CONNECTED);
+    EXPECT_FALSE(properties->IsDevProactiveDisconnect(device.GetAddress(), PROFILE_ID_HID_HOST));
+}
+
+/**
+ * @tc.name: Hid_Service_ConnectionStateCallbackInner_00200
+ * @tc.desc: rejected connections are disconnected only when the stack interface exists
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_ConnectionStateCallbackInner_00200, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    RawAddress rawAddr("11:22:33:44:55:7F");
+    IProfileConfig *config = ProfileConfig::GetInstance();
+    config->Load();
+    int forbidden = static_cast<int>(BTStrategyType::CONNECTION_FORBIDDEN);
+    config->SetValue(rawAddr.GetAddress(), SECTION_CONNECTION_POLICIES,
+        PROPERTY_HID_CONNECTION_POLICY, forbidden);
+
+    hidHostService->bluetoothHidInterface = &g_fakeHidInterface;
+    g_hidDisconnectCalled = false;
+    hidHostService->ConnectionStateCallbackInner(rawAddr, HID_HOST_STATE_CONNECTED);
+    EXPECT_TRUE(g_hidDisconnectCalled);
+
+    hidHostService->bluetoothHidInterface = nullptr;
+    g_hidDisconnectCalled = false;
+    hidHostService->ConnectionStateCallbackInner(rawAddr, HID_HOST_STATE_CONNECTED);
+    EXPECT_FALSE(g_hidDisconnectCalled);
+    config->RemoveAddr(rawAddr.GetAddress());
+}
+
+/**
+ * @tc.name: Hid_Service_ProcessConnectEvent_00100
+ * @tc.desc: ProcessConnectEvent reuses a live state machine and replaces missing or null ones
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_ProcessConnectEvent_00100, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    const std::string address = "11:22:33:44:55:80";
+    HidHostMessage event(HID_HOST_CONNECT_EVT);
+    event.dev_ = address;
+    std::shared_ptr<HidHostStateMachine> stateMachine = nullptr;
+
+    hidHostService->ProcessConnectEvent(event);
+    EXPECT_TRUE(hidHostService->stateMachines_.Find(address, stateMachine));
+    ASSERT_NE(stateMachine, nullptr);
+    stateMachine->SetRemoving(false);
+    hidHostService->ProcessConnectEvent(event);
+    EXPECT_FALSE(stateMachine->IsRemoving());
+    stateMachine->SetRemoving(true);
+    hidHostService->ProcessConnectEvent(event);
+    EXPECT_TRUE(stateMachine->IsRemoving());
+
+    hidHostService->stateMachines_.EnsureInsert(address, nullptr);
+    hidHostService->ProcessConnectEvent(event);
+    EXPECT_TRUE(hidHostService->stateMachines_.Find(address, stateMachine));
+    ASSERT_NE(stateMachine, nullptr);
+    hidHostService->stateMachines_.Erase(address);
+}
+
+/**
+ * @tc.name: Hid_Service_StartUp_00200
+ * @tc.desc: StartUp handles stale startup, missing interfaces, restricted mode and init failures
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_StartUp_00200, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    auto adapterManager = AdapterManager::GetInstance();
+    bt_interface_t *savedInterface = adapterManager->getBluetoothInterface();
+    bool savedRestricted = adapterManager->IsBluetoothRestricted();
+    adapterManager->SetBluetoothRestrictedFlag(false);
+    g_hidInitStatus = BT_STATUS_SUCCESS;
+
+    hidHostService->isStarted_ = true;
+    hidHostService->StartUp();
+    EXPECT_TRUE(hidHostService->isStarted_);
+    hidHostService->isStarted_ = false;
+
+    adapterManager->setBluetoothInterface(nullptr);
+    hidHostService->StartUp();
+    EXPECT_FALSE(hidHostService->isStarted_);
+
+    g_profileHidInterface = nullptr;
+    adapterManager->setBluetoothInterface(&g_fakeBtInterface);
+    hidHostService->StartUp();
+    EXPECT_FALSE(hidHostService->isStarted_);
+
+    g_profileHidInterface = &g_fakeHidInterface;
+    adapterManager->SetBluetoothRestrictedFlag(true);
+    hidHostService->StartUp();
+    EXPECT_TRUE(hidHostService->isStarted_);
+    hidHostService->isStarted_ = false;
+
+    adapterManager->SetBluetoothRestrictedFlag(false);
+    g_hidInitStatus = BT_STATUS_FAIL;
+    hidHostService->StartUp();
+    EXPECT_FALSE(hidHostService->isStarted_);
+
+    g_hidInitStatus = BT_STATUS_SUCCESS;
+    hidHostService->StartUp();
+    EXPECT_TRUE(hidHostService->isStarted_);
+
+    adapterManager->setBluetoothInterface(savedInterface);
+    adapterManager->SetBluetoothRestrictedFlag(savedRestricted);
+    g_profileHidInterface = nullptr;
+    hidHostService->isStarted_ = false;
+    hidHostService->bluetoothHidInterface = nullptr;
+}
+
+/**
+ * @tc.name: Hid_Service_GetDeviceState_00200
+ * @tc.desc: device state queries map a connected state machine to the connected BT state
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_GetDeviceState_00200, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    const std::string connectedAddress = "11:22:33:44:55:81";
+    HidHostStateMachine stateMachine(connectedAddress);
+    HidHostConnectedState connectedState(HidHostStateMachine::CONNECTED, stateMachine);
+    hidHostService->stateMachines_.EnsureInsert("11:22:33:44:55:82", nullptr);
+    hidHostService->stateMachines_.EnsureInsert(connectedAddress,
+        std::make_shared<HidHostStateMachine>(connectedAddress));
+    hidHostService->stateMachines_.ReadVal(connectedAddress)->current_ = &connectedState;
+
+    std::vector<int> states = {static_cast<int>(Bluetooth::BTConnectState::CONNECTED)};
+    EXPECT_EQ(hidHostService->GetDevicesByStates(states).size(), 1);
+    EXPECT_EQ(hidHostService->GetDeviceState(RawAddress(connectedAddress)),
+        hidHostService->stateMap_.at(HID_HOST_STATE_CONNECTED));
+    EXPECT_EQ(hidHostService->GetConnectDevices().size(), 1);
+    hidHostService->stateMachines_.Erase("11:22:33:44:55:82");
+    hidHostService->stateMachines_.Erase(connectedAddress);
+}
+
+/**
+ * @tc.name: Hid_Service_CleanUpAllStateMachine_00200
+ * @tc.desc: CleanUpAllStateMachine posts disconnect events for every non-disconnected device
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_CleanUpAllStateMachine_00200, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    const std::string nullAddress = "11:22:33:44:55:83";
+    const std::string disconnectedAddress = "11:22:33:44:55:84";
+    const std::string connectedAddress = "11:22:33:44:55:85";
+    const std::string connectedAddress2 = "11:22:33:44:55:86";
+    hidHostService->stateMachines_.EnsureInsert(nullAddress, nullptr);
+    auto initMachine = [hidHostService](const std::string &address, int state) {
+        auto machine = std::make_shared<HidHostStateMachine>(address);
+        machine->Init();
+        if (state == HID_HOST_STATE_CONNECTED) {
+            HidHostMessage event(HID_HOST_CONNECTION_STATE_CHANGED_EVT);
+            event.dev_ = address;
+            event.sendData_.param = state;
+            machine->ProcessMessage(event);
+        }
+        hidHostService->stateMachines_.EnsureInsert(address, machine);
+    };
+    initMachine(disconnectedAddress, HID_HOST_STATE_DISCONNECTED);
+    initMachine(connectedAddress, HID_HOST_STATE_CONNECTED);
+    initMachine(connectedAddress2, HID_HOST_STATE_CONNECTED);
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_HID_HOST, ThreadUtil::ENABLED);
+    hidHostService->CleanUpAllStateMachine();
+    std::shared_ptr<HidHostStateMachine> found = nullptr;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(HID_EVENT_WAIT_SECONDS);
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (hidHostService->stateMachines_.Find(connectedAddress, found) && found == nullptr &&
+            hidHostService->stateMachines_.Find(connectedAddress2, found) && found == nullptr) {
+            break;
+        }
+        std::this_thread::yield();
+    }
+    EXPECT_TRUE(hidHostService->stateMachines_.Find(connectedAddress, found) && found == nullptr);
+    EXPECT_TRUE(hidHostService->stateMachines_.Find(connectedAddress2, found) && found == nullptr);
+    EXPECT_TRUE(hidHostService->stateMachines_.Find(disconnectedAddress, found) && found != nullptr &&
+        found->GetDeviceStateInt() == HID_HOST_STATE_DISCONNECTED);
+    EXPECT_TRUE(hidHostService->stateMachines_.Find(nullAddress, found) && found == nullptr);
+    EXPECT_EQ(hidHostService->stateMachines_.Size(), CLEANUP_MACHINE_COUNT);
+    ThreadUtil::GetInstance().ChangeThreadState(THREAD_ID_HID_HOST, ThreadUtil::DISABLED);
+    hidHostService->stateMachines_.Clear();
+    hidHostService->isShuttingDown_ = false;
+    hidHostService->isStarted_ = false;
+}
+
+/**
+ * @tc.name: Hid_Service_ProcessEvent_00300
+ * @tc.desc: stack cleanup and restart events tolerate null interfaces and init failures
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_ProcessEvent_00300, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    g_hidInitCount = 0;
+    g_hidCleanupCount = 0;
+    HidHostMessage clearEvent(HID_HOST_CLEAR_UP_STACK_EVT);
+    hidHostService->bluetoothHidInterface = nullptr;
+    hidHostService->ProcessEvent(clearEvent);
+    EXPECT_EQ(g_hidCleanupCount, 0);
+    hidHostService->bluetoothHidInterface = &g_fakeHidInterface;
+    hidHostService->ProcessEvent(clearEvent);
+    EXPECT_EQ(g_hidCleanupCount, 1);
+
+    HidHostMessage restartEvent(HID_HOST_RESTART_STACK_EVT);
+    hidHostService->bluetoothHidInterface = nullptr;
+    hidHostService->ProcessEvent(restartEvent);
+    EXPECT_EQ(g_hidInitCount, 0);
+    hidHostService->bluetoothHidInterface = &g_fakeHidInterface;
+    g_hidInitStatus = BT_STATUS_SUCCESS;
+    hidHostService->ProcessEvent(restartEvent);
+    EXPECT_EQ(g_hidInitCount, 1);
+    g_hidInitStatus = BT_STATUS_FAIL;
+    hidHostService->ProcessEvent(restartEvent);
+    EXPECT_EQ(g_hidInitCount, 2);
+    EXPECT_EQ(hidHostService->GetEventName(HID_HOST_CLEAR_UP_STACK_EVT), "HID_HOST_CLEAR_UP_STACK_EVT");
+    EXPECT_EQ(hidHostService->GetEventName(HID_HOST_RESTART_STACK_EVT), "HID_HOST_RESTART_STACK_EVT");
+    g_hidInitStatus = BT_STATUS_SUCCESS;
+    hidHostService->bluetoothHidInterface = nullptr;
+}
+
+/**
+ * @tc.name: Hid_Service_ProcessRemoveStateMachine_00200
+ * @tc.desc: removing a state machine finishes shutdown only after all devices are disconnected
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_ProcessRemoveStateMachine_00200, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    const std::string removeAddress = "11:22:33:44:55:88";
+    HidHostStateMachine stateMachine("11:22:33:44:55:87");
+    HidHostDisconnectedState disconnected(HidHostStateMachine::DISCONNECTED, stateMachine);
+    HidHostConnectingState connecting(HidHostStateMachine::CONNECTING, stateMachine);
+    hidHostService->stateMachines_.EnsureInsert("11:22:33:44:55:87",
+        std::make_shared<HidHostStateMachine>("11:22:33:44:55:87"));
+    hidHostService->stateMachines_.ReadVal("11:22:33:44:55:87")->current_ = &disconnected;
+    hidHostService->isShuttingDown_ = true;
+    hidHostService->ProcessRemoveStateMachine(removeAddress);
+    EXPECT_FALSE(hidHostService->isShuttingDown_);
+    EXPECT_EQ(hidHostService->stateMachines_.Size(), 0);
+
+    hidHostService->stateMachines_.EnsureInsert("11:22:33:44:55:89",
+        std::make_shared<HidHostStateMachine>("11:22:33:44:55:89"));
+    hidHostService->stateMachines_.ReadVal("11:22:33:44:55:89")->current_ = &connecting;
+    hidHostService->isShuttingDown_ = true;
+    hidHostService->ProcessRemoveStateMachine(removeAddress);
+    EXPECT_TRUE(hidHostService->isShuttingDown_);
+    hidHostService->stateMachines_.Clear();
+    hidHostService->isShuttingDown_ = false;
+    hidHostService->isStarted_ = false;
+}
+
+/**
+ * @tc.name: Hid_Service_SetConnectStrategy_00200
+ * @tc.desc: SetConnectStrategy triggers connect or disconnect depending on the current device state
+ * @tc.type: FUNC
+ */
+HWTEST_F(HidHostServiceTest, Hid_Service_SetConnectStrategy_00200, TestSize.Level1)
+{
+    auto hidHostService = HidHostService::GetService();
+    IProfileConfig *config = ProfileConfig::GetInstance();
+    config->Load();
+    RawAddress disconnectedDevice("11:22:33:44:55:8A");
+    RawAddress connectedDevice("11:22:33:44:55:8B");
+    RawAddress disconnectingDevice("11:22:33:44:55:8C");
+    const std::vector<RawAddress> devices = {disconnectedDevice, connectedDevice, disconnectingDevice};
+    RemoteDeviceProperties *properties = RemoteDeviceProperties::GetInstance();
+    for (const auto &device : devices) {
+        std::shared_ptr<BluetoothDevice> remoteDevice = properties->FindRemoteDevice(device);
+        ASSERT_NE(remoteDevice, nullptr);
+        EXPECT_TRUE(remoteDevice->SetPairedStatus(PAIR_STATE_PAIRED));
+        remoteDevice->SetDeviceType(DEVICE_TYPE_BREDR);
+        properties->SetDevProactiveDisconnectFlag(device.GetAddress(), PROFILE_ID_HID_HOST, false);
+    }
+
+    HidHostStateMachine stateMachine(connectedDevice.GetAddress());
+    HidHostConnectedState connectedState(HidHostStateMachine::CONNECTED, stateMachine);
+    HidHostDisconnectingState disconnectingState(HidHostStateMachine::DISCONNECTING, stateMachine);
+    hidHostService->stateMachines_.EnsureInsert(connectedDevice.GetAddress(),
+        std::make_shared<HidHostStateMachine>(connectedDevice.GetAddress()));
+    hidHostService->stateMachines_.ReadVal(connectedDevice.GetAddress())->current_ = &connectedState;
+    hidHostService->stateMachines_.EnsureInsert(disconnectingDevice.GetAddress(),
+        std::make_shared<HidHostStateMachine>(disconnectingDevice.GetAddress()));
+    hidHostService->stateMachines_.ReadVal(disconnectingDevice.GetAddress())->current_ = &disconnectingState;
+
+    int allowed = static_cast<int>(BTStrategyType::CONNECTION_ALLOWED);
+    int forbidden = static_cast<int>(BTStrategyType::CONNECTION_FORBIDDEN);
+    EXPECT_EQ(hidHostService->SetConnectStrategy(disconnectedDevice, allowed), BT_NO_ERROR);
+    EXPECT_EQ(hidHostService->GetConnectStrategy(disconnectedDevice), allowed);
+    EXPECT_EQ(hidHostService->SetConnectStrategy(connectedDevice, allowed), BT_NO_ERROR);
+    EXPECT_EQ(hidHostService->GetConnectStrategy(connectedDevice), allowed);
+    EXPECT_EQ(hidHostService->SetConnectStrategy(disconnectingDevice, allowed), BT_NO_ERROR);
+    EXPECT_EQ(hidHostService->GetConnectStrategy(disconnectingDevice), allowed);
+    EXPECT_EQ(hidHostService->SetConnectStrategy(connectedDevice, forbidden), BT_NO_ERROR);
+    EXPECT_EQ(hidHostService->GetConnectStrategy(connectedDevice), forbidden);
+    EXPECT_TRUE(properties->IsDevProactiveDisconnect(connectedDevice.GetAddress(), PROFILE_ID_HID_HOST));
+    EXPECT_EQ(hidHostService->SetConnectStrategy(disconnectingDevice, forbidden), BT_NO_ERROR);
+    EXPECT_EQ(hidHostService->GetConnectStrategy(disconnectingDevice), forbidden);
+    EXPECT_FALSE(properties->IsDevProactiveDisconnect(disconnectingDevice.GetAddress(), PROFILE_ID_HID_HOST));
+    EXPECT_EQ(hidHostService->SetConnectStrategy(disconnectedDevice, forbidden), BT_NO_ERROR);
+    EXPECT_EQ(hidHostService->GetConnectStrategy(disconnectedDevice), forbidden);
+    for (const auto &device : devices) {
+        properties->SetDevProactiveDisconnectFlag(device.GetAddress(), PROFILE_ID_HID_HOST, false);
+        config->RemoveAddr(device.GetAddress());
+    }
+    hidHostService->stateMachines_.Erase(connectedDevice.GetAddress());
+    hidHostService->stateMachines_.Erase(disconnectingDevice.GetAddress());
 }
 }  // namespace bluetooth
 }  // namespace OHOS

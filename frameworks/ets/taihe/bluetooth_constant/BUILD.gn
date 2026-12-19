@@ -27,6 +27,7 @@ taihe_generated_file_path_constant = "$taihe_file_path/out/$subsystem_name/$part
 
 ohos_taihe("run_taihe") {
   taihe_generated_file_path = "${taihe_generated_file_path_constant}"
+  use_ats = true
   deps = [ ":bluetooth_constant_taihe" ]
   outputs = [
     "$taihe_generated_file_path/src/ohos.bluetooth.constant.ani.cpp",
@@ -88,7 +89,7 @@ taihe_shared_library("bluetoothConstant_taihe_native") {
 
 generate_static_abc("bluetoothConstant_abc") {
   base_url = "${taihe_generated_file_path_constant}"
-  files = [ "${taihe_generated_file_path_constant}/@ohos.bluetooth.constant.ets" ]
+  files = [ "${taihe_generated_file_path_constant}/@ohos.bluetooth.constant.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/bluetoothConstant_abc.abc"
   dependencies = [ ":run_taihe" ]

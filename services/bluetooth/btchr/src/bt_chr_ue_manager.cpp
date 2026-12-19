@@ -499,17 +499,22 @@ void BtChrUeManager::WriteCallServiceStatusRecordUe(const std::string &callIncom
     BtChrUeEventWrite(CHR_UE_BT_CALL_SERVICE_STATUS_RECORD, params);
 }
 
-void BtChrUeManager::WriteContactsSynStatusRecordUe(const std::string &pbapConnecting,
-    const std::string &pbapConnected, const std::string &syncStart, const std::string &syncEnd,
-    const std::string &pbapDisconnected)
+void BtChrUeManager::WriteContactsSynStatusRecordUe(const ContactsSynStatusRecord &record)
 {
     std::vector<BtChrEventParam> params;
-    params.push_back(BtChrEventParam("PBAPCLIENTCONNECTING", pbapConnecting));
-    params.push_back(BtChrEventParam("PBAPCLIENTCONNECTED", pbapConnected));
-    params.push_back(BtChrEventParam("SYNCSTARTTIME", syncStart));
-    params.push_back(BtChrEventParam("SYNCENDTIME", syncEnd));
-    params.push_back(BtChrEventParam("PBAPCLIENTDISCONNECTED", pbapDisconnected));
-    BtChrUeEventWrite(CHR_UE_CONTACTS_SYN_STATUS_RECORD, params);
+    params.push_back(BtChrEventParam("PBAPCLIENTCONNECTING", record.pbapConnecting));
+    params.push_back(BtChrEventParam("PBAPCLIENTCONNECTED", record.pbapConnected));
+    params.push_back(BtChrEventParam("SYNCSTARTTIME", record.syncStart));
+    params.push_back(BtChrEventParam("SYNCENDTIME", record.syncEnd));
+    params.push_back(BtChrEventParam("PBAPCLIENTDISCONNECTED", record.pbapDisconnected));
+    params.push_back(BtChrEventParam("CONNRESULT", record.connResult));
+    params.push_back(BtChrEventParam("CONNFAILREASON", record.connFailReason));
+    if (record.hasSyncResult) {
+        params.push_back(BtChrEventParam("SYNCRESULT", record.syncResult));
+        params.push_back(BtChrEventParam("SYNCFAILREASON", record.syncFailReason));
+    }
+    params.push_back(BtChrEventParam("BTCOMMON", BtChrGetBtCommonJsonStr(record.addr)));
+    BtChrCarUeEventWrite(CHR_UE_CONTACTS_SYN_STATUS_RECORD, params);
 }
 
 void BtChrUeManager::WriteScanDelayUe(const std::string &startTime, const std::string &foundTime,

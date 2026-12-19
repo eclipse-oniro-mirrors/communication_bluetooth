@@ -60,6 +60,7 @@
     "*BluetoothEdmManager*";
     "*ConnectStrategyManager*";
     "*AdapterManager*";
+    "*HciSnoopManager*";
     "*EncodeString*";
     "*ObexServerSocket*";
     "*BleAdvTxPowerCompensator*";

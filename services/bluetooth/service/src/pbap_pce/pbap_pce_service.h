@@ -70,6 +70,8 @@ public:
 
     static PbapPceService *GetService();
     void NotifyStateChanged(const RawAddress &device, int state, int cause);
+    void NotifyConnectFailed(const RawAddress &device, int reason);
+    void NotifySyncEvent(const RawAddress &device, PbapPceSyncEvent event, int failReason);
 
 private:
     int GetMaxConnectNum() override;
@@ -92,6 +94,8 @@ public:
     ~PbapPceObserver() override = default;
     void OnConnectionStateChanged(const RawAddress &device, int32_t state, int32_t cause) override;
     void OnSyncStateChange(const RawAddress &device, int syncState) override;
+    void OnConnectFailed(const RawAddress &device, int reason) override;
+    void OnSyncEvent(const RawAddress &device, PbapPceSyncEvent event, int failReason) override;
 };
 
 }  // namespace bluetooth

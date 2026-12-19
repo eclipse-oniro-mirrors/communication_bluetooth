@@ -228,11 +228,11 @@ bool RemoteDeviceProperties::CancelPairing(const RawAddress &device) const
     return ret;
 }
 
-bool RemoteDeviceProperties::RemovePair(const RawAddress &device)
+bool RemoteDeviceProperties::RemovePair(const RawAddress &device, const std::string &callerName)
 {
     STACK::RawAddress btAddr = ServiceUtil::AddrToStack(device);
     const bt_interface_t *btInterface = nullptr;
-    std::string callingName = PermissionManager::GetCallingName();
+    std::string callingName = callerName.empty() ? PermissionManager::GetCallingName() : callerName;
     BtChrEventWriteStr(CHR_BT_WATCH_REMOVE_PAIR, device.GetAddress(), "PKGNAME", callingName);
 
     int status = hal_util_load_bt_library(&btInterface);
@@ -275,6 +275,7 @@ bool RemoteDeviceProperties::RemovePair(const RawAddress &device)
     }
     BluetoothHelper::BluetoothCommonEventHelper::PublishRemovePairEvent(device.GetAddress());
     std::vector<std::string> pairedAddrList = adapterProperties_->GetPairedAddrList();
+    BtChrEventWriteStr(CHR_BT_PAIR_EXCEPTION, device.GetAddress(), "CANCELBONDAPP", callingName);
     BtChrRemovePairHandle(device.GetAddress(), pairedAddrList.size());
 
     return ret;

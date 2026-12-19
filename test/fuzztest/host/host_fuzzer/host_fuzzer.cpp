@@ -13,9 +13,9 @@
  * limitations under the License.
  */
 
-#include <singleton.h>
 
 #include "host_fuzzer.h"
+#include "host_fuzz_helpers.h"
 #include "permission_manager.h"
 #include "bluetooth_host_stub.h"
 #include "bluetooth_host_server.h"
@@ -24,17 +24,27 @@
 #include "bluetooth_log.h"
 #include "../../bt_utils/fuzztest_utils.h"
 #include "fuzzer/FuzzedDataProvider.h"
-#include "securec.h"
 #include <sstream>
-#include <iostream>
 #include <iomanip>
 #include <set>
+#include <unistd.h>
 
 using namespace std;
 using namespace OHOS::Bluetooth;
 using namespace OHOS::bluetooth;
 namespace OHOS {
-    constexpr uint32_t MESSAGE_SIZE = BluetoothHostInterfaceCode::BT_HOST_BUTT;
+    // startSnoopCapture is the only host IPC that returns a file descriptor; consume it so
+    // the fuzz run does not accumulate descriptors across iterations.
+    static void ConsumeSnoopStartReply(MessageParcel &reply)
+    {
+        int32_t result = reply.ReadInt32();
+        if (result == BT_NO_ERROR) {
+            int fd = reply.ReadFileDescriptor();
+            if (fd >= 0) {
+                close(fd);
+            }
+        }
+    }
 
     static std::string generateFromTwoUint8(FuzzedDataProvider &provider)
     {
@@ -46,30 +56,6 @@ namespace OHOS {
             << std::setw(4) << combined_16bit;
         std::string hex_16bit = ss.str();
         return "0000" + hex_16bit + "-0000-1000-8000-00805F9B34FB";
-    }
-
-    bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
-    {
-        HILOGI("start");
-        FuzzedDataProvider provider(data, size);
-        std::string address = BuildAddressString(provider);
-
-        for (uint32_t code = 0; code < MESSAGE_SIZE; code++) {
-            MessageParcel datas;
-            std::u16string descriptor = BluetoothHostStub::GetDescriptor();
-            datas.WriteInterfaceToken(descriptor);
-            datas.WriteString(address.c_str());
-            datas.WriteInt32(provider.ConsumeIntegral<int32_t>());
-            datas.RewindRead(0);
-            MessageParcel reply;
-            MessageOption option;
-
-            HILOGI("OnRemoteRequest code: %{public}d, size: %{public}zu", code, size);
-            DelayedSingleton<BluetoothHostServer>::GetInstance()->OnRemoteRequest(
-                code, datas, reply, option);
-            HILOGI("OnRemoteRequest success");
-        }
-        return true;
     }
 
     bool GetRemoteDeviceInfoFuzzTest(const uint8_t* data, size_t size)
@@ -203,6 +189,46 @@ namespace OHOS {
         return true;
     }
 
+    bool StartSnoopCaptureFuzzTest(const uint8_t* data, size_t size)
+    {
+        HILOGI("start StartSnoopCaptureFuzzTest");
+        (void)data;
+        (void)size;
+        MessageParcel datas;
+        std::u16string descriptor = BluetoothHostStub::GetDescriptor();
+        datas.WriteInterfaceToken(descriptor);
+        MessageParcel reply;
+        MessageOption option;
+        uint32_t code = BluetoothHostInterfaceCode::BT_START_SNOOP_CAPTURE;
+
+        HILOGI("start code: %{public}d, size: %{public}zu", code, size);
+        sptr<BluetoothHostServer> hostServer = BluetoothHostServer::GetInstance();
+        hostServer->OnRemoteRequest(code, datas, reply, option);
+        ConsumeSnoopStartReply(reply);
+        HILOGI("StartSnoopCapture, OnRemoteRequest success");
+        return true;
+    }
+
+    bool StopSnoopCaptureFuzzTest(const uint8_t* data, size_t size)
+    {
+        HILOGI("start StopSnoopCaptureFuzzTest");
+        (void)data;
+        (void)size;
+        MessageParcel datas;
+        std::u16string descriptor = BluetoothHostStub::GetDescriptor();
+        datas.WriteInterfaceToken(descriptor);
+        MessageParcel reply;
+        MessageOption option;
+        uint32_t code = BluetoothHostInterfaceCode::BT_STOP_SNOOP_CAPTURE;
+
+        HILOGI("start code: %{public}d, size: %{public}zu", code, size);
+        sptr<BluetoothHostServer> hostServer = BluetoothHostServer::GetInstance();
+        hostServer->OnRemoteRequest(code, datas, reply, option);
+        (void)reply.ReadInt32();
+        HILOGI("StopSnoopCapture, OnRemoteRequest success");
+        return true;
+    }
+
     bool VerifyMultiPermissionsFuzzTest(const uint8_t* data, size_t size)
     {
         HILOGI("start VerifyMultiPermissionsFuzzTest");
@@ -211,7 +237,7 @@ namespace OHOS {
         int32_t dataSize = provider.ConsumeIntegralInRange<int32_t>(0, 100);
         std::set<std::string> permissionsSet;
         for (int32_t i = 0; i < dataSize; i++) {
-            std::string permission = provider.ConsumeRandomLengthString();
+            std::string permission = provider.ConsumeRandomLengthString(256);
             permissionsSet.insert(permission);
         }
         MessageParcel datas;
@@ -243,7 +269,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     }
     /* Run your code on data */
     PermissionManager::SetAllGranted();
-    OHOS::DoSomethingInterestingWithMyAPI(data, size);
     OHOS::GetRemoteDeviceInfoFuzzTest(data, size);
     OHOS::IsSupportVirtualAutoConnectFuzzTest(data, size);
     OHOS::SetVirtualAutoConnectTypeFuzzTest(data, size);
@@ -251,5 +276,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     OHOS::GetRemoteServices(data, size);
     OHOS::StartRemoteSdpSearch(data, size);
     OHOS::VerifyMultiPermissionsFuzzTest(data, size);
+    OHOS::StartSnoopCaptureFuzzTest(data, size);
+    OHOS::StopSnoopCaptureFuzzTest(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzHostHelpers(data, size);
+    OHOS::Bluetooth::Fuzz::FuzzHostFullMatrix(data, size);
     return 0;
 }

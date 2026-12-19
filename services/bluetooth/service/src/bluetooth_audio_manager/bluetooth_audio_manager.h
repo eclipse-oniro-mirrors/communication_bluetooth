@@ -20,6 +20,7 @@
 #include "av_sync_manager.h"
 #include "bluetooth_audio_manager_interface.h"
 #include "bluetooth_device.h"
+#include <atomic>
 #include <string>
 #include "types/raw_address.h"
 #include "hiecho.h"
@@ -36,7 +37,9 @@ namespace bluetooth {
 class BluetoothAudioManager : public IProfileAudioManager {
 public:
     static BluetoothAudioManager &GetInstance();
-    static inline ::bluetooth::avrcp::PlayStatus playStatus_;
+    // Callback writes on the media thread, wear path reads it; atomic because
+    // the hop can time out and the reader may run before the late callback.
+    static inline std::atomic<int32_t> playStatusState_ {0};
     class PauseRecord {
     public:
         int pauseReason_;
@@ -163,6 +166,7 @@ private:
     static constexpr int DOUBLE_REMOVE_CHECK_TIME = 2000;
     static constexpr int MAX_RESUME_PLAY_TIME_SIMPLE = 180000L; // 180s
 
+    bool IsWearDeviceActiveNow(const std::string &addr);
     void NotifyWearStatus(RawAddress &addr, UpdateOutputStackAction action);
     void UnWearActionNotifyHdapDisConnected(const RawAddress &addr, const UpdateOutputStackAction &action);
 

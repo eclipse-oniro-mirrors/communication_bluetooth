@@ -159,7 +159,7 @@ const UUID128Bit& Uuid::To128BitBE() const { return uu; }
 Uuid Uuid::GetRandom() {
   std::array<uint8_t, kNumBytes128> let = {};
   for (auto& b : let) {
-    b = static_cast<uint8_t>(rand() & 0xFF);
+    b = static_cast<uint8_t>(static_cast<unsigned int>(rand()) & 0xFFu);
   }
   return Uuid::From128BitLE(let);
 }
