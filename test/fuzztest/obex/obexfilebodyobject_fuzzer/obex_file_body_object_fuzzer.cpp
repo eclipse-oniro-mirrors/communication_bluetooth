@@ -88,6 +88,12 @@ static constexpr int FUZZ_INVALID_FD_CASES = 3;
 static constexpr int FUZZ_INVALID_FD_CASE_MAX = 1;
 static constexpr int FUZZ_INVALID_FD_CASE_CLOSED = 2;
 static constexpr size_t FUZZ_EMPTY_FILE_BUF_LEN = 16;
+// Bounds of the read/write buffers handed to the body objects, and of the files they run over.
+static constexpr size_t FUZZ_BODY_IO_MIN = 1;
+static constexpr size_t FUZZ_BODY_IO_MAX = 256;
+static constexpr size_t FUZZ_BODY_FILE_DATA_MAX = 1024;
+static constexpr size_t FUZZ_BODY_FILE_READ_MAX = 512;
+static constexpr size_t FUZZ_BODY_FILE_WRITE_MAX = 128;
 
 // ObexServerTransport direct I/O: the parameter checks, both read paths, the poll based receive
 // timeout and the closed socket branches.
@@ -267,6 +273,33 @@ void TestTransportIo(FuzzedDataProvider &provider)
     HILOGI("transport: srm=%{public}d readBytes=%{public}zu", transport->IsSrmSupported() != 0, readBytes);
 }
 
+// A remote that stays silent: the peer write side is kept open with no data, so a read with a
+// positive timeout hits the poll timeout branches instead of an immediate EOF.
+static void TestTransportIdleTimeout()
+{
+    constexpr uint32_t FUZZ_IDLE_MTU = 64;
+    constexpr int FUZZ_IDLE_TIMEOUT_MS = 5;
+    const std::vector<uint8_t> emptyScript;
+    bluetooth::FuzzObexStream stream(emptyScript, bluetooth::SocketType::TYPE_L2CAP, FUZZ_IDLE_MTU, false);
+    if (!stream.IsValid()) {
+        return;
+    }
+    std::shared_ptr<bluetooth::ObexServerTransport> transport = stream.MakeTransport();
+    if (transport == nullptr) {
+        return;
+    }
+    std::vector<uint8_t> buf(FUZZ_TRANSPORT_BUF_LEN, 0);
+    const ssize_t ret = transport->Read(buf.data(), buf.size(), FUZZ_IDLE_TIMEOUT_MS);
+    HILOGI("transport idle timeout: ret=%{public}d", static_cast<int>(ret));
+}
+
+// The idle read costs one 5 ms poll; run it once per process so fuzzing throughput is unaffected.
+static void TestTransportIdleTimeoutOnce()
+{
+    static std::once_flag once;
+    std::call_once(once, TestTransportIdleTimeout);
+}
+
 // Fuzz OppReceiveFileBodyObject on safe paths only.
 // NOTE: OpenFile() with an invalid (non -1) fd leaves fdFile_ == nullptr while fd_ keeps
 // the value, and Close() then calls fclose(nullptr); a second Close() after a successful
@@ -319,6 +352,7 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
     TestSendObjectWithNonSeekableFd();
     TestReceiveObject(provider);
     TestTransportIo(provider);
+    TestTransportIdleTimeoutOnce();
     return true;
 }
 }

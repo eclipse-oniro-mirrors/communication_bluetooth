@@ -358,6 +358,32 @@ static void TestSessionAccessors(const std::shared_ptr<ObexClientSession> &sessi
     (void)session->IsSrmEnabled();
 }
 
+// A session without a transport: CloseTransport() and SetPath() must take their nullptr branches.
+static void TestNullTransportSession()
+{
+    std::shared_ptr<FuzzResponseHandler> handler = std::make_shared<FuzzResponseHandler>();
+    ObexClientSession session(nullptr, handler);
+    session.CloseTransport();
+    ObexHeader response;
+    session.SetPath(0, u"", response);
+}
+
+// A send object that is already done: the second read takes the early return branch.
+static void TestSendObjectDoneBranch()
+{
+    std::shared_ptr<FuzzResponseHandler> handler = std::make_shared<FuzzResponseHandler>();
+    ObexClientSession session(nullptr, handler);
+    std::shared_ptr<ObexHeader> bodyHeader = std::make_shared<ObexHeader>();
+    bodyHeader->SetBody(std::vector<uint8_t>(FUZZ_SEND_BODY_HEADER_LEN, FUZZ_SEND_READER_FILL), 0);
+    std::shared_ptr<ObexClientSendObject> sendObject =
+        session.CreateSendObject(bodyHeader, std::make_shared<FuzzMemoryBody>(), FUZZ_SEND_MTU_TABLE[1], 0);
+    if (sendObject == nullptr) {
+        return;
+    }
+    (void)sendObject->GetSendFileBodyData();  // fileLen == 0: sets isDone_
+    (void)sendObject->GetSendFileBodyData();  // early return on isDone_
+}
+
 bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
 {
     HILOGI("start");
@@ -390,8 +416,10 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     }
     RunClientDisconnect(config, session, state);
     TestSendObject(config, session);
+    TestSendObjectDoneBranch();
     TestSessionAccessors(session);
     session->CloseTransport();
+    TestNullTransportSession();
     HILOGI("sentinel: connect=%{public}d put=%{public}d get=%{public}d disconnect=%{public}d abort=%{public}d",
         responseHandler->connectCount_, responseHandler->putCount_, responseHandler->getCount_,
         responseHandler->disconnectCount_, responseHandler->abortCount_);
