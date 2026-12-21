@@ -62,7 +62,7 @@ constexpr int IPV6 = 1;
 
 constexpr int LINK_UP_BAND_WIDTH_KBPS = 2 * 1000;
 constexpr int LINK_DOWN_BAND_WIDTH_KBPS = 2 * 1000;
-constexpr int NET_SCORE = 69;
+constexpr int NET_SCORE = 50; // Same as NetManager's default Bluetooth score.
 constexpr int MAX_PREFIX_LENGTH = 32;
 }  // namespace bluetooth
 }  // namespace OHOS
