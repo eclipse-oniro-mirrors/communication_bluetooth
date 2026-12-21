@@ -13,15 +13,15 @@
  * limitations under the License.
  */
 
-// Host interaction paths are not exercised until issue #2051 is fixed: creating a GattServer or a
-// GattClient instance and the event callbacks they run abort the unittest process, which also
-// keeps the coverage data from being written. Only the parameter checks that return before such
-// an instance is created run here.
+// The GATT server/client registration and service table paths are exercised against the bluetooth
+// service. Callback tables registered here carry no function pointers, so event dispatch is left
+// to integration tests while the registration state machine and table handling are covered.
 
 #include <gtest/gtest.h>
 
 #include <cstring>
 
+#include "bluetooth_access_token_mock.h"
 #include "ohos_bt_gatt_client.h"
 #include "ohos_bt_gatt_server.h"
 
@@ -37,9 +37,11 @@ public:
     void TearDown();
 };
 
-void CAdapterGattServerTest::SetUpTestCase(void) {}
+void CAdapterGattServerTest::SetUpTestCase(void)
+{
+    BluetoothAccessTokenMock::SetHapTokenInfo();
+}
 
-void CAdapterGattServerTest::TearDownTestCase(void) {}
 
 void CAdapterGattServerTest::SetUp() {}
 
@@ -59,9 +61,8 @@ static const char *CHARACTERISTIC_UUID_EX = "00002A24-0000-1000-8000-00805F9B34F
 static const char *DESCRIPTOR_UUID = "00002902-0000-1000-8000-00805F9B34FB";
 static const char *INVALID_UUID = "invalid-uuid";
 
-// The callback sets carry no function pointer: the product invokes the registered callbacks
-// through an indirect call from another library and that aborts the unittest process. Event
-// dispatch is covered by the integration tests.
+// The callback sets carry no function pointer; the product callback dispatch is covered by
+// the integration tests.
 static BtGattServerCallbacks g_serverCallbacks = {};
 static BtGattClientCallbacks g_clientCallbacks = {};
 static int g_serviceSlot[MAX_GATT_APPLICATION] = {};
@@ -104,6 +105,27 @@ static int AddServiceAndRecordHandle(int serverId, const char *uuid, bool isPrim
     return g_serviceSlot[serverId]++;
 }
 
+void CAdapterGattServerTest::TearDownTestCase(void)
+{
+    // Release the applications and service table entries registered by the cases so the suite can
+    // be repeated in one process. Deleting a service needs a server instance, so create one for
+    // every application slot first and remove it again afterwards.
+    BleGattsRegisterCallbacks(&g_serverCallbacks);
+    for (int i = 0; i < MAX_GATT_APPLICATION; i++) {
+        EXPECT_GE(BleGattsRegister(MakeUuid(SERVICE_UUID)), 0);
+    }
+    for (int i = 0; i < MAX_GATT_APPLICATION; i++) {
+        for (int j = 0; j < MAX_GATT_SERVICE; j++) {
+            BleGattsDeleteService(i, j);
+        }
+        g_serviceSlot[i] = 0;
+    }
+    for (int i = 0; i < MAX_GATT_APPLICATION; i++) {
+        EXPECT_EQ(BleGattsUnRegister(i), OHOS_BT_STATUS_SUCCESS);
+    }
+}
+
+
 /*
  * @tc.name: CAdapterGattServerTest_001
  * @tc.desc: Test the callback registration and the service table parameter validation
@@ -122,9 +144,8 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_001, TestSize.Level1)
         OHOS_BT_STATUS_PARM_INVALID);
     EXPECT_EQ(BleGattsAddService(0, MakeUuid(""), true, GATT_SERVICE_ATTR_NUM), OHOS_BT_STATUS_PARM_INVALID);
 
-    // Writing a service into the table creates a GattService object, which is left to the
-    // integration tests until issue #2051 is fixed.
-    GTEST_SKIP() << "service table write path is blocked by issue #2051";
+    // Writing a service into the table creates a GattService object owned by the
+    // c_adapter service table.
     int handle = AddServiceAndRecordHandle(0, SERVICE_UUID, true);
     EXPECT_GE(handle, 0);
     int handleEx = AddServiceAndRecordHandle(0, SERVICE_UUID_EX, true);
@@ -168,9 +189,6 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_003, TestSize.Level1)
     EXPECT_EQ(BleGattsAddCharacteristic(EMPTY_SERVER_ID, 0, MakeUuid(CHARACTERISTIC_UUID), properties, permission),
         OHOS_BT_STATUS_UNHANDLED);
 
-    // The success path needs a service created in the table, which is left to the integration
-    // tests until issue #2051 is fixed.
-    GTEST_SKIP() << "service table write path is blocked by issue #2051";
     int srvcHandle = AddServiceAndRecordHandle(1, SERVICE_UUID, true);
     EXPECT_GE(srvcHandle, 0);
     EXPECT_EQ(BleGattsAddCharacteristic(1, srvcHandle, MakeUuid(CHARACTERISTIC_UUID), properties, permission),
@@ -200,9 +218,6 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_004, TestSize.Level1)
     EXPECT_EQ(BleGattsAddDescriptor(EMPTY_SERVER_ID, 0, MakeUuid(DESCRIPTOR_UUID), OHOS_GATT_PERMISSION_READ),
         OHOS_BT_STATUS_UNHANDLED);
 
-    // The success path needs a service and a characteristic, which are left to the integration
-    // tests until issue #2051 is fixed.
-    GTEST_SKIP() << "service table write path is blocked by issue #2051";
     int srvcHandle = AddServiceAndRecordHandle(2, SERVICE_UUID, true);
     EXPECT_GE(srvcHandle, 0);
     EXPECT_EQ(BleGattsAddDescriptor(2, srvcHandle, MakeUuid(DESCRIPTOR_UUID), OHOS_GATT_PERMISSION_READ),
@@ -293,7 +308,7 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_008, TestSize.Level1)
 
 /*
  * @tc.name: CAdapterGattServerTest_009
- * @tc.desc: Test the service table capacity check is not exercised while the host path is blocked
+ * @tc.desc: Test the service table capacity limit and the parameter validation
  * @tc.type: FUNC
  */
 HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_009, TestSize.Level1)
@@ -304,9 +319,6 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_009, TestSize.Level1)
     EXPECT_EQ(BleGattsAddService(-1, MakeUuid(SERVICE_UUID), true, GATT_SERVICE_ATTR_NUM),
         OHOS_BT_STATUS_PARM_INVALID);
 
-    // Filling the table creates GattService objects, which is left to the integration tests until
-    // issue #2051 is fixed.
-    GTEST_SKIP() << "service table write path is blocked by issue #2051";
     int added = 0;
     for (int i = 0; i < MAX_GATT_SERVICE; i++) {
         if (AddServiceAndRecordHandle(7, SERVICE_UUID, true) >= 0) {
@@ -341,20 +353,20 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_010, TestSize.Level1)
  */
 HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_011, TestSize.Level1)
 {
-    // The checks below only touch the local tables and do not need a server instance.
     EXPECT_EQ(BleGattsRegisterCallbacks(&g_serverCallbacks), OHOS_BT_STATUS_SUCCESS);
     EXPECT_EQ(BleGattsStartService(EMPTY_SERVER_ID, 0), OHOS_BT_STATUS_UNHANDLED);
     EXPECT_EQ(BleGattsStopService(EMPTY_SERVER_ID, 0), OHOS_BT_STATUS_UNHANDLED);
     EXPECT_EQ(BleGattsUnRegister(EMPTY_SERVER_ID), OHOS_BT_STATUS_FAIL);
 
-    // BleGattsRegister creates the GattServer instance and registers the application with the
-    // bluetooth service; that host step is left to the integration tests until issue #2051 is fixed.
-    GTEST_SKIP() << "creating a GattServer instance aborts the unittest process";
-    EXPECT_EQ(BleGattsRegister(MakeUuid(SERVICE_UUID)), OHOS_BT_STATUS_SUCCESS);
-    EXPECT_EQ(BleGattsStartService(0, 0), OHOS_BT_STATUS_SUCCESS);
-    EXPECT_EQ(BleGattsStopService(0, 0), OHOS_BT_STATUS_SUCCESS);
-    EXPECT_EQ(BleGattsDeleteService(0, 0), OHOS_BT_STATUS_SUCCESS);
-    EXPECT_EQ(BleGattsUnRegister(0), OHOS_BT_STATUS_SUCCESS);
+    // BleGattsRegister creates the GattServer instance and returns its application id.
+    int serverId = BleGattsRegister(MakeUuid(SERVICE_UUID));
+    ASSERT_GE(serverId, 0);
+    int srvcHandle = AddServiceAndRecordHandle(serverId, SERVICE_UUID, true);
+    ASSERT_GE(srvcHandle, 0);
+    EXPECT_EQ(BleGattsStartService(serverId, srvcHandle), OHOS_BT_STATUS_SUCCESS);
+    EXPECT_EQ(BleGattsStopService(serverId, srvcHandle), OHOS_BT_STATUS_SUCCESS);
+    EXPECT_EQ(BleGattsDeleteService(serverId, srvcHandle), OHOS_BT_STATUS_SUCCESS);
+    EXPECT_EQ(BleGattsUnRegister(serverId), OHOS_BT_STATUS_SUCCESS);
 }
 
 /*
@@ -364,8 +376,6 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_011, TestSize.Level1)
  */
 HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_012, TestSize.Level1)
 {
-    // The registration entry point is blocked until issue #2051 is fixed.
-    GTEST_SKIP() << "GATT client registration path is blocked by issue #2051";
     int clientId = BleGattcRegister(MakeUuid(SERVICE_UUID));
     EXPECT_GT(clientId, 0);
     EXPECT_EQ(BleGattcSetFastestConn(clientId, true), OHOS_BT_STATUS_SUCCESS);
@@ -398,8 +408,6 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_013, TestSize.Level1)
     EXPECT_EQ(BleGattcDisconnect(INVALID_CLIENT_ID), OHOS_BT_STATUS_FAIL);
     EXPECT_EQ(BleGattcSearchServices(INVALID_CLIENT_ID), OHOS_BT_STATUS_FAIL);
 
-    // The registered client path is blocked until issue #2051 is fixed.
-    GTEST_SKIP() << "GATT client registration path is blocked by issue #2051";
     int clientId = BleGattcRegister(MakeUuid(SERVICE_UUID));
     EXPECT_GT(clientId, 0);
     EXPECT_EQ(BleGattcUnRegister(clientId), OHOS_BT_STATUS_SUCCESS);
@@ -428,8 +436,6 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_014, TestSize.Level1)
     EXPECT_EQ(BleGattcRegisterNotification(INVALID_CLIENT_ID, characteristic, true), OHOS_BT_STATUS_FAIL);
     EXPECT_EQ(BleGattcRegisterNotification(INVALID_CLIENT_ID, characteristic, false), OHOS_BT_STATUS_FAIL);
 
-    // The registered client path is blocked until issue #2051 is fixed.
-    GTEST_SKIP() << "GATT client registration path is blocked by issue #2051";
     int clientId = BleGattcRegister(MakeUuid(SERVICE_UUID));
     EXPECT_GT(clientId, 0);
     EXPECT_EQ(BleGattcUnRegister(clientId), OHOS_BT_STATUS_SUCCESS);
@@ -437,14 +443,11 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_014, TestSize.Level1)
 
 /*
  * @tc.name: CAdapterGattServerTest_015
- * @tc.desc: Test a GATT client connection attempt is not exercised while the host path is blocked
+ * @tc.desc: Test a GATT client connection attempt to an unreachable device
  * @tc.type: FUNC
  */
 HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_015, TestSize.Level1)
 {
-    // The connect entry point creates a GattClient instance, which is left to the integration
-    // tests until issue #2051 is fixed.
-    GTEST_SKIP() << "GATT client connection path is blocked by issue #2051";
     BdAddr bdAddr = MakeZeroAddr();
     int clientId = BleGattcRegister(MakeUuid(SERVICE_UUID));
     EXPECT_GT(clientId, 0);
@@ -455,5 +458,6 @@ HWTEST_F(CAdapterGattServerTest, CAdapterGattServerTest_015, TestSize.Level1)
     EXPECT_EQ(BleGattcDisconnect(clientId), OHOS_BT_STATUS_FAIL);
     EXPECT_EQ(BleGattcUnRegister(clientId), OHOS_BT_STATUS_SUCCESS);
 }
+
 }  // namespace Bluetooth
 }  // namespace OHOS

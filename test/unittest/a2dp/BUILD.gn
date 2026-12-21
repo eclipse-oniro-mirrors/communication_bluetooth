@@ -39,7 +39,6 @@ config("module_private_config") {
     "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/interface",
     "$FRAMWORK_DIR/bluetooth/frameworks/inner/ipc/common",
     "//foundation/communication/bluetooth/frameworks/inner/ipc/parcel",
-    "//foundation/communication/bluetooth/test/fuzztest/config",
     "//foundation/communication/bluetooth/test/unittest/config"
   ]
   defines = [
@@ -52,6 +51,10 @@ config("module_private_config") {
 
 ohos_unittest("btfw_a2dp_snk_unit_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [ "a2dp_snk_test.cpp" ]
 
@@ -240,6 +243,7 @@ group("unittest") {
       "service:btfw_a2dp_source_server_test",
       "gavdp:btfw_a2dp_service_unit_test",
       "gavdp:btfw_a2dp_service_statemachine_unit_test",
+      "gavdp:btfw_a2dp_service_cov_test",
       "ipc:btfw_a2dp_src_stub_test",
       ":btfw_a2dp_src_stub_unit_test",
       ":btfw_bluetooth_a2dp_src_unit_test",

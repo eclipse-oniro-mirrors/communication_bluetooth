@@ -145,5 +145,30 @@ HWTEST_F(BtChrCarKeyTest, Test_CarKeyProcessLogReport_001, TestSize.Level1)
     EXPECT_FALSE(cards.empty());
     HILOGI("Test_CarKeyProcessLogReport_001 end");
 }
+
+/**
+ * @tc.name: Test_RecordWalletChr_002
+ * @tc.desc: Verify wallet chr supports int, uint and string param types and ignores unknown param type.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrCarKeyTest, Test_RecordWalletChr_002, TestSize.Level1)
+{
+    HILOGI("Test_RecordWalletChr_002 enter");
+    std::string addr = "11:22:33:44:55:66";
+    CarKey::SetCardChrInfo(addr, 1);
+    std::vector<BtChrEventParam> params;
+    params.push_back(BtChrEventParam("DEV_ADDRESS", "11:22:**:**:**:66"));
+    params.push_back(BtChrEventParam("TEST_INT", 1));
+    params.push_back(BtChrEventParam("TEST_UINT", static_cast<uint32_t>(2), 0));
+    BtChrEventParam unknownParam("TEST_UNKNOWN", 1);
+    unknownParam.type = static_cast<BtChrEventParamType>(1);
+    params.push_back(unknownParam);
+    CarKey::RecordWalletChr(CHR_UE_BLE_START_SCAN, params);
+    std::string chrData = CarKey::GetChrData();
+    EXPECT_TRUE(chrData.find("TEST_INT") != std::string::npos);
+    EXPECT_TRUE(chrData.find("TEST_UINT") != std::string::npos);
+    HILOGI("Test_RecordWalletChr_002 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS

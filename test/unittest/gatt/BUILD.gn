@@ -328,6 +328,7 @@ group("unittest") {
       "service:btfw_gatt_client_application_unit_test",
       "service:btfw_gatt_server_application_unit_test",
       "service:btfw_gatt_client_service_unit_test",
+      "service:btfw_gatt_client_service_cov_unit_test",
     ]
   }
 }

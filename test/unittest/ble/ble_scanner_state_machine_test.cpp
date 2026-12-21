@@ -29,6 +29,8 @@
 #include "btcommon/timer_manager.h"
 #include "bluetooth_log.h"
 
+constexpr auto WAIT_300MS = std::chrono::milliseconds(300);
+
 using namespace OHOS;
 using namespace OHOS::Bluetooth;
 using namespace OHOS::bluetooth;
@@ -624,22 +626,34 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_007, TestSiz
 
     const int timeoutDelay = 30;
     stateMachine_->SetTimeoutMs(timeoutDelay);
+    // The 30 ms scan timeout fires on the event runner; poll for the stopped state instead of
+    // sleeping exactly the timeout, which raced under load.
+    auto waitForStopped = [this]() {
+        const int waitTimeoutMs = 500;
+        const int stepMs = 5;
+        for (int waited = 0; waited <= waitTimeoutMs; waited += stepMs) {
+            if (GetCurrentState() == BLE_SCAN_STOPPED) {
+                return;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(stepMs));
+        }
+    };
     CHECK_STATE_STOPPED();
     stateMachine_->SendMessage(T_START_EVENT_1);
     CHECK_STATE_STARTING();
-    std::this_thread::sleep_for(std::chrono::milliseconds(timeoutDelay));
+    waitForStopped();
     CHECK_STATE_STOPPED();
 
     StartCycleInit(T_START_EVENT_1);
     stateMachine_->SendMessage(T_STOP_EVENT_1);
     CHECK_STATE_STOPPING();
-    std::this_thread::sleep_for(std::chrono::milliseconds(timeoutDelay));
+    waitForStopped();
     CHECK_STATE_STOPPED();
 
     StartCycleInit(T_START_EVENT_1);
     stateMachine_->SendMessage(T_START_EVENT_2);
     CHECK_STATE_INNER_STOPPING();
-    std::this_thread::sleep_for(std::chrono::milliseconds(timeoutDelay));
+    waitForStopped();
     CHECK_STATE_STOPPED();
     HILOGI("ble_scanner_state_machine_test_007 end");
 }
@@ -2042,7 +2056,7 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_044, TestSiz
     EnableShCollaboration();
     stateMachine_->SendMessage(T_STOP_EVENT_1);
     CHECK_STATE_SH_COLLABORATION();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::this_thread::sleep_for(WAIT_300MS);
     CHECK_STATE_STOPPING();
     stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
     CHECK_STATE_STOPPED();
@@ -2094,7 +2108,7 @@ HWTEST_F(BleScannerStateMachineTest, ble_scanner_state_machine_test_045, TestSiz
     EnableShCollaboration();
     stateMachine_->SendMessage(T_START_EVENT_2);
     CHECK_STATE_SH_COLLABORATION();
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    std::this_thread::sleep_for(WAIT_300MS);
     CHECK_STATE_INNER_STOPPING();
     stateMachine_->SendMessage(T_STOP_SUCCESS_EVENT);
     CHECK_STATE_STARTING();

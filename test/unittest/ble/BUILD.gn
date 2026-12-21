@@ -282,7 +282,10 @@ ohos_unittest("btfw_bleservice_unit_test") {
 
 ohos_unittest("btfw_ble_parcel_unit_test") {
   module_out_path = module_output_path
-  sources = [ "bluetooth_ble_parcel_test.cpp",]
+  sources = [
+    "bluetooth_ble_parcel_test.cpp",
+    "ble_parcel_cov_test.cpp",
+  ]
 
   configs = [ ":module_private_config" ]
 
@@ -344,6 +347,10 @@ ohos_unittest("btfw_ble_parcel_data_unit_test") {
 
 ohos_unittest("btfw_ble_peripheral_observer_stub_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
   sources = [ "bluetooth_ble_peripheral_observer_stub_test.cpp",]
 
   configs = [ ":module_private_config" ]

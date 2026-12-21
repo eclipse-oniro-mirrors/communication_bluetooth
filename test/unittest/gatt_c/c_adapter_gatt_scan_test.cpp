@@ -13,15 +13,21 @@
  * limitations under the License.
  */
 
-// Host interaction paths are not exercised until issue #2051 is fixed: creating an advertiser
-// instance and the event callbacks the product runs abort the unittest process, which also keeps
-// the coverage data from being written. Only the parameter and table checks that return before
-// such an instance is created run here.
+// The advertising and scanning interfaces are exercised against the bluetooth service. Callback
+// tables registered here carry no function pointers, so event dispatch is left to integration
+// tests while the table, parameter and advertiser-instance paths are covered.
 
 #include <gtest/gtest.h>
 
 #include <cstring>
 
+#include <chrono>
+#include <thread>
+
+#include "bluetooth_access_token_mock.h"
+#include "bluetooth_errorcode.h"
+#include "bluetooth_host.h"
+#include "ohos_bt_gap.h"
 #include "ohos_bt_gatt.h"
 #include "ohos_bt_socket.h"
 #include "ohos_bt_spp.h"
@@ -38,7 +44,10 @@ public:
     void TearDown();
 };
 
-void CAdapterGattScanTest::SetUpTestCase(void) {}
+void CAdapterGattScanTest::SetUpTestCase(void)
+{
+    BluetoothAccessTokenMock::SetHapTokenInfo();
+}
 
 void CAdapterGattScanTest::TearDownTestCase(void) {}
 
@@ -57,6 +66,9 @@ static constexpr int MAX_UINT16 = 65535;
 static constexpr int MAX_WINDOW = 16777215;
 static constexpr int ACTIVE_DEVICE_TIMEOUT_SEC = 2;
 static constexpr int LP_DEVICE_DURATION_MS = 100;
+static constexpr int WAIT_RETRY_COUNT = 100;
+static constexpr int WAIT_INTERVAL_MS = 100;
+static constexpr uint16_t ADV_MIN_INTERVAL = 0x20;
 
 static const char *VALID_UUID = "0000180A-0000-1000-8000-00805F9B34FB";
 static const char *SCAN_UUID = "FFFFFFF0-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
@@ -64,8 +76,8 @@ static const char *INVALID_UUID = "invalid-uuid";
 
 // The callback sets carry no function pointer on purpose: the product invokes every event
 // callback through an indirect call from another library, and a callback implemented in this
-// binary aborts the process when it is reached that way. Only the table and parameter logic is
-// covered here, the event dispatch is left to the integration tests.
+// binary aborts the process when it is reached that way. Only the table and parameter logic
+// is exercised here.
 static BtGattCallbacks g_advCallbacks = {};
 static BleScanCallbacks g_scanCallbacks = {};
 static BtSocketConnectionCallback g_socketConnectionCallback = {};
@@ -77,6 +89,7 @@ static BtUuid MakeUuid(const char *value)
     uuid.uuidLen = static_cast<unsigned char>(std::strlen(value));
     return uuid;
 }
+
 
 static void RefillAdvTable(void)
 {
@@ -102,7 +115,7 @@ HWTEST_F(CAdapterGattScanTest, CAdapterGattScanTest_001, TestSize.Level1)
     rawData.advData = advData;
     rawData.advDataLen = sizeof(advData);
     BleAdvParams advParam = {};
-    advParam.minInterval = 0x20;
+    advParam.minInterval = ADV_MIN_INTERVAL;
     advParam.advType = OHOS_BLE_ADV_IND;
 
     EXPECT_EQ(BleSetAdvData(-1, rawData), OHOS_BT_STATUS_PARM_INVALID);
@@ -144,7 +157,7 @@ HWTEST_F(CAdapterGattScanTest, CAdapterGattScanTest_002, TestSize.Level1)
 
     StartAdvRawData rawData = {};
     BleAdvParams advParam = {};
-    advParam.minInterval = 0x20;
+    advParam.minInterval = ADV_MIN_INTERVAL;
     advParam.advType = OHOS_BLE_ADV_IND;
     AdvOwnAddrParams rpaAddr = {};
     rpaAddr.addr[0] = 0x40;
@@ -159,12 +172,12 @@ HWTEST_F(CAdapterGattScanTest, CAdapterGattScanTest_002, TestSize.Level1)
     EXPECT_EQ(BleStartAdvWithAddr(&advId, &rawData, &advParam, nullptr), OHOS_BT_STATUS_PARM_INVALID);
     EXPECT_EQ(BleStartAdvWithAddr(&advId, &rawData, &advParam, &publicAddr), OHOS_BT_STATUS_PARM_INVALID);
 
-    // The accepted request creates an advertiser instance; that step aborts the unittest process,
-    // so only the local validation above is exercised here.
-    GTEST_SKIP() << "creating an advertiser instance aborts the unittest process";
+    // A valid random address request allocates an adv id and starts the advertising flow.
     EXPECT_EQ(BleStartAdvWithAddr(&advId, &rawData, &advParam, &rpaAddr), OHOS_BT_STATUS_SUCCESS);
     EXPECT_GE(advId, 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_INTERVAL_MS));
     EXPECT_EQ(BleStopAdv(advId), OHOS_BT_STATUS_SUCCESS);
+    std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_INTERVAL_MS));
 }
 
 /*
@@ -562,6 +575,53 @@ HWTEST_F(CAdapterGattScanTest, CAdapterGattScanTest_013, TestSize.Level1)
     EXPECT_EQ(SppSetSocketBufferSize(INVALID_SOCKET_ID, -1), OHOS_BT_STATUS_PARM_INVALID);
     EXPECT_EQ(SppSetSocketBufferSize(INVALID_SOCKET_ID, 0), OHOS_BT_STATUS_FAIL);
     EXPECT_EQ(SppSetSocketBufferSize(INVALID_SOCKET_ID, 4096), OHOS_BT_STATUS_FAIL);
+}
+
+/*
+ * @tc.name: CAdapterGattScanTest_015
+ * @tc.desc: Test BleStartAdvEx with a local name in the advertising and scan response data
+ * @tc.type: FUNC
+ */
+HWTEST_F(CAdapterGattScanTest, CAdapterGattScanTest_015, TestSize.Level1)
+{
+    BluetoothHost *host = &BluetoothHost::GetDefaultHost();
+    std::string originalName = host->GetLocalName();
+    BleGattRegisterCallbacks(&g_advCallbacks);
+
+    // A local name longer than the remaining legacy payload exercises the name-dropped path.
+    unsigned char longName[] = "012345678901234567890123456789";
+    EXPECT_TRUE(SetLocalName(longName, sizeof(longName) - 1));
+    unsigned char advPayload[] = {0x02, 0x01, 0x06};
+    StartAdvRawData rawData = {};
+    rawData.advData = advPayload;
+    rawData.advDataLen = sizeof(advPayload);
+    rawData.advIncludeDeviceName = true;
+    BleAdvParams advParam = {};
+    advParam.minInterval = ADV_MIN_INTERVAL;
+    advParam.advType = OHOS_BLE_ADV_SCAN_IND;
+    int advId = -1;
+    EXPECT_EQ(BleStartAdvEx(&advId, rawData, advParam), OHOS_BT_STATUS_SUCCESS);
+    EXPECT_GE(advId, 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_INTERVAL_MS));
+    EXPECT_EQ(BleStopAdv(advId), OHOS_BT_STATUS_SUCCESS);
+    std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_INTERVAL_MS));
+
+    // A short local name exercises the name-appended path for the adv and scan response data.
+    unsigned char shortName[] = "r35";
+    EXPECT_TRUE(SetLocalName(shortName, sizeof(shortName) - 1));
+    rawData.advIncludeDeviceName = true;
+    rawData.rspData = advPayload;
+    rawData.rspDataLen = sizeof(advPayload);
+    rawData.rspIncludeDeviceName = true;
+    advParam.advType = OHOS_BLE_ADV_NONCONN_IND;
+    advId = -1;
+    EXPECT_EQ(BleStartAdvEx(&advId, rawData, advParam), OHOS_BT_STATUS_SUCCESS);
+    EXPECT_GE(advId, 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_INTERVAL_MS));
+    EXPECT_EQ(BleStopAdv(advId), OHOS_BT_STATUS_SUCCESS);
+    std::this_thread::sleep_for(std::chrono::milliseconds(WAIT_INTERVAL_MS));
+    ClearGlobalResource();
+    EXPECT_EQ(host->SetLocalName(originalName), static_cast<int>(BT_NO_ERROR));
 }
 }  // namespace Bluetooth
 }  // namespace OHOS

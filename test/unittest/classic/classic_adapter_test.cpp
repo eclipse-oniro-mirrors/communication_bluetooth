@@ -160,6 +160,24 @@ public:
     MOCK_METHOD(void, ReStartStackHidProfile, (), (override));
 };
 
+class MockIProfilePan : public IProfilePan {
+public:
+    MOCK_METHOD(int, Connect, (const RawAddress &device), (override));
+    MOCK_METHOD(int, Disconnect, (const RawAddress &device), (override));
+    MOCK_METHOD(std::list<RawAddress>, GetConnectDevices, (), (override));
+    MOCK_METHOD(int, GetConnectState, (), (override));
+    MOCK_METHOD(int, GetMaxConnectNum, (), (override));
+    MOCK_METHOD(utility::Context *, GetContext, (), (override));
+    MOCK_METHOD(void, RegisterObserver, (IPanObserver &observer), (override));
+    MOCK_METHOD(void, DeregisterObserver, (IPanObserver &observer), (override));
+    MOCK_METHOD(std::vector<RawAddress>, GetDevicesByStates, (std::vector<int> states), (override));
+    MOCK_METHOD(int, GetDeviceState, (const RawAddress &device), (override));
+    MOCK_METHOD(int, SetTethering, (const bool enable), (override));
+    MOCK_METHOD(bool, IsTetheringOn, (), (override));
+    MOCK_METHOD(int, SetConnectStrategy, (const RawAddress &device, int strategy), (override));
+    MOCK_METHOD(int, GetConnectStrategy, (const RawAddress &device), (override));
+};
+
 class MockIProfileHearingAid : public IProfileHearingAid {
 public:
     MOCK_METHOD(int, Connect, (const RawAddress &device), (override));
@@ -306,6 +324,7 @@ public:
         }
         // delete classicAdapter
         delete classicAdapter;
+        classicAdapter = nullptr;
         host_ = nullptr;
         utility::CloseAllTimer();
     }
@@ -361,11 +380,11 @@ HWTEST_F(ClassicAdapterTest, classic_adapter_test_003, TestSize.Level1)
     Bluetooth::BluetoothOobData dummyOobData;
     EXPECT_FALSE(classicAdapter->StartPair(BTTransport::ADAPTER_BREDR, realAddr1, dummyOobData));
     bt_status_t status = BT_STATUS_SUCCESS;
-    STACK::RawAddress bd_addr;
+    STACK::RawAddress bdAddr;
     bt_bond_state_t state = BT_BOND_STATE_BONDED;
-    classicAdapter->BondStateChangedInner(status, bd_addr, state);
-    bd_addr = ServiceUtil::AddrToStack(realAddr1);
-    classicAdapter->BondStateChangedInner(status, bd_addr, state);
+    classicAdapter->BondStateChangedInner(status, bdAddr, state);
+    bdAddr = ServiceUtil::AddrToStack(realAddr1);
+    classicAdapter->BondStateChangedInner(status, bdAddr, state);
     classicAdapter->LoadPairedDeviceInfo();
     HILOGI("classic_adapter_test_003 end");
 }
@@ -1110,8 +1129,8 @@ HWTEST_F(ClassicAdapterTest, classic_adapter_test_GetProfileSupportState_001, Te
 {
     HILOGI("classic_adapter_test_GetProfileSupportState_001 enter");
     RawAddress device("11:22:33:44:55:66");
-    constexpr uint32_t INVALID_PROFILE_ID = 0xFFFFFFFF;
-    bool result = classicAdapter->GetProfileSupportState(INVALID_PROFILE_ID, device, true);
+    constexpr uint32_t invalidProfileId = 0xFFFFFFFF;
+    bool result = classicAdapter->GetProfileSupportState(invalidProfileId, device, true);
     EXPECT_FALSE(result);
     HILOGI("classic_adapter_test_GetProfileSupportState_001 end");
 }
@@ -1139,8 +1158,8 @@ HWTEST_F(ClassicAdapterTest, classic_adapter_test_IsProfileAllowed_001, TestSize
 {
     HILOGI("classic_adapter_test_IsProfileAllowed_001 enter");
     RawAddress device("11:22:33:44:55:66");
-    constexpr uint32_t INVALID_PROFILE_ID = 0xFFFFFFFF;
-    bool result = classicAdapter->IsProfileAllowed(INVALID_PROFILE_ID, device);
+    constexpr uint32_t invalidProfileId = 0xFFFFFFFF;
+    bool result = classicAdapter->IsProfileAllowed(invalidProfileId, device);
     EXPECT_FALSE(result);
     HILOGI("classic_adapter_test_IsProfileAllowed_001 end");
 }
@@ -1440,6 +1459,271 @@ HWTEST_F(ClassicAdapterTest, classic_adapter_test_BondStateChangedInner_CloudPai
     EXPECT_EQ(remoteDevice->GetCloudBondState(), CLOUD_BOND_BONDED);
     EXPECT_FALSE(remoteDevice->IsCloudPairInProgress());
     HILOGI("classic_adapter_test_BondStateChangedInner_CloudPairInProgress_002 end");
+}
+
+namespace {
+bool g_covModelOk = true;
+bool g_covNewModelOk = true;
+bool g_covSubModelOk = true;
+bool g_covIconOk = true;
+uint32_t g_covModelId = 0;
+uint32_t g_covSubModelId = 0;
+uint32_t g_covIconId = 0;
+std::string g_covNewModelId = "";
+bool CovHwGetDeviceInfo(const STACK::RawAddress &addr, bt_property_t &prop)
+{
+    switch (prop.type) {
+        case BT_PROPERTY_REMOTE_MODEL_ID:
+            if (!g_covModelOk) { return false; }
+            *static_cast<uint32_t *>(prop.val) = g_covModelId;
+            return true;
+        case BT_PROPERTY_REMOTE_NEW_MODEL_ID:
+            if (!g_covNewModelOk) { return false; }
+            *static_cast<std::string *>(prop.val) = g_covNewModelId;
+            return true;
+        case BT_PROPERTY_REMOTE_SUB_MODEL_ID:
+            if (!g_covSubModelOk) { return false; }
+            *static_cast<uint32_t *>(prop.val) = g_covSubModelId;
+            return true;
+        case BT_PROPERTY_DEVICE_INFO:
+            if (!g_covIconOk) { return false; }
+            *static_cast<uint32_t *>(prop.val) = g_covIconId;
+            return true;
+        default:
+            return false;
+    }
+}
+const bthwif_interface_t g_covHwInterface = {
+    .size = sizeof(g_covHwInterface),
+    .hwGetDeviceInfo = CovHwGetDeviceInfo,
+};
+}  // namespace
+
+/**
+ * @tc.name: classic_adapter_test_GetDeviceModelId_001
+ * @tc.desc: Model id falls back to the new model id and fills missing sub ids with defaults.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ClassicAdapterTest, classic_adapter_test_GetDeviceModelId_001, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_GetDeviceModelId_001 enter");
+    RawAddress device("55:66:77:88:99:AA");
+    BluetoothHwInterface::GetInstance()->SetBtHwInterface(&g_covHwInterface);
+    g_covModelOk = true;
+    g_covNewModelOk = true;
+    g_covSubModelOk = true;
+    g_covIconOk = true;
+    g_covModelId = 0x123;
+    g_covSubModelId = 0x1;
+    g_covIconId = 0xAB;
+    EXPECT_EQ(classicAdapter->GetDeviceModelId(device), "000123_01_00AB");
+    g_covModelId = 0;
+    g_covNewModelId = "ZC02";
+    g_covSubModelId = 0;
+    g_covIconId = 0;
+    EXPECT_EQ(classicAdapter->GetDeviceModelId(device), "ZC02_00_0000");
+    g_covModelOk = false;
+    g_covNewModelOk = false;
+    g_covSubModelOk = false;
+    g_covIconOk = false;
+    EXPECT_EQ(classicAdapter->GetDeviceModelId(device), "FFFFFF_FF_FFFF");
+    g_covModelOk = true;
+    g_covSubModelOk = true;
+    g_covIconOk = true;
+    g_covModelId = 0x123456;
+    g_covSubModelId = 0x123;
+    g_covIconId = 0x1;
+    EXPECT_EQ(classicAdapter->GetDeviceModelId(device), "123456_12_0001");
+    BluetoothHwInterface::GetInstance()->SetBtHwInterface(nullptr);
+    HILOGI("classic_adapter_test_GetDeviceModelId_001 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_ConnectProfiles_001
+ * @tc.desc: Profile connection respects the enable flag, device uuids and profile services.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ClassicAdapterTest, classic_adapter_test_ConnectProfiles_001, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_ConnectProfiles_001 enter");
+    RawAddress device("33:44:55:66:77:88");
+    auto remoteDevice = remoteDeviceProperties.FindRemoteDevice(device);
+    std::vector<Uuid> allUuids = {
+        Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_A2DP_SINK),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_HID_HOST),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_PAN),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_HEARING_AID),
+    };
+    auto mockHfpAg = std::make_unique<MockIProfileHfpAg>();
+    auto mockA2dpSrc = std::make_unique<MockIProfileA2dpSrc>();
+    auto mockHidHost = std::make_unique<MockIProfileHidHost>();
+    auto mockHearingAid = std::make_unique<MockIProfileHearingAid>();
+    auto mockPan = std::make_unique<MockIProfilePan>();
+    classicAdapter->agService_ = mockHfpAg.get();
+    classicAdapter->a2dpSrcService_ = mockA2dpSrc.get();
+    classicAdapter->hidHostService_ = mockHidHost.get();
+    classicAdapter->hearingAidService_ = mockHearingAid.get();
+    classicAdapter->panService_ = mockPan.get();
+    EXPECT_CALL(*mockHfpAg, Connect(_)).Times(0);
+    EXPECT_CALL(*mockA2dpSrc, Connect(_)).Times(0);
+    EXPECT_CALL(*mockHidHost, Connect(_)).Times(0);
+    EXPECT_CALL(*mockHearingAid, Connect(_)).Times(0);
+    EXPECT_CALL(*mockPan, Connect(_)).Times(0);
+    int32_t count = 0;
+    remoteDevice->SetDeviceUuids(allUuids);
+    classicAdapter->ConnectClassicProfiles(device, false, count);
+    classicAdapter->ConnectBleProfiles(device, false, count);
+    EXPECT_EQ(count, 0);
+    classicAdapter->agService_ = nullptr;
+    classicAdapter->a2dpSrcService_ = nullptr;
+    classicAdapter->hidHostService_ = nullptr;
+    classicAdapter->hearingAidService_ = nullptr;
+    classicAdapter->panService_ = nullptr;
+    remoteDevice->SetDeviceUuids({});
+    classicAdapter->ConnectClassicProfiles(device, true, count);
+    classicAdapter->ConnectBleProfiles(device, true, count);
+    EXPECT_EQ(count, 0);
+    remoteDevice->SetDeviceUuids(allUuids);
+    classicAdapter->ConnectClassicProfiles(device, true, count);
+    classicAdapter->ConnectBleProfiles(device, true, count);
+    EXPECT_EQ(count, 0);
+    HILOGI("classic_adapter_test_ConnectProfiles_001 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_ConnectProfiles_002
+ * @tc.desc: HID, PAN and HFP classic profiles connect when the remote uuids and strategy allow it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ClassicAdapterTest, classic_adapter_test_ConnectProfiles_002, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_ConnectProfiles_002 enter");
+    RawAddress device("33:44:55:66:77:88");
+    auto remoteDevice = remoteDeviceProperties.FindRemoteDevice(device);
+    auto mockHfpAg = std::make_unique<MockIProfileHfpAg>();
+    auto mockHidHost = std::make_unique<MockIProfileHidHost>();
+    auto mockPan = std::make_unique<MockIProfilePan>();
+    classicAdapter->agService_ = nullptr;
+    classicAdapter->a2dpSrcService_ = nullptr;
+    classicAdapter->hearingAidService_ = nullptr;
+    classicAdapter->hidHostService_ = mockHidHost.get();
+    classicAdapter->panService_ = mockPan.get();
+    int32_t count = 0;
+    remoteDevice->SetDeviceUuids({ Uuid::ConvertFromString(BLUETOOTH_UUID_HID_HOST),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_PAN) });
+    EXPECT_CALL(*mockHidHost, GetConnectStrategy(_))
+        .WillOnce(Return(static_cast<int>(BTStrategyType::CONNECTION_ALLOWED)));
+    EXPECT_CALL(*mockHidHost, Connect(_)).WillOnce(Return(0));
+    EXPECT_CALL(*mockPan, GetConnectStrategy(_))
+        .WillOnce(Return(static_cast<int>(BTStrategyType::CONNECTION_ALLOWED)));
+    EXPECT_CALL(*mockPan, Connect(_)).WillOnce(Return(0));
+    classicAdapter->ConnectClassicProfiles(device, true, count);
+    EXPECT_EQ(count, 2);
+    classicAdapter->agService_ = mockHfpAg.get();
+    remoteDevice->SetDeviceUuids({ Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF) });
+    EXPECT_CALL(*mockHfpAg, GetConnectStrategy(_))
+        .WillOnce(Return(static_cast<int>(BTStrategyType::CONNECTION_ALLOWED)));
+    EXPECT_CALL(*mockHfpAg, Connect(_)).WillOnce(Return(0));
+    count = 0;
+    classicAdapter->ConnectClassicProfiles(device, true, count);
+    EXPECT_EQ(count, 1);
+    classicAdapter->agService_ = nullptr;
+    classicAdapter->hidHostService_ = nullptr;
+    classicAdapter->panService_ = nullptr;
+    HILOGI("classic_adapter_test_ConnectProfiles_002 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_ConnectProfiles_003
+ * @tc.desc: A2DP and hearing aid profiles connect when the remote uuids and strategy allow it.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ClassicAdapterTest, classic_adapter_test_ConnectProfiles_003, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_ConnectProfiles_003 enter");
+    RawAddress device("33:44:55:66:77:88");
+    auto remoteDevice = remoteDeviceProperties.FindRemoteDevice(device);
+    auto mockA2dpSrc = std::make_unique<MockIProfileA2dpSrc>();
+    auto mockHearingAid = std::make_unique<MockIProfileHearingAid>();
+    classicAdapter->agService_ = nullptr;
+    classicAdapter->hidHostService_ = nullptr;
+    classicAdapter->panService_ = nullptr;
+    classicAdapter->a2dpSrcService_ = mockA2dpSrc.get();
+    classicAdapter->hearingAidService_ = mockHearingAid.get();
+    int32_t count = 0;
+    remoteDevice->SetDeviceUuids({ Uuid::ConvertFromString(BLUETOOTH_UUID_A2DP_SINK) });
+    EXPECT_CALL(*mockA2dpSrc, GetConnectStrategy(_))
+        .WillOnce(Return(static_cast<int>(BTStrategyType::CONNECTION_ALLOWED)));
+    EXPECT_CALL(*mockA2dpSrc, Connect(_)).WillOnce(Return(0));
+    classicAdapter->ConnectClassicProfiles(device, true, count);
+    EXPECT_EQ(count, 1);
+    remoteDevice->SetDeviceUuids({ Uuid::ConvertFromString(BLUETOOTH_UUID_HEARING_AID) });
+    EXPECT_CALL(*mockHearingAid, GetConnectStrategy(_))
+        .WillOnce(Return(static_cast<int>(BTStrategyType::CONNECTION_ALLOWED)));
+    EXPECT_CALL(*mockHearingAid, Connect(_)).WillOnce(Return(0));
+    count = 0;
+    classicAdapter->ConnectBleProfiles(device, true, count);
+    EXPECT_EQ(count, 1);
+    classicAdapter->a2dpSrcService_ = nullptr;
+    classicAdapter->hearingAidService_ = nullptr;
+    HILOGI("classic_adapter_test_ConnectProfiles_003 end");
+}
+
+/**
+ * @tc.name: classic_adapter_test_SetConnectStrategy_001
+ * @tc.desc: Connect strategy is applied to supported profile services only.
+ * @tc.type: FUNC
+ */
+HWTEST_F(ClassicAdapterTest, classic_adapter_test_SetConnectStrategy_001, TestSize.Level1)
+{
+    HILOGI("classic_adapter_test_SetConnectStrategy_001 enter");
+    RawAddress device("44:55:66:77:88:99");
+    std::vector<Uuid> localUuids = { Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_AG) };
+    std::vector<Uuid> remoteUuids = {
+        Uuid::ConvertFromString(BLUETOOTH_UUID_HFP_HF),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_A2DP_SINK),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_HID_HOST),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_PAN),
+        Uuid::ConvertFromString(BLUETOOTH_UUID_HEARING_AID),
+    };
+    auto mockHfpAg = std::make_unique<MockIProfileHfpAg>();
+    auto mockA2dpSrc = std::make_unique<MockIProfileA2dpSrc>();
+    auto mockHidHost = std::make_unique<MockIProfileHidHost>();
+    auto mockHearingAid = std::make_unique<MockIProfileHearingAid>();
+    auto mockPan = std::make_unique<MockIProfilePan>();
+    classicAdapter->agService_ = mockHfpAg.get();
+    classicAdapter->a2dpSrcService_ = mockA2dpSrc.get();
+    classicAdapter->hidHostService_ = mockHidHost.get();
+    classicAdapter->hearingAidService_ = mockHearingAid.get();
+    classicAdapter->panService_ = mockPan.get();
+    const int allowed = static_cast<int>(BTStrategyType::CONNECTION_ALLOWED);
+    EXPECT_CALL(*mockHfpAg, SetConnectStrategy(_, allowed)).Times(2);
+    EXPECT_CALL(*mockA2dpSrc, SetConnectStrategy(_, allowed)).Times(2);
+    EXPECT_CALL(*mockHidHost, SetConnectStrategy(_, allowed)).Times(1);
+    EXPECT_CALL(*mockPan, SetConnectStrategy(_, allowed)).Times(1);
+    EXPECT_CALL(*mockHearingAid, SetConnectStrategy(_, allowed)).Times(1);
+    int32_t count = 0;
+    classicAdapter->SetClassicConnectStrategy(device, false, localUuids, remoteUuids, count);
+    EXPECT_EQ(count, 2);
+    classicAdapter->SetBleConnectStrategy(device, false, localUuids, remoteUuids, count);
+    EXPECT_EQ(count, 2);
+    classicAdapter->SetClassicConnectStrategy(device, true, localUuids, remoteUuids, count);
+    classicAdapter->SetBleConnectStrategy(device, true, localUuids, remoteUuids, count);
+    EXPECT_EQ(count, 7);
+    std::vector<Uuid> emptyUuids;
+    classicAdapter->SetClassicConnectStrategy(device, true, localUuids, emptyUuids, count);
+    classicAdapter->SetBleConnectStrategy(device, true, localUuids, emptyUuids, count);
+    EXPECT_EQ(count, 7);
+    classicAdapter->agService_ = nullptr;
+    classicAdapter->a2dpSrcService_ = nullptr;
+    classicAdapter->hidHostService_ = nullptr;
+    classicAdapter->hearingAidService_ = nullptr;
+    classicAdapter->panService_ = nullptr;
+    classicAdapter->SetClassicConnectStrategy(device, true, localUuids, remoteUuids, count);
+    classicAdapter->SetBleConnectStrategy(device, true, localUuids, remoteUuids, count);
+    EXPECT_EQ(count, 7);
+    HILOGI("classic_adapter_test_SetConnectStrategy_001 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

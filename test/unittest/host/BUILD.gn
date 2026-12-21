@@ -141,6 +141,10 @@ ohos_unittest("btfw_host_stub_unit_test") {
 
 ohos_unittest("btfw_remote_device_observer_stub_unit_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [ "bluetooth_remote_device_observer_stub_test.cpp" ]
 
@@ -337,6 +341,10 @@ ohos_unittest("btfw_resource_manager_observer_proxy_unit_test") {
 
 ohos_unittest("btfw_resource_manager_observer_stub_unit_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [ "bluetooth_resource_manager_observer_stub_test.cpp" ]
 
@@ -370,6 +378,10 @@ ohos_unittest("btfw_resource_manager_observer_stub_unit_test") {
 
 ohos_unittest("btfw_bluetooth_host_observer_stub_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [ "bluetooth_host_observer_stub_test.cpp" ]
 

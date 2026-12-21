@@ -20,8 +20,6 @@ FRAMWORK_DIR = "//foundation/communication"
 PART_DIR = "//foundation/communication/bluetooth/services/bluetooth"
 BT_SERVICE_DIR = "$PART_DIR/service"
 
-###############################################################################
-#1. intent(c++) get/set test without transport
 
 config("btservice_public_config") {
   visibility = [ ":*" ]
@@ -71,7 +69,6 @@ config("btservice_public_config") {
     "$BT_SERVICE_DIR/src/a2dp_src",
     "$BT_SERVICE_DIR/src/avrcp_tg",
     "$BT_SERVICE_DIR/src/pan",
-    #"$FRAMWORK_DIR/netmanager_base/services/netmanagernative/include/netsys",
   ]
   defines = [
     "HAS_NO_BDROID_BUILDCFG",
@@ -376,6 +373,25 @@ ohos_unittest("btfw_highpower_manager_test") {
   if (bluetooth_ffrt_enable) {
     external_deps += [ "ffrt:libffrt" ]
   }
+
+  if (bluetooth_hfp_ag_feature_switch) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "core_service:tel_core_service_api",
+      "state_registry:tel_state_registry_api",
+    ]
+  }
+
+  external_deps += [
+    "data_share:datashare_common",
+    "data_share:datashare_consumer",
+  ]
+
+  if (bluetooth_audio_framwwork) {
+    external_deps += [
+      "audio_framework:audio_foundation",
+    ]
+  }
 }
 
 ohos_unittest("btfw_fastscan_manager_test") {
@@ -461,11 +477,25 @@ ohos_unittest("btfw_service_manager_test") {
     "samgr:samgr_proxy",
     "hisysevent:libhisysevent",
     "preferences:native_preferences",
+    "call_manager:tel_call_manager_api",
+    "core_service:tel_core_service_api",
+    "state_registry:tel_state_registry_api",
+    "audio_framework:audio_policy_manager",
+    "audio_framework:audio_engine_manager",
+    "audio_framework:audio_foundation",
+    "audio_framework:audio_renderer",
+    "audio_framework:audio_client",
+    "audio_framework:audio_manager_client",
+    "av_session:avsession_client",
+    "av_session:avsession_common",
+    "data_share:datashare_common",
+    "data_share:datashare_consumer",
   ]
 
   if (bluetooth_ffrt_enable) {
     external_deps += [ "ffrt:libffrt" ]
   }
+
 }
 
 ohos_unittest("btfw_remote_device_properties_test") {
@@ -676,7 +706,7 @@ if (bluetooth_pc_ability_enhance) {
 ohos_unittest("btfw_adapter_manager_test") {
   module_out_path = module_output_path
   sources = [
-    #"adapter_manager_test.cpp",
+    "adapter_manager_test.cpp",
     "connect_strategy_manager_test.cpp",
   ]
 
@@ -714,6 +744,66 @@ ohos_unittest("btfw_adapter_manager_test") {
     "init:libbegetutil",
     "samgr:samgr_proxy",
     "hisysevent:libhisysevent",
+  ]
+
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+
+  if (bluetooth_hfp_ag_feature_switch) {
+    external_deps += [
+      "call_manager:tel_call_manager_api",
+      "core_service:tel_core_service_api",
+      "state_registry:tel_state_registry_api",
+    ]
+  }
+
+  if (bluetooth_audio_framwwork) {
+    external_deps += [
+      "audio_framework:audio_foundation",
+    ]
+  }
+}
+
+ohos_unittest("btfw_bluetooth_hw_interface_cov_test") {
+  module_out_path = module_output_path
+  sources = [
+    "bluetooth_hw_interface_cov_test.cpp",
+    "mock/fake_bt_interface.cpp",
+  ]
+  cflags_cc = [ "-Wno-return-type-c-linkage" ]
+  configs = [
+    ":btservice_public_config",
+    ":mock_harness_public_config",
+    "${bluetooth_unittest_utils_path}:unitest_common_config",
+  ]
+  configs += [ "${bluetooth_unittest_utils_path}:unittest_utils_config" ]
+
+  deps = [
+    "//foundation/communication/bluetooth/frameworks/inner:btframework",
+    "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+    "${bluetooth_unittest_utils_path}:unittest_utils_static",
+    "$PART_DIR/server:bluetooth_server_static",
+    "$PART_DIR/service:btservice_static",
+    "//foundation/communication/bluetooth/services/bluetooth/stack_interface:stack_interface",
+    "//foundation/communication/bluetooth/services/bluetooth/vendor_interface:vendor_interface",
+  ]
+
+  external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
+    "c_utils:utils",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "resource_management:global_resmgr",
+    "data_share:datashare_common",
+    "data_share:datashare_consumer",
+    "hitrace:hitrace_meter",
+    "cJSON:cjson",
+    "openssl:libcrypto_shared",
   ]
 
   if (bluetooth_ffrt_enable) {
@@ -1175,6 +1265,10 @@ ohos_unittest("btfw_bluetooth_hci_callback_test") {
 
 ohos_unittest("btfw_audio_framework_adapter_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
   sources = [ "bluetooth_audio_framework_adapter_test.cpp" ]
 
   configs = [
@@ -1367,10 +1461,6 @@ if (bluetooth_edm_service_enable) {
     module_out_path = module_output_path
     sources = [
        "bluetooth_edm_manager_test.cpp",
-       # Direct object files are linked before static archive members, which
-       # forces g_register in class_creator.cpp to be constructed before the
-       # global ClassRegister objects (e.g. classic_adapter.cpp) run, avoiding
-       # the static initialization order fiasco crash.
        "$BT_SERVICE_DIR/src/common/class_creator.cpp",
     ]
 
@@ -1709,7 +1799,6 @@ ohos_unittest("btfw_channel_rssi_manager_test") {
   ]
 
   configs = [
-    # ":btservice_public_config",
     "${bluetooth_unittest_utils_path}:unitest_common_config",
   ]
 
@@ -1794,8 +1883,6 @@ config("mock_harness_public_config") {
   ]
 }
 
-# S0 harness smoke test: proves that the reusable stack/profile fakes can be
-# installed into product singletons and that captured callbacks are invocable.
 ohos_unittest("btfw_mock_harness_smoke_test") {
   module_out_path = module_output_path
   sources = [
@@ -1836,7 +1923,6 @@ ohos_unittest("btfw_mock_harness_smoke_test") {
   }
 }
 
-################################################################################
 group("unittest") {
   testonly = true
 
@@ -1853,6 +1939,7 @@ group("unittest") {
       ":btfw_remote_device_properties_test",
       ":btfw_bluetooth_connection_manager_test",
       ":btfw_adapter_manager_test",
+      ":btfw_bluetooth_hw_interface_cov_test",
       ":btfw_adapter_properties_test",
       ":btfw_common_param_update_manager_test",
       ":btfw_power_device_test",
@@ -1871,7 +1958,6 @@ group("unittest") {
       ":btfw_highpower_manager_test",
       ":btfw_fastscan_manager_test",
       ":btfw_bluetooth_common_event_subscriber_test",
-      #":btfw_bluetooth_hw_interface_test",
       ":btfw_satellite_manager_test",
       ":btfw_switch_dependency_test",
       ":btfw_bluetooth_switch_module_test",

@@ -32,6 +32,7 @@ std::string address("11:22:33:44:55:66");
 CallStateMachine callStateMachine(address);
 static BluetoothHost *host_;
 const int TIME = 4;
+constexpr const char *CALL_TEST_NUMBER = "110112";
 
 class CallStatemachineTest : public testing::Test {
 public:
@@ -396,6 +397,56 @@ HWTEST_F(CallStatemachineTest, Call_Statemachine_DealCallStateChangeWhileDialing
     HfpAgPhoneState state{0, 0, HFP_AG_CALL_STATE_IDLE, "110112", 0, ""};
     callStateMachine.DealCallStateChangeWhileDialing(state);
     HILOGI("Call_Statemachine_DealCallStateChangeWhileDialing_0001 end");
+}
+
+/*
+ * @tc.number: Call_Statemachine_DispatchUnknownEvent_0001
+ * @tc.name: Dispatch
+ * @tc.desc: 各通话状态收到未支持的语音通话事件时保持原有通话状态
+ */
+HWTEST_F(CallStatemachineTest, Call_Statemachine_DispatchUnknownEvent_0001, TestSize.Level1)
+{
+    HILOGI("Call_Statemachine_DispatchUnknownEvent_0001 start");
+    callStateMachine.RemoveTask();
+
+    callStateMachine.InitState(DIALING_STATE);
+    HfpAgMessage endEvent(CallStateMachine::CALL_END_EVENT);
+    callStateMachine.DealVoipCallStateChanged(endEvent);
+    EXPECT_EQ(callStateMachine.GetCallState(), HFP_AG_CALL_STATE_IDLE);
+
+    callStateMachine.InitState(ALERTING_STATE);
+    HfpAgMessage alertEvent(CallStateMachine::CALL_ALERT_EVENT);
+    callStateMachine.DealVoipCallStateChanged(alertEvent);
+    EXPECT_EQ(callStateMachine.GetCallState(), HFP_AG_CALL_STATE_IDLE);
+
+    callStateMachine.InitState(CALL_ACTIVE_STATE);
+    callStateMachine.DealVoipCallStateChanged(alertEvent);
+    EXPECT_EQ(callStateMachine.GetCallState(), HFP_AG_CALL_STATE_IDLE);
+
+    callStateMachine.InitState(CALL_END_STATE);
+    callStateMachine.DealVoipCallStateChanged(alertEvent);
+    EXPECT_EQ(callStateMachine.GetCallState(), HFP_AG_CALL_STATE_IDLE);
+
+    HILOGI("Call_Statemachine_DispatchUnknownEvent_0001 end");
+}
+
+/*
+ * @tc.number: Call_Statemachine_DealCallStateChangeWhileAlerting_0002
+ * @tc.name: DealCallStateChangeWhileAlerting
+ * @tc.desc: 振铃态通话状态仍非空闲时不会上报通话结束
+ */
+HWTEST_F(CallStatemachineTest, Call_Statemachine_DealCallStateChangeWhileAlerting_0002, TestSize.Level1)
+{
+    HILOGI("Call_Statemachine_DealCallStateChangeWhileAlerting_0002 start");
+    callStateMachine.RemoveTask();
+
+    callStateMachine.InitState(ALERTING_STATE);
+    HfpAgMessage curEvent(HFP_AG_CALL_STATE_CHANGE);
+    curEvent.state_ = {0, 0, HFP_AG_CALL_STATE_ACTIVE, CALL_TEST_NUMBER, 0, ""};
+    callStateMachine.DealVoipCallStateChanged(curEvent);
+    EXPECT_EQ(callStateMachine.GetCallState(), HFP_AG_CALL_STATE_IDLE);
+
+    HILOGI("Call_Statemachine_DealCallStateChangeWhileAlerting_0002 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

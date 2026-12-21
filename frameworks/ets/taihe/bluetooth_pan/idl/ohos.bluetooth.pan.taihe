@@ -18,7 +18,7 @@
 static { loadLibraryWithPermissionCheck("bluetoothPan_taihe_native.z", "@ohos.bluetooth.pan") }
 """)
 from ohos.bluetooth.baseProfile use BaseProfile;
-@!sts_inject_into_module("import {baseProfile} from './@ohos.bluetooth.baseProfile';")
+@!sts_inject_into_module("import {baseProfile} from './@ohos.bluetooth.baseProfile.ats';")
 
 function CreatePanProfile(): PanProfile;
 interface PanProfile : BaseProfile {
