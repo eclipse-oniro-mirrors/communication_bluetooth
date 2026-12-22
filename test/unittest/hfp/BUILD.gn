@@ -716,6 +716,8 @@ ohos_unittest("btfw_hfp_ag_system_event_process_unit_test") {
     blocklist = "./libbt_hfp_blocklist.txt"
   }
   sources = [ "hfp_ag_system_event_process_test.cpp" ]
+  # vendor_interface.h/bt_vendor.h: extern "C" APIs returning std types
+  cflags_cc = ["-Wno-return-type-c-linkage",]
 
   configs = [
     ":module_private_config",
