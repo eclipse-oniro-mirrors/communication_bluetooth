@@ -910,6 +910,7 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
         HILOGI("topSession is not match with last pause session, not send play to topSession");
         return;
     }
+
     auto iter = avrcpToAKeyEventCodeMap_.find(key);
     if (iter == avrcpToAKeyEventCodeMap_.end()) {
         HILOGW("don't deal key %{public}x.", key);
