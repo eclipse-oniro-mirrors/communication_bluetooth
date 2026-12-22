@@ -77,6 +77,7 @@ void NapiAccess::RegisterAccessObserverToHost()
 
 napi_value NapiAccess::EnableBluetooth(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -95,6 +96,7 @@ napi_value NapiAccess::EnableBluetooth(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::RestrictBluetooth(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     auto func = []() {
         int32_t ret = BluetoothHost::GetDefaultHost().RestrictBluetooth();
@@ -108,6 +110,7 @@ napi_value NapiAccess::RestrictBluetooth(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::DisableBluetooth(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int ret = host->DisableBt();
@@ -117,6 +120,7 @@ napi_value NapiAccess::DisableBluetooth(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::GetState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     int32_t state = static_cast<int>(BluetoothHost::GetDefaultHost().GetBluetoothState());
     napi_value result = nullptr;
@@ -166,6 +170,7 @@ napi_value NapiAccess::DialogTypeInit(napi_env env)
 
 napi_value NapiAccess::RegisterAccessObserver(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (g_bluetoothAccessObserver) {
         auto status = g_bluetoothAccessObserver->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -175,6 +180,7 @@ napi_value NapiAccess::RegisterAccessObserver(napi_env env, napi_callback_info i
 
 napi_value NapiAccess::DeregisterAccessObserver(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (g_bluetoothAccessObserver) {
         auto status = g_bluetoothAccessObserver->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -185,6 +191,7 @@ napi_value NapiAccess::DeregisterAccessObserver(napi_env env, napi_callback_info
 #ifdef BLUETOOTH_API_SINCE_10
 napi_value NapiAccess::FactoryReset(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     auto func = []() {
         int32_t ret = BluetoothHost::GetDefaultHost().BluetoothFactoryReset();
@@ -199,6 +206,7 @@ napi_value NapiAccess::FactoryReset(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::GetLocalAddress(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value result = nullptr;
     HILOGI("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
@@ -224,6 +232,7 @@ bool CheckConvertUuid(napi_env env, napi_callback_info info, std::string &outUui
 
 napi_value NapiAccess::ConvertUuid(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string inputUuid = "";
     auto status = CheckConvertUuid(env, info, inputUuid);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status, BT_ERR_INVALID_PARAM);
@@ -247,6 +256,7 @@ napi_value NapiAccess::ConvertUuid(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::AddPersistentDeviceId(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string deviceId = "";
     auto status = CheckDeviceAddressParam(env, info, deviceId);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -267,6 +277,7 @@ napi_value NapiAccess::AddPersistentDeviceId(napi_env env, napi_callback_info in
 
 napi_value NapiAccess::DeletePersistentDeviceId(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string deviceId = "";
     auto status = CheckDeviceAddressParam(env, info, deviceId);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -287,6 +298,7 @@ napi_value NapiAccess::DeletePersistentDeviceId(napi_env env, napi_callback_info
 
 napi_value NapiAccess::GetPersistentDeviceIds(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     bool isValid = false;
     std::vector<std::string> deviceIdVec;
     int32_t ret = BluetoothHost::GetDefaultHost().ProcessRandomDeviceIdCommand(
@@ -300,6 +312,7 @@ napi_value NapiAccess::GetPersistentDeviceIds(napi_env env, napi_callback_info i
 
 napi_value NapiAccess::isValidRandomDeviceId(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".isValidRandomDeviceId", validErrCodes);
     std::string deviceId = "";
@@ -319,6 +332,7 @@ napi_value NapiAccess::isValidRandomDeviceId(napi_env env, napi_callback_info in
 
 napi_value NapiAccess::EnableBluetoothAsync(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED,
@@ -339,6 +353,7 @@ napi_value NapiAccess::EnableBluetoothAsync(napi_env env, napi_callback_info inf
 
 napi_value NapiAccess::DisableBluetoothAsync(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     auto func = []() {
         bool isAsync = true;
@@ -354,6 +369,7 @@ napi_value NapiAccess::DisableBluetoothAsync(napi_env env, napi_callback_info in
 
 napi_value NapiAccess::IsBluetoothSupported(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     bool isSupported = BluetoothHost::GetDefaultHost().IsBluetoothSupported();
     napi_value result = nullptr;
     napi_get_boolean(env, isSupported, &result);
@@ -380,6 +396,7 @@ napi_status ParseNotifyDialogResultParams(napi_env env, napi_value object,
 
 napi_value NapiAccess::NotifyDialogResult(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t argc = ARGS_SIZE_ONE;
     napi_value argv[ARGS_SIZE_ONE] = {nullptr};
@@ -406,6 +423,7 @@ napi_value NapiAccess::NotifyDialogResult(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::StartSnoopCapture(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,
@@ -423,6 +441,7 @@ napi_value NapiAccess::StartSnoopCapture(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::StopSnoopCapture(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,

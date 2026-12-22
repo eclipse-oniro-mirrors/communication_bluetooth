@@ -61,6 +61,10 @@ ohos_shared_library("opp") {
     "BT_MODULE_NAME = \"bluetooth.opp\"",
   ]
 
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
+
   sources = [
     "napi_bluetooth_opp.cpp",
     "napi_bluetooth_opp_observer.cpp",

@@ -17,6 +17,7 @@
 #endif
 
 #include "napi_bluetooth_profile.h"
+#include "napi_bluetooth_error.h"
 #include "napi_bluetooth_utils.h"
 #include "hitrace_meter.h"
 
@@ -47,6 +48,7 @@ void NapiProfile::SetProfile(napi_env env, ProfileId code, napi_value profile)
 
 napi_value NapiProfile::GetProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
     napi_value argv[ARGS_SIZE_ONE] = {0};

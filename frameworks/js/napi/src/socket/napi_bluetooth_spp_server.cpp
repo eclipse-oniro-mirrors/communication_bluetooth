@@ -57,11 +57,13 @@ void DefineSppFunctions(napi_env env, napi_value exports)
 
 napi_value NapiSppServer::RegisterSocketObserver(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     return NapiSppClient::On(env, info);
 }
 
 napi_value NapiSppServer::DeRegisterSocketObserver(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     return NapiSppClient::Off(env, info);
 }
 
@@ -195,6 +197,7 @@ static napi_value CleanupSppServerFailure(napi_env env, T *callbackInfo)
 
 napi_value NapiSppServer::SppListen(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppListen", validErrCodes);
     HILOGD("enter");
@@ -330,6 +333,7 @@ static void HandleSppAcceptResult(napi_env env, SppAcceptCallbackInfo* callbackI
 
 napi_value NapiSppServer::SppAccept(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppAccept", validErrCodes);
     HILOGD("enter");
@@ -384,6 +388,7 @@ static napi_status CheckSppCloseServerSockeParams(napi_env env, napi_callback_in
 
 napi_value NapiSppServer::SppCloseServerSocket(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppCloseServerSocket", validErrCodes);
     HILOGD("enter");
@@ -434,6 +439,7 @@ static napi_status CheckSppFdParams(napi_env env, napi_callback_info info, int &
 
 napi_value NapiSppServer::getL2capPsm(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     int id = -1;
     auto status = CheckSppFdParams(env, info, id);

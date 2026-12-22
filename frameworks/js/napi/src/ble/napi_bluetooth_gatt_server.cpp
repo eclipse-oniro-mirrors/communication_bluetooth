@@ -38,6 +38,7 @@ thread_local napi_ref NapiGattServer::consRef_ = nullptr;
 
 napi_value NapiGattServer::CreateGattServer(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value result;
     napi_value constructor = nullptr;
@@ -135,6 +136,7 @@ static NapiGattServer *NapiGetGattServer(napi_env env, napi_callback_info info)
 
 napi_value NapiGattServer::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
     if (napiGattServer && napiGattServer->GetCallback()) {
         auto status = napiGattServer->GetCallback()->eventSubscribe_.Register(env, info);
@@ -145,6 +147,7 @@ napi_value NapiGattServer::On(napi_env env, napi_callback_info info)
 
 napi_value NapiGattServer::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
     if (napiGattServer && napiGattServer->GetCallback()) {
         auto status = napiGattServer->GetCallback()->eventSubscribe_.Deregister(env, info);
@@ -155,6 +158,7 @@ napi_value NapiGattServer::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiGattServer::OnBlePhyUpdate(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
     if (napiGattServer && napiGattServer->GetCallback()) {
         auto status = napiGattServer->GetCallback()->eventSubscribe_.RegisterWithName(env, info,
@@ -166,6 +170,7 @@ napi_value NapiGattServer::OnBlePhyUpdate(napi_env env, napi_callback_info info)
 
 napi_value NapiGattServer::OffBlePhyUpdate(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
     if (napiGattServer && napiGattServer->GetCallback()) {
         auto status = napiGattServer->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
@@ -177,6 +182,7 @@ napi_value NapiGattServer::OffBlePhyUpdate(napi_env env, napi_callback_info info
 
 napi_value NapiGattServer::OnCongestionChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
     if (napiGattServer && napiGattServer->GetCallback()) {
         auto status = napiGattServer->GetCallback()->eventSubscribe_.RegisterWithName(env, info,
@@ -188,6 +194,7 @@ napi_value NapiGattServer::OnCongestionChange(napi_env env, napi_callback_info i
 
 napi_value NapiGattServer::OffCongestionChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattServer *napiGattServer = NapiGetGattServer(env, info);
     if (napiGattServer && napiGattServer->GetCallback()) {
         auto status = napiGattServer->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
@@ -235,6 +242,7 @@ static napi_status CheckGattsAddService(napi_env env, napi_callback_info info, s
 
 napi_value NapiGattServer::AddService(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.AddService", validErrCodes);
     HILOGI("enter");
@@ -263,6 +271,7 @@ static napi_status CheckGattsEmptyParam(napi_env env, napi_callback_info info, s
 
 napi_value NapiGattServer::Close(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::shared_ptr<GattServer> server {nullptr};
     auto status = CheckGattsEmptyParam(env, info, server);
@@ -294,6 +303,7 @@ static napi_status CheckGattsServiceUuid(napi_env env, napi_callback_info info,
 
 napi_value NapiGattServer::RemoveGattService(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.RemoveService", validErrCodes);
     HILOGI("enter");
@@ -319,6 +329,7 @@ napi_value NapiGattServer::RemoveGattService(napi_env env, napi_callback_info in
 
 napi_value NapiGattServer::GetService(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -346,6 +357,7 @@ napi_value NapiGattServer::GetService(napi_env env, napi_callback_info info)
 
 napi_value NapiGattServer::GetServices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::shared_ptr<GattServer> server {nullptr};
     auto status = CheckGattsEmptyParam(env, info, server);
@@ -383,6 +395,7 @@ static napi_status CheckGattsSendRsp(napi_env env, napi_callback_info info, std:
 
 napi_value NapiGattServer::SendResponse(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.SendResponse", validErrCodes);
     HILOGI("enter");
@@ -421,6 +434,7 @@ static napi_status ParseGattServerGetConnectState(
 
 napi_value NapiGattServer::GetConnectedState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string deviceId;
     NapiGattServer *server = nullptr;
@@ -494,6 +508,7 @@ static napi_status CheckNotifyCharacteristicChangedEx(napi_env env, napi_callbac
 
 napi_value NapiGattServer::NotifyCharacteristicChangedEx(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -562,6 +577,7 @@ static napi_status ParseSetPhyValue(napi_env env, napi_callback_info info, std::
 
 napi_value NapiGattServer::SetPhy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string deviceId;
     BlePhyInfo phyValue(static_cast<int32_t>(BLE_PHY_1M), static_cast<int32_t>(BLE_PHY_1M),
@@ -611,6 +627,7 @@ static napi_status ParseReadPhyValue(napi_env env, napi_callback_info info,
 
 napi_value NapiGattServer::ReadPhy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string deviceId;
     NapiGattServer *server = nullptr;
@@ -637,6 +654,7 @@ napi_value NapiGattServer::ReadPhy(napi_env env, napi_callback_info info)
 
 napi_value NapiGattServer::RemoveAllServices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     //since 26.0.0
     std::vector<int32_t> validErrCodes = {
@@ -677,6 +695,7 @@ static napi_status CheckGattsNotify(napi_env env, napi_callback_info info, std::
 
 napi_value NapiGattServer::NotifyCharacteristicChanged(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattServer.NotifyCharacteristicChanged", validErrCodes);
     HILOGI("enter");
@@ -727,6 +746,7 @@ static napi_status ParseGattServerConnectParams(
 
 napi_value NapiGattServer::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     //since 26.0.0
     std::vector<int32_t> validErrCodes = {
@@ -750,6 +770,7 @@ napi_value NapiGattServer::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiGattServer::CancelConnection(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     //since 26.0.0
     std::vector<int32_t> validErrCodes = {

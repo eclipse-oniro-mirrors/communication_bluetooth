@@ -52,6 +52,7 @@ void RegisterBasObserver()
 
 bool IsBasSupported()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(false);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
                                            BT_ERR_INTERNAL_ERROR };
@@ -99,6 +100,7 @@ static TaihePromiseAndCallback TaiheGetRemoteDeviceBatteryInfo(
 uintptr_t GetRemoteDeviceBatteryInfoPromise(
     ::ohos::bluetooth::common::BluetoothAddress const& deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(reinterpret_cast<uintptr_t>(nullptr));
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR,
                                            BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED };
@@ -114,6 +116,7 @@ uintptr_t GetRemoteDeviceBatteryInfoPromise(
 void GetRemoteDeviceBatteryInfoAsync(
     ::ohos::bluetooth::common::BluetoothAddress const& deviceId, uintptr_t callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR,
                                            BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED };
@@ -126,6 +129,7 @@ void GetRemoteDeviceBatteryInfoAsync(
 
 void OnBatteryChange(::taihe::callback_view<void(::ohos::bluetooth::bas::BatteryInfo const& data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "bas.OnBatteryChange", {});
     g_basCallback->batteryChangeEventModule_.RegisterEvent(callback);
@@ -146,6 +150,7 @@ void OnBatteryChange(::taihe::callback_view<void(::ohos::bluetooth::bas::Battery
 void OffBatteryChange(
     ::taihe::optional_view<::taihe::callback<void(::ohos::bluetooth::bas::BatteryInfo const& data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "bas.OffBatteryChange", {});
     g_basCallback->batteryChangeEventModule_.DeregisterEvent(callback);

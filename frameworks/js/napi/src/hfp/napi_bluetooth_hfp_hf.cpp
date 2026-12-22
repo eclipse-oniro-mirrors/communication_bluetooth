@@ -83,6 +83,7 @@ napi_value NapiHandsFreeUnit::DefineCreateProfile(napi_env env, napi_value expor
 
 napi_value NapiHandsFreeUnit::CreateHfpHfProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT
     };
@@ -108,6 +109,7 @@ napi_value NapiHandsFreeUnit::HandsFreeUnitConstructor(napi_env env, napi_callba
 
 napi_value NapiHandsFreeUnit::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -122,6 +124,7 @@ napi_value NapiHandsFreeUnit::On(napi_env env, napi_callback_info info)
 
 napi_value NapiHandsFreeUnit::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -131,6 +134,7 @@ napi_value NapiHandsFreeUnit::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiHandsFreeUnit::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -147,6 +151,7 @@ napi_value NapiHandsFreeUnit::GetConnectionDevices(napi_env env, napi_callback_i
 
 napi_value NapiHandsFreeUnit::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -179,6 +184,7 @@ napi_value NapiHandsFreeUnit::GetDeviceState(napi_env env, napi_callback_info in
 
 napi_value NapiHandsFreeUnit::GetScoState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -211,6 +217,7 @@ napi_value NapiHandsFreeUnit::GetScoState(napi_env env, napi_callback_info info)
 
 napi_value NapiHandsFreeUnit::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -241,6 +248,7 @@ napi_value NapiHandsFreeUnit::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiHandsFreeUnit::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -271,6 +279,7 @@ napi_value NapiHandsFreeUnit::Disconnect(napi_env env, napi_callback_info info)
 
 napi_value NapiHandsFreeUnit::ConnectSco(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -302,6 +311,7 @@ napi_value NapiHandsFreeUnit::ConnectSco(napi_env env, napi_callback_info info)
 
 napi_value NapiHandsFreeUnit::DisconnectSco(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -333,6 +343,7 @@ napi_value NapiHandsFreeUnit::DisconnectSco(napi_env env, napi_callback_info inf
 
 napi_value NapiHandsFreeUnit::SendDTMF(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_TWO;
     size_t argc = expectedArgsCount;

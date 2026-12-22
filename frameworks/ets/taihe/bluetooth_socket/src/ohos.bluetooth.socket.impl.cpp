@@ -73,6 +73,7 @@ SppOptionValues ConvertSppOptions(const ::ohos::bluetooth::socket::SppOptions& o
 
 int32_t SppAcceptSync(int32_t serverSocket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(-1);
     HILOGI("enter, serverSocket: %{public}d", serverSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED,
@@ -99,6 +100,7 @@ int32_t SppAcceptSync(int32_t serverSocket)
 
 int32_t SppListenSync(::taihe::string_view name, ::ohos::bluetooth::socket::SppOptions const& options)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(-1);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED,
@@ -125,6 +127,7 @@ int32_t SppListenSync(::taihe::string_view name, ::ohos::bluetooth::socket::SppO
 
 void SppCloseServerSocket(int32_t socket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter, socket: %{public}d", socket);
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.SppCloseServerSocket", {});
     auto client = OHOS::Bluetooth::TaiheSocketManager::GetInstance().GetClient(socket);
@@ -145,6 +148,7 @@ void SppCloseServerSocket(int32_t socket)
 
 int32_t SppConnectSync(::taihe::string_view deviceId, ::ohos::bluetooth::socket::SppOptions const& options)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(-1);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED,
@@ -172,6 +176,7 @@ int32_t SppConnectSync(::taihe::string_view deviceId, ::ohos::bluetooth::socket:
 
 void SppWrite(int32_t clientSocket, ::taihe::array_view<uint8_t> data)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SPP_IO, BT_ERR_INTERNAL_ERROR };
@@ -200,6 +205,7 @@ void SppWrite(int32_t clientSocket, ::taihe::array_view<uint8_t> data)
 
 void SppCloseClientSocket(int32_t socket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter, socket: %{public}d", socket);
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.SppCloseClientSocket", {});
     auto client = OHOS::Bluetooth::TaiheSocketManager::GetInstance().GetClient(socket);
@@ -213,6 +219,7 @@ void SppCloseClientSocket(int32_t socket)
 
 int32_t GetMaxReceiveDataSize(int32_t clientSocket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(-1);
     HILOGD("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.GetMaxReceiveDataSize", validErrCodes);
@@ -229,6 +236,7 @@ int32_t GetMaxReceiveDataSize(int32_t clientSocket)
 
 void OnSppRead(int32_t clientSocket, ::taihe::callback_view<void(::taihe::array_view<uint8_t> data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SPP_IO, BT_ERR_INTERNAL_ERROR };
@@ -263,6 +271,7 @@ void OnSppRead(int32_t clientSocket, ::taihe::callback_view<void(::taihe::array_
 void OffSppRead(int32_t clientSocket,
     ::taihe::optional_view<::taihe::callback<void(::taihe::array_view<uint8_t> data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.OffSppRead", validErrCodes);
@@ -293,6 +302,7 @@ void OffSppRead(int32_t clientSocket,
 
 bool IsConnected(int32_t clientSocket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(false);
     HILOGD("enter, clientSocket: %{public}d", clientSocket);
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.IsConnected", {});
     auto client = OHOS::Bluetooth::TaiheSocketManager::GetInstance().GetClient(clientSocket);
@@ -304,6 +314,7 @@ bool IsConnected(int32_t clientSocket)
 
 int32_t GetL2capPsm(int32_t serverSocket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(-1);
     HILOGD("enter, serverSocket: %{public}d", serverSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.GetL2capPsm", validErrCodes);
@@ -321,6 +332,7 @@ int32_t GetL2capPsm(int32_t serverSocket)
 
 ::taihe::string GetDeviceId(int32_t clientSocket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::string{});
     HILOGD("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.GetDeviceId", validErrCodes);
@@ -338,6 +350,7 @@ int32_t GetL2capPsm(int32_t serverSocket)
 
 int32_t GetMaxTransmitDataSize(int32_t clientSocket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(-1);
     HILOGD("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "socket.GetMaxTransmitDataSize", validErrCodes);
@@ -354,6 +367,7 @@ int32_t GetMaxTransmitDataSize(int32_t clientSocket)
 
 void SppWriteAsyncSync(int32_t clientSocket, ::taihe::array_view<uint8_t> data)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SPP_IO, BT_ERR_INTERNAL_ERROR };
@@ -382,6 +396,7 @@ void SppWriteAsyncSync(int32_t clientSocket, ::taihe::array_view<uint8_t> data)
 
 ::taihe::array<uint8_t> SppReadAsyncSync(int32_t clientSocket)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::array<uint8_t>{});
     HILOGD("enter, clientSocket: %{public}d", clientSocket);
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SPP_IO, BT_ERR_INTERNAL_ERROR };

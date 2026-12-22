@@ -53,6 +53,10 @@ ohos_shared_library("access") {
     "BT_MODULE_NAME = \"bluetooth.access\"",
   ]
 
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
+
   sanitize = {
     cfi = true  # Enable/disable control flow integrity detection
     boundary_sanitize = true  # Enable boundary san detection

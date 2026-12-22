@@ -57,6 +57,7 @@ void NapiBas::RegisterAccessObserverToHost()
 
 napi_value NapiBas::IsBasSupported(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     //since 26.0.0
     std::vector<int32_t> validErrCodes = {
         BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
@@ -73,6 +74,7 @@ napi_value NapiBas::IsBasSupported(napi_env env, napi_callback_info info)
 
 napi_value NapiBas::GetRemoteDeviceBatteryInfo(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     //since 26.0.0
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
@@ -134,6 +136,7 @@ napi_status NapiBas::ParseGetRemoteDeviceBatteryInfoParams(napi_env env, napi_ca
 
 napi_value NapiBas::OnBatteryChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     //since 26.0.0
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
@@ -165,6 +168,7 @@ napi_value NapiBas::OnBatteryChange(napi_env env, napi_callback_info info)
 
 napi_value NapiBas::OffBatteryChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     //since 26.0.0
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,

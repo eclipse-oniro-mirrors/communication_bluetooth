@@ -28,6 +28,28 @@
 namespace OHOS {
 namespace Bluetooth {
 
+#ifdef IS_EMULATOR
+#define TAIHE_BT_ASSERT_NOT_EMULATOR(retObj)                  \
+do {                                                          \
+    HandleSyncErr(BtErrCode::BT_ERR_EMULATOR);                \
+    HILOGE("bluetooth api is not supported on emulator");     \
+    return retObj;                                            \
+} while (0)
+#define TAIHE_BT_ASSERT_NOT_EMULATOR_VOID()                   \
+do {                                                          \
+    HandleSyncErr(BtErrCode::BT_ERR_EMULATOR);                \
+    HILOGE("bluetooth api is not supported on emulator");     \
+    return;                                                   \
+} while (0)
+#else
+#define TAIHE_BT_ASSERT_NOT_EMULATOR(retObj) \
+do {                                         \
+} while (0)
+#define TAIHE_BT_ASSERT_NOT_EMULATOR_VOID() \
+do {                                        \
+} while (0)
+#endif
+
 // 基础错误处理宏：只做错误映射与抛出，不进行 HA 上报，供不使用 HA 打点的代码使用。
 #ifndef TAIHE_BT_ASSERT_RETURN
 #define TAIHE_BT_ASSERT_RETURN(cond, errCode, retObj)                          \

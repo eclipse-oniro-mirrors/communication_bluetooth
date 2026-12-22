@@ -261,6 +261,7 @@ private:
 
 ::ohos::bluetooth::pan::PanProfile CreatePanProfile()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::make_holder<PanProfileImpl, ::ohos::bluetooth::pan::PanProfile>());
     std::vector<int32_t> validErrCodes = { BT_ERR_API_NOT_SUPPORT };
     TAIHE_BT_CONTEXT_WITHOUT_HA(validErrCodes);
     TAIHE_BT_ASSERT_RETURN_VERIFY(IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT,

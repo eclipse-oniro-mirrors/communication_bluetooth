@@ -61,6 +61,10 @@ ohos_shared_library("weardetection") {
     "BT_MODULE_NAME = \"bluetooth.wearDetection\"",
   ]
 
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
+
   sources = [
     "$BT_NAPI_DIR/src/audio_manager/napi_bluetooth_audio_manager.cpp",
     "$BT_NAPI_DIR/src/audio_manager/native_module_audio_manager.cpp",

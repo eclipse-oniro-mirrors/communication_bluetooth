@@ -51,6 +51,10 @@ ohos_shared_library("pan") {
     "BLUETOOTH_API_SINCE_10",
     "BT_MODULE_NAME = \"bluetooth.pan\"",
   ]
+
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
   if (bluetooth_pan_feature) {
     defines += [ "BLUETOOTH_PAN_FEATURE_ENABLE" ]
   }

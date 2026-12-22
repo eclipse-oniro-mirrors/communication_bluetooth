@@ -53,6 +53,10 @@ ohos_shared_library("bluetooth") {
     "BT_LOG_DOMAIN = 0xD000100",
     "BT_MODULE_NAME = \"bluetooth\"",
   ]
+
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
   if (bluetooth_pan_feature) {
     defines += [ "BLUETOOTH_PAN_FEATURE_ENABLE" ]
   }
@@ -186,6 +190,10 @@ ohos_shared_library("bluetoothmanager") {
     "ENABLE_NAPI_BLUETOOTH_MANAGER",
     "BT_MODULE_NAME = \"bluetoothmanager\"",
   ]
+
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
   if (bluetooth_pan_feature) {
     defines += [ "BLUETOOTH_PAN_FEATURE_ENABLE" ]
   }

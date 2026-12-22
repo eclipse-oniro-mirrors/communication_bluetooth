@@ -158,6 +158,7 @@ napi_value NapiA2dpSource::A2dpSourceConstructor(napi_env env, napi_callback_inf
 
 napi_value NapiA2dpSource::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -173,6 +174,7 @@ napi_value NapiA2dpSource::On(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSource::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -182,6 +184,7 @@ napi_value NapiA2dpSource::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSource::GetPlayingState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     int state = PlayingState::STATE_NOT_PLAYING;
     napi_value ret = nullptr;
@@ -203,6 +206,7 @@ napi_value NapiA2dpSource::GetPlayingState(napi_env env, napi_callback_info info
 
 napi_value NapiA2dpSource::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -219,6 +223,7 @@ napi_value NapiA2dpSource::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSource::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -369,6 +374,7 @@ napi_value NapiA2dpSource::A2dpPropertyValueInit(napi_env env, napi_value export
 
 napi_value NapiA2dpSource::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -389,6 +395,7 @@ napi_value NapiA2dpSource::GetConnectionDevices(napi_env env, napi_callback_info
 
 napi_value NapiA2dpSource::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
 
     size_t expectedArgsCount = ARGS_SIZE_ONE;
@@ -442,6 +449,7 @@ napi_value NapiA2dpSource::DefineCreateProfile(napi_env env, napi_value exports)
 
 napi_value NapiA2dpSource::CreateA2dpSrcProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value profile;
     napi_value constructor = nullptr;
     napi_get_reference_value(env, g_napiProfile, &constructor);
@@ -451,6 +459,7 @@ napi_value NapiA2dpSource::CreateA2dpSrcProfile(napi_env env, napi_callback_info
 
 napi_value NapiA2dpSource::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     int32_t strategy = 0;
@@ -473,6 +482,7 @@ napi_value NapiA2dpSource::SetConnectionStrategy(napi_env env, napi_callback_inf
 
 napi_value NapiA2dpSource::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -496,15 +506,18 @@ napi_value NapiA2dpSource::GetConnectionStrategy(napi_env env, napi_callback_inf
 
 napi_value NapiA2dpSource::GetConnectionState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     return GetDeviceState(env, info);
 }
 napi_value NapiA2dpSource::GetConnectedDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     return GetConnectionDevices(env, info);
 }
 
 napi_value NapiA2dpSource::IsAbsoluteVolumeSupported(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -527,6 +540,7 @@ napi_value NapiA2dpSource::IsAbsoluteVolumeSupported(napi_env env, napi_callback
 
 napi_value NapiA2dpSource::IsAbsoluteVolumeEnabled(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -549,6 +563,7 @@ napi_value NapiA2dpSource::IsAbsoluteVolumeEnabled(napi_env env, napi_callback_i
 
 napi_value NapiA2dpSource::EnableAbsoluteVolume(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -568,6 +583,7 @@ napi_value NapiA2dpSource::EnableAbsoluteVolume(napi_env env, napi_callback_info
 
 napi_value NapiA2dpSource::DisableAbsoluteVolume(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -996,6 +1012,7 @@ static napi_status CheckSetCodecPreferenceParam(napi_env env, napi_callback_info
 
 napi_value NapiA2dpSource::SetCurrentCodecInfo(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     A2dpCodecInfo a2dpCodecInfo;
     auto status = CheckSetCodecPreferenceParam(env, info, remoteAddr, a2dpCodecInfo);
@@ -1010,6 +1027,7 @@ napi_value NapiA2dpSource::SetCurrentCodecInfo(napi_env env, napi_callback_info 
 
 napi_value NapiA2dpSource::GetCurrentCodecInfo(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("start");
     napi_value ret = nullptr;
     napi_create_object(env, &ret);
@@ -1029,6 +1047,7 @@ napi_value NapiA2dpSource::GetCurrentCodecInfo(napi_env env, napi_callback_info 
 
 napi_value NapiA2dpSource::GetCurrentFullCodecInfo(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("start");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -1047,6 +1066,7 @@ napi_value NapiA2dpSource::GetCurrentFullCodecInfo(napi_env env, napi_callback_i
 
 napi_value NapiA2dpSource::EnableAutoPlay(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string deviceId = INVALID_MAC_ADDRESS;
     auto status = CheckDeivceIdParam(env, info, deviceId);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status, BT_ERR_INVALID_PARAM);
@@ -1085,6 +1105,7 @@ static napi_status CheckDisableAutoPlayParam(napi_env env, napi_callback_info in
 
 napi_value NapiA2dpSource::DisableAutoPlay(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string deviceId = INVALID_MAC_ADDRESS;
     int duration = 0;
     auto status = CheckDisableAutoPlayParam(env, info, deviceId, duration);
@@ -1105,6 +1126,7 @@ napi_value NapiA2dpSource::DisableAutoPlay(napi_env env, napi_callback_info info
 
 napi_value NapiA2dpSource::GetAutoPlayDisabledDuration(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string deviceId = INVALID_MAC_ADDRESS;
     auto status = CheckDeivceIdParam(env, info, deviceId);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status, BT_ERR_INVALID_PARAM);

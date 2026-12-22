@@ -256,6 +256,8 @@ private:
 
 ::ohos::bluetooth::pbap::PbapServerProfile CreatePbapServerProfile()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        taihe::make_holder<PbapServerProfileImpl, ::ohos::bluetooth::pbap::PbapServerProfile>());
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "pbap.CreatePbapServerProfile", {});
     return taihe::make_holder<PbapServerProfileImpl, ::ohos::bluetooth::pbap::PbapServerProfile>();
 }

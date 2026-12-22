@@ -273,6 +273,7 @@ public:
 
 taihe::string GetRemoteProductId(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::string{});
     HILOGD("start");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -288,6 +289,7 @@ taihe::string GetRemoteProductId(taihe::string_view deviceId)
 
 taihe::string GetRemoteDeviceName(taihe::string_view deviceId, taihe::optional_view<bool> alias)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::string{});
     HILOGD("start");
     std::string remoteAddr = std::string(deviceId);
     std::string name = INVALID_NAME;
@@ -308,6 +310,7 @@ taihe::string GetRemoteDeviceName(taihe::string_view deviceId, taihe::optional_v
 
 taihe::array<taihe::string> GetPairedDevices()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::array<taihe::string>{});
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     std::vector<BluetoothRemoteDevice> remoteDeviceLists;
@@ -326,6 +329,7 @@ taihe::array<taihe::string> GetPairedDevices()
 
 void SetBluetoothScanMode(ohos::bluetooth::connection::ScanMode mode, int duration)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int32_t ret = host->SetBtScanMode(mode, duration);
@@ -337,6 +341,11 @@ void SetBluetoothScanMode(ohos::bluetooth::connection::ScanMode mode, int durati
 
 ohos::bluetooth::connection::DeviceClass GetRemoteDeviceClass(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        (ohos::bluetooth::connection::DeviceClass{
+            ohos::bluetooth::constant::MajorClass::key_t::MAJOR_UNCATEGORIZED,
+            ohos::bluetooth::constant::MajorMinorClass::key_t::COMPUTER_UNCATEGORIZED,
+            0}));
     HILOGD("start");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -368,6 +377,7 @@ ohos::bluetooth::connection::DeviceClass GetRemoteDeviceClass(taihe::string_view
 void OnDiscoveryResult(::taihe::callback_view<void(
     ::taihe::array_view<::ohos::bluetooth::connection::DiscoveryResult> data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_connectionObserver->discoveryResultLock);
     auto discoveryResultCb = ::taihe::optional<::taihe::callback<void(
         ::taihe::array_view<::ohos::bluetooth::connection::DiscoveryResult> data)>>{std::in_place_t{}, callback};
@@ -382,6 +392,7 @@ void OnDiscoveryResult(::taihe::callback_view<void(
 void OffDiscoveryResult(::taihe::optional_view<::taihe::callback<void(
     ::taihe::array_view<::ohos::bluetooth::connection::DiscoveryResult> data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_connectionObserver->discoveryResultLock);
     auto& callbackVec = g_connectionObserver->discoveryResultVec;
     // callback有值，则删除该callback，否则删除vec中注册的所有callback
@@ -400,6 +411,7 @@ void OffDiscoveryResult(::taihe::optional_view<::taihe::callback<void(
 
 void OnBatteryChange(::taihe::callback_view<void(::ohos::bluetooth::connection::BatteryInfo const& data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_remoteDeviceObserver->remoteBatteryChangeLock);
     auto batteryChangeCb = ::taihe::optional<::taihe::callback<void(
         ::ohos::bluetooth::connection::BatteryInfo const& data)>>{std::in_place_t{}, callback};
@@ -413,6 +425,7 @@ void OnBatteryChange(::taihe::callback_view<void(::ohos::bluetooth::connection::
 void OffBatteryChange(::taihe::optional_view<::taihe::callback<void(
     ::ohos::bluetooth::connection::BatteryInfo const& data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_remoteDeviceObserver->remoteBatteryChangeLock);
     auto& callbackVec = g_remoteDeviceObserver->remoteBatteryChangeVec;
     if (callback.has_value()) {
@@ -430,6 +443,7 @@ void OffBatteryChange(::taihe::optional_view<::taihe::callback<void(
 
 void OnBluetoothDeviceFind(::taihe::callback_view<void(::taihe::array_view<::taihe::string> data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_connectionObserver->bluetoothDeviceFindLock);
     auto bluetoothDeviceFindCb = ::taihe::optional<::taihe::callback<void(
         ::taihe::array_view<::taihe::string> data)>>{std::in_place_t{}, callback};
@@ -443,6 +457,7 @@ void OnBluetoothDeviceFind(::taihe::callback_view<void(::taihe::array_view<::tai
 void OffBluetoothDeviceFind(::taihe::optional_view<::taihe::callback<void(
     ::taihe::array_view<::taihe::string> data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_connectionObserver->bluetoothDeviceFindLock);
     auto& callbackVec = g_connectionObserver->bluetoothDeviceFindVec;
     if (callback.has_value()) {
@@ -460,6 +475,7 @@ void OffBluetoothDeviceFind(::taihe::optional_view<::taihe::callback<void(
 
 void OnBondStateChange(::taihe::callback_view<void(::ohos::bluetooth::connection::BondStateParam const& data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_remoteDeviceObserver->bondStateChangeLock);
     auto bondStateChangeCb = ::taihe::optional<::taihe::callback<void(
         ::ohos::bluetooth::connection::BondStateParam const& data)>>{std::in_place_t{}, callback};
@@ -473,6 +489,7 @@ void OnBondStateChange(::taihe::callback_view<void(::ohos::bluetooth::connection
 void OffBondStateChange(::taihe::optional_view<::taihe::callback<void(
     ::ohos::bluetooth::connection::BondStateParam const& data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_remoteDeviceObserver->bondStateChangeLock);
     auto& callbackVec = g_remoteDeviceObserver->bondStateChangeVec;
     if (callback.has_value()) {
@@ -490,6 +507,7 @@ void OffBondStateChange(::taihe::optional_view<::taihe::callback<void(
 
 void OnPinRequired(::taihe::callback_view<void(::ohos::bluetooth::connection::PinRequiredParam const& data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_connectionObserver->pinRequiredLock);
     auto pinRequiredCb = ::taihe::optional<::taihe::callback<void(
         ::ohos::bluetooth::connection::PinRequiredParam const& data)>>{std::in_place_t{}, callback};
@@ -503,6 +521,7 @@ void OnPinRequired(::taihe::callback_view<void(::ohos::bluetooth::connection::Pi
 void OffPinRequired(::taihe::optional_view<::taihe::callback<
     void(::ohos::bluetooth::connection::PinRequiredParam const& data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_connectionObserver->pinRequiredLock);
     auto& callbackVec = g_connectionObserver->pinRequiredVec;
     if (callback.has_value()) {
@@ -520,6 +539,7 @@ void OffPinRequired(::taihe::optional_view<::taihe::callback<
 
 void ControlDeviceAction(ohos::bluetooth::connection::ControlDeviceActionParams controlDeviceActionParams)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("ControlDeviceAction enter");
     std::string deviceId = std::string(controlDeviceActionParams.deviceId);
     bool checkRet = CheckDeviceIdParam(deviceId);
@@ -536,6 +556,7 @@ void ControlDeviceAction(ohos::bluetooth::connection::ControlDeviceActionParams 
 
 int64_t GetLastConnectionTime(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(0);
     HILOGD("enter");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -552,6 +573,7 @@ int64_t GetLastConnectionTime(taihe::string_view deviceId)
 
 ohos::bluetooth::connection::DeviceType GetRemoteDeviceType(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(ohos::bluetooth::connection::DeviceType::from_value(0));
     HILOGD("enter");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -568,6 +590,7 @@ ohos::bluetooth::connection::DeviceType GetRemoteDeviceType(taihe::string_view d
 
 void UpdateCloudBluetoothDevice(ohos::bluetooth::connection::TrustedPairedDevices trustedPairedDevices)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("[CLOUD_DEV] UpdateCloudBluetoothDevice enter");
     std::vector<TrustPairDeviceParam> trustPairs {};
     for (const auto &device : trustedPairedDevices.trustedPairedDevices) {
@@ -616,6 +639,16 @@ void UpdateCloudBluetoothDevice(ohos::bluetooth::connection::TrustedPairedDevice
 
 ohos::bluetooth::connection::BatteryInfo GetRemoteDeviceBatteryInfo(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        (ohos::bluetooth::connection::BatteryInfo{"1", 1, 2,
+            ohos::bluetooth::connection::DeviceChargeState(
+                ohos::bluetooth::connection::DeviceChargeState::key_t::DEVICE_NORMAL_CHARGE_NOT_CHARGED),
+            3,
+            ohos::bluetooth::connection::DeviceChargeState(
+                ohos::bluetooth::connection::DeviceChargeState::key_t::DEVICE_SUPER_CHARGE_NOT_CHARGED),
+            4,
+            ohos::bluetooth::connection::DeviceChargeState(
+                ohos::bluetooth::connection::DeviceChargeState::key_t::DEVICE_SUPER_CHARGE_IN_CHARGING)}));
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -657,6 +690,7 @@ ohos::bluetooth::connection::BatteryInfo GetRemoteDeviceBatteryInfo(taihe::strin
 
 void SetRemoteDeviceName(taihe::string_view deviceId, taihe::string_view name)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -671,6 +705,7 @@ void SetRemoteDeviceName(taihe::string_view deviceId, taihe::string_view name)
 
 void SetRemoteDeviceType(taihe::string_view deviceId, ohos::bluetooth::connection::DeviceType type)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -685,6 +720,7 @@ void SetRemoteDeviceType(taihe::string_view deviceId, ohos::bluetooth::connectio
 
 ohos::bluetooth::connection::ScanMode GetBluetoothScanMode()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(ohos::bluetooth::connection::ScanMode::from_value(0));
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int32_t scanMode = 0;
@@ -697,6 +733,7 @@ ohos::bluetooth::connection::ScanMode GetBluetoothScanMode()
 ohos::bluetooth::constant::ProfileConnectionState GetProfileConnectionState(
     taihe::optional<ohos::bluetooth::constant::ProfileId> profileId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(ohos::bluetooth::constant::ProfileConnectionState::from_value(0));
     HILOGD("enter");
     int state = static_cast<int>(BTConnectState::DISCONNECTED);
 
@@ -720,6 +757,7 @@ ohos::bluetooth::constant::ProfileConnectionState GetProfileConnectionState(
 
 taihe::string GetLocalName()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::string{});
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     std::string localName = INVALID_NAME;
@@ -752,6 +790,7 @@ void DealPairStatus(const int &status, int &bondStatus)
 
 ohos::bluetooth::connection::BondState GetPairState(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(ohos::bluetooth::connection::BondState::from_value(0));
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
     TAIHE_BT_ASSERT_RETURN(checkRet, BT_ERR_INVALID_PARAM, ohos::bluetooth::connection::BondState::from_value(0));
@@ -770,6 +809,7 @@ ohos::bluetooth::connection::BondState GetPairState(taihe::string_view deviceId)
 
 void StartBluetoothDiscovery()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -781,6 +821,7 @@ void StartBluetoothDiscovery()
 
 bool IsBluetoothDiscovering()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(false);
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     bool isDiscovering = false;
     int32_t err = host->IsBtDiscovering(isDiscovering);
@@ -792,6 +833,7 @@ bool IsBluetoothDiscovering()
 
 void StopBluetoothDiscovery()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int ret = host->CancelBtDiscovery();
@@ -800,6 +842,7 @@ void StopBluetoothDiscovery()
 
 void SetDevicePairingConfirmation(taihe::string_view deviceId, bool accept)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -823,6 +866,7 @@ void SetDevicePairingConfirmation(taihe::string_view deviceId, bool accept)
 
 void ConnectAllowedProfilesSync(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     std::string remoteAddr = static_cast<std::string>(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -836,6 +880,7 @@ void ConnectAllowedProfilesSync(taihe::string_view deviceId)
 
 taihe::array<ohos::bluetooth::constant::ProfileUuids> GetRemoteProfileUuidsSync(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::array<ohos::bluetooth::constant::ProfileUuids>{});
     HILOGD("enter");
     std::string address = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(address);
@@ -854,6 +899,7 @@ taihe::array<ohos::bluetooth::constant::ProfileUuids> GetRemoteProfileUuidsSync(
 
 void PairDeviceSync(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -870,6 +916,7 @@ void PairDeviceSync(taihe::string_view deviceId)
 
 void DisconnectAllowedProfilesSync(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     std::string remoteAddr = static_cast<std::string>(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -883,6 +930,7 @@ void DisconnectAllowedProfilesSync(taihe::string_view deviceId)
 
 taihe::array<ohos::bluetooth::constant::ProfileUuids> GetLocalProfileUuidsSync()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::array<ohos::bluetooth::constant::ProfileUuids>{});
     HILOGD("enter");
     std::vector<std::string> uuids{};
     int32_t err = BluetoothHost::GetDefaultHost().GetLocalProfileUuids(uuids);
@@ -896,6 +944,7 @@ taihe::array<ohos::bluetooth::constant::ProfileUuids> GetLocalProfileUuidsSync()
 
 void SetDevicePinCodeSync(taihe::string_view deviceId, taihe::string_view code)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -910,6 +959,7 @@ void SetDevicePinCodeSync(taihe::string_view deviceId, taihe::string_view code)
 
 void CancelPairingDeviceSync(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
@@ -928,6 +978,7 @@ void CancelPairingDeviceSync(taihe::string_view deviceId)
 
 void CancelPairedDeviceSync(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
@@ -942,6 +993,7 @@ void CancelPairedDeviceSync(taihe::string_view deviceId)
 
 void PairCredibleDeviceSync(taihe::string_view deviceId, ohos::bluetooth::connection::BluetoothTransport transport)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::string remoteAddr = std::string(deviceId);
     int transportType = transport.get_value();
@@ -956,6 +1008,7 @@ void PairCredibleDeviceSync(taihe::string_view deviceId, ohos::bluetooth::connec
 
 void SetLocalName(::taihe::string_view name)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -973,6 +1026,7 @@ void StartPairOutOfBandSync(::taihe::string_view deviceId,
     ::taihe::optional_view<::ohos::bluetooth::connection::OobData> p192Data,
     ::taihe::optional_view<::ohos::bluetooth::connection::OobData> p256Data)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_INVALID_STATE,
                                            BT_ERR_INTERNAL_ERROR };
@@ -1001,6 +1055,7 @@ void StartPairOutOfBandSync(::taihe::string_view deviceId,
 
 uintptr_t GenerateLocalOobDataPromise(::ohos::bluetooth::connection::BluetoothTransport transport)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(reinterpret_cast<uintptr_t>(nullptr));
     HILOGD("enter");
     ani_env *env = taihe::get_env();
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_INVALID_STATE,
@@ -1029,6 +1084,7 @@ uintptr_t GenerateLocalOobDataPromise(::ohos::bluetooth::connection::BluetoothTr
 ::taihe::string GetVirtualAddressByHash(::ohos::bluetooth::connection::HashAlgorithmType algorithmType,
     ::taihe::string_view hashValue)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::string{});
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_INVALID_STATE,
                                            BT_ERR_PARAM_NOT_COMPLIANT, BT_ERR_UNPAIRED_DEVICE, BT_ERR_INTERNAL_ERROR };
@@ -1044,6 +1100,7 @@ uintptr_t GenerateLocalOobDataPromise(::ohos::bluetooth::connection::BluetoothTr
 
 ::taihe::string GetBleMacByBrMac(::taihe::string_view brMacValue)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::string{});
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED,
                                            BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT, BT_ERR_INVALID_STATE,
@@ -1061,6 +1118,7 @@ void PairDeviceOutOfBandSync(::ohos::bluetooth::connection::BluetoothTransport t
     ::ohos::bluetooth::connection::OobDataNullValue const& p192Data,
     ::ohos::bluetooth::connection::OobDataNullValue const& p256Data)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_INVALID_STATE,
                                            BT_ERR_INTERNAL_ERROR };
@@ -1090,6 +1148,7 @@ void PairDeviceOutOfBandSync(::ohos::bluetooth::connection::BluetoothTransport t
 
 ::taihe::string GetCarKeyDfxData()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::string{});
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_INVALID_STATE,
                                            BT_ERR_INTERNAL_ERROR };
@@ -1103,6 +1162,7 @@ void PairDeviceOutOfBandSync(::ohos::bluetooth::connection::BluetoothTransport t
 
 ::ohos::bluetooth::connection::BluetoothTransport GetRemoteDeviceTransport(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::ohos::bluetooth::connection::BluetoothTransport::from_value(0));
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -1122,6 +1182,7 @@ void PairDeviceOutOfBandSync(::ohos::bluetooth::connection::BluetoothTransport t
 
 void SetCarKeyDfxData(::taihe::string_view deviceId, ::ohos::bluetooth::connection::CarKeyActionType action)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_INVALID_STATE,
                                            BT_ERR_INTERNAL_ERROR };
@@ -1139,6 +1200,7 @@ void SetCarKeyDfxData(::taihe::string_view deviceId, ::ohos::bluetooth::connecti
 void OnAclStateChange(
     ::taihe::callback_view<void(::ohos::bluetooth::connection::AclStateResult const& data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "connection.OnAclStateChange", {});
     g_remoteDeviceObserver->aclStateChangeEventModule_.RegisterEvent(callback);
 }
@@ -1147,12 +1209,14 @@ void OffAclStateChange(
     ::taihe::optional_view<::taihe::callback<
         void(::ohos::bluetooth::connection::AclStateResult const& data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "connection.OffAclStateChange", {});
     g_remoteDeviceObserver->aclStateChangeEventModule_.DeregisterEvent(callback);
 }
 
 void OnScanModeChange(::taihe::callback_view<void(::ohos::bluetooth::connection::ScanMode data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "connection.OnScanModeChange", {});
     g_connectionObserver->scanModeChangeEventModule_.RegisterEvent(callback);
 }
@@ -1160,6 +1224,7 @@ void OnScanModeChange(::taihe::callback_view<void(::ohos::bluetooth::connection:
 void OffScanModeChange(
     ::taihe::optional_view<::taihe::callback<void(::ohos::bluetooth::connection::ScanMode data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "connection.OffScanModeChange", {});
     g_connectionObserver->scanModeChangeEventModule_.DeregisterEvent(callback);
 }

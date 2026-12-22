@@ -116,6 +116,7 @@ bool ParseScanParameters(napi_env env, napi_value arg, ScanOptions &info)
 
 napi_value SysStartBLEScan(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     size_t argc = ARGS_SIZE_ONE;
     napi_value argv[] = {nullptr};
     NAPI_CALL(env, napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr));
@@ -176,6 +177,7 @@ void SysStopBLEScanComplete(napi_env env, napi_status status, void *data)
 
 napi_value SysStopBLEScan(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     size_t argc = ARGS_SIZE_ONE;
     napi_value argv[] = {nullptr};
     NAPI_CALL(env, napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr));
@@ -238,6 +240,7 @@ bool ParseDeviceFoundParameters(napi_env env, napi_value arg)
 
 napi_value SysSubscribeBLEFound(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     size_t argc = ARGS_SIZE_ONE;
     napi_value argv[] = {nullptr};
     NAPI_CALL(env, napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr));
@@ -258,6 +261,7 @@ napi_value SysSubscribeBLEFound(napi_env env, napi_callback_info info)
 
 napi_value SysUnsubscribeBLEFound(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     UnregisterSysBLEObserver(env, REGISTER_SYS_BLE_FIND_DEVICE_TYPE);
     return NapiGetNull(env);
 }
@@ -302,6 +306,7 @@ static napi_status NapiBluetoothBleOnOffExecute(napi_env env, napi_callback_info
 
 static napi_value On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     auto bleCentralManagerFunc = [](napi_env env, napi_callback_info info) {
         return NapiBluetoothBleCentralManagerCallback::GetInstance().eventSubscribe_.Register(env, info);
     };
@@ -316,6 +321,7 @@ static napi_value On(napi_env env, napi_callback_info info)
 
 static napi_value Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     auto bleCentralManagerFunc = [](napi_env env, napi_callback_info info) {
         return NapiBluetoothBleCentralManagerCallback::GetInstance().eventSubscribe_.Deregister(env, info);
     };
@@ -865,6 +871,7 @@ napi_status CheckBleScanParams(napi_env env, napi_callback_info info, std::vecto
 
 napi_value StartBLEScan(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -888,6 +895,7 @@ napi_value StartBLEScan(napi_env env, napi_callback_info info)
 
 napi_value StopBLEScan(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     NapiHaEventUtils haUtils(env, "ble.StopBLEScan");
     auto status = CheckEmptyParam(env, info);
@@ -1096,6 +1104,7 @@ napi_status CheckAdvertisingData(napi_env env, napi_callback_info info, BleAdver
 
 napi_value StartAdvertising(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED,
@@ -1181,6 +1190,7 @@ napi_status CheckAdvertisingEnableParams(napi_env env, napi_callback_info info,
 
 napi_value EnableAdvertising(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env, "ble.EnableAdvertising");
     uint32_t advHandle = 0xFF;
@@ -1239,6 +1249,7 @@ napi_status CheckAdvertisingDisableParams(napi_env env, napi_callback_info info,
 
 napi_value DisableAdvertising(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env, "ble.DisableAdvertising");
     uint32_t advHandle = 0xFF;
@@ -1319,6 +1330,7 @@ napi_value ProcessStopAdvertisingAsyncWork(napi_env env, napi_callback_info info
 
 napi_value StopAdvertising(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env, "ble.StopAdvertising");
     size_t argc = ARGS_SIZE_TWO;
@@ -1406,6 +1418,7 @@ int32_t GetConnectedDevicesWithoutParam(napi_env env, napi_value &result)
 
 napi_value GetConnectedBLEDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetConnectedBLEDevices", validErrCodes);
     HILOGD("enter");

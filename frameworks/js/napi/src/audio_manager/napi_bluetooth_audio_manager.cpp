@@ -52,6 +52,7 @@ void NapiBluetoothAudioManager::DefineSystemWearDetectionInterface(napi_env env,
 
 napi_value NapiBluetoothAudioManager::EnableWearDetection(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -70,6 +71,7 @@ napi_value NapiBluetoothAudioManager::EnableWearDetection(napi_env env, napi_cal
 
 napi_value NapiBluetoothAudioManager::DisableWearDetection(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -88,6 +90,7 @@ napi_value NapiBluetoothAudioManager::DisableWearDetection(napi_env env, napi_ca
 
 napi_value NapiBluetoothAudioManager::IsWearDetectionEnabled(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -110,6 +113,7 @@ napi_value NapiBluetoothAudioManager::IsWearDetectionEnabled(napi_env env, napi_
 
 napi_value NapiBluetoothAudioManager::IsWearDetectionSupported(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);

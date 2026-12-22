@@ -73,6 +73,7 @@ napi_value NapiPbapClient::DefineCreateProfile(napi_env env, napi_value exports)
 
 napi_value NapiPbapClient::CreatePbapClientProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value napiProfile;
     napi_value constructor = nullptr;
     napi_get_reference_value(env, g_pbapPceConsRef_, &constructor);
@@ -92,6 +93,7 @@ napi_value NapiPbapClient::PbapClientConstructor(napi_env env, napi_callback_inf
 
 napi_value NapiPbapClient::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -101,6 +103,7 @@ napi_value NapiPbapClient::On(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapClient::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -110,6 +113,7 @@ napi_value NapiPbapClient::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapClient::OnSyncStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_PBAP_PCE_SYNC_STATE_CHANGE);
@@ -120,6 +124,7 @@ napi_value NapiPbapClient::OnSyncStateChange(napi_env env, napi_callback_info in
 
 napi_value NapiPbapClient::OffSyncStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_PBAP_PCE_SYNC_STATE_CHANGE);
@@ -130,6 +135,7 @@ napi_value NapiPbapClient::OffSyncStateChange(napi_env env, napi_callback_info i
 
 napi_value NapiPbapClient::OnConnectionStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_PBAP_PCE_CONNECTION_STATE_CHANGE);
@@ -140,6 +146,7 @@ napi_value NapiPbapClient::OnConnectionStateChange(napi_env env, napi_callback_i
 
 napi_value NapiPbapClient::OffConnectionStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_PBAP_PCE_CONNECTION_STATE_CHANGE);
@@ -150,6 +157,7 @@ napi_value NapiPbapClient::OffConnectionStateChange(napi_env env, napi_callback_
 
 napi_value NapiPbapClient::GetConnectedDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
     napi_status checkRet = CheckEmptyParam(env, info);
@@ -173,6 +181,7 @@ napi_value NapiPbapClient::GetConnectedDevices(napi_env env, napi_callback_info 
 
 napi_value NapiPbapClient::GetConnectionState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);
@@ -192,6 +201,7 @@ napi_value NapiPbapClient::GetConnectionState(napi_env env, napi_callback_info i
 
 napi_value NapiPbapClient::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);
@@ -206,6 +216,7 @@ napi_value NapiPbapClient::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapClient::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);
@@ -220,6 +231,7 @@ napi_value NapiPbapClient::Disconnect(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapClient::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     int32_t strategy = 0;
     auto status = CheckSetConnectStrategyParam(env, info, remoteAddr, strategy);
@@ -240,6 +252,7 @@ napi_value NapiPbapClient::SetConnectionStrategy(napi_env env, napi_callback_inf
 
 napi_value NapiPbapClient::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -261,6 +274,7 @@ napi_value NapiPbapClient::GetConnectionStrategy(napi_env env, napi_callback_inf
 
 napi_value NapiPbapClient::GetSyncState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);

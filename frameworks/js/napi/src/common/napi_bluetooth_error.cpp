@@ -42,6 +42,7 @@ static std::map<int32_t, std::string> napiErrMsgMap {
         "Access denied due to user access control policy." },
     { BtErrCode::BT_ERR_INVALID_PARAM, "Invalid parameter." },
     { BtErrCode::BT_ERR_API_NOT_SUPPORT, "Capability is not supported." },
+    { BtErrCode::BT_ERR_EMULATOR, "The capability is not supported on the emulator at this time." },
     { BtErrCode::BT_ERR_GATT_READ_NOT_PERMITTED, "Gatt read forbiden." },
     { BtErrCode::BT_ERR_GATT_WRITE_NOT_PERMITTED, "Gatt write forbiden." },
     { BtErrCode::BT_ERR_GATT_MAX_SERVER, "Max gatt server." },

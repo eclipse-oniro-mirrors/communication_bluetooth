@@ -28,6 +28,7 @@ enum BtErrCode {
     BT_ERR_ACCESS_DENIED = 204,
     BT_ERR_INVALID_PARAM = 401,
     BT_ERR_API_NOT_SUPPORT = 801,
+    BT_ERR_EMULATOR = 804,
 
     // Customized error codes
     BT_NO_ERROR = 0,

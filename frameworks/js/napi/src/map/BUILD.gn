@@ -51,6 +51,10 @@ ohos_shared_library("map") {
     "BT_MODULE_NAME = \"bluetooth.map\"",
   ]
 
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
+
   sanitize = {
     cfi = true  # Enable/disable control flow integrity detection
     boundary_sanitize = true  # Enable boundary san detection
