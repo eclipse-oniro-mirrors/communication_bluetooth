@@ -61,14 +61,14 @@ static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs
         [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
 }
 
-// 从音频播放流信息中筛选出正在本耳机（指定 mac 的 A2DP 设备）上的应用 uid
+// 从音频播放流信息中筛选出输出到本耳机（指定 mac 的分流 A2DP 设备）的应用 uid
 static std::vector<int32_t> CollectUidsOnBtDevice(
     const std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> &rendererInfos,
     const std::string &macAddress)
 {
     std::vector<int32_t> uidList;
     for (const auto &info : rendererInfos) {
-        // 只收集输出到本耳机分流 A2DP 设备、处于播放/暂停状态的流
+        // 只收集输出到本耳机分流 A2DP 设备的流
         if (info != nullptr &&
             info->outputDeviceInfo.deviceType_ == AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP &&
             info->outputDeviceInfo.isSplitDevice_ &&
@@ -817,7 +817,7 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
     activeAddress_ = rawAddr.GetAddress();
 }
 
-// 按本耳机上播放的应用 uid 下发按键对应的控制命令；返回false：退化到原有流程
+// 按本耳机上的应用 uid 下发按键对应的控制命令；返回 false：退化到原有流程
 bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std::string &macAddress)
 {
     if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
@@ -908,7 +908,7 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
         HILOGW("don't deal key %{public}x.", key);
         return;
     }
-    // 优先判断分流场景：按本耳机上播放的uid下发控制命令，uid为空或接口异常时退化到原有流程
+    // 优先按本耳机上的应用 uid 下发控制命令，uid 为空或接口异常时退化到原有流程
     if (TrySendKeyEventByUid(key, activeAddress_)) {
         HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
         return;
@@ -1739,7 +1739,7 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
         HILOGW("don't deal key %{public}x.", key);
         return;
     }
-    // 优先按本耳机上播放的应用 uid 下发控制命令，uid 为空或接口异常时退化到系统按键事件
+    // 优先按本耳机上的应用 uid 下发控制命令，uid 为空或接口异常时退化到系统按键事件
     if (TrySendKeyEventByUid(key, activeAddress_)) {
         HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
         return;

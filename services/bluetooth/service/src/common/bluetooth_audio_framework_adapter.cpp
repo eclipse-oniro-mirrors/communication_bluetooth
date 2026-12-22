@@ -28,7 +28,6 @@
 #include "interface_profile_a2dp_src.h"
 #include "log.h"
 #include <algorithm>
-#include <cctype>
 #include <memory>
 #include <vector>
 #include "hfp_ag_defines.h"
@@ -50,13 +49,6 @@ namespace bluetooth {
 const char *const EMPTY_ADDRESS = "00:00:00:00:00:00";
 const char *const NULL_ADDRESS = "";
 const int32_t RENDERER_MAX_COUNT = 1000;
-static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
-{
-    return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(),
-        [](unsigned char left, unsigned char right) {
-            return std::tolower(left) == std::tolower(right);
-        });
-}
 
 std::atomic<bool> BluetoothAudioFrameworkAdapter::BluetoothAdaptiveSpatialRenderingEnabledChangeListener::
     adaptiveSwitchStatus_ = false;
@@ -920,7 +912,6 @@ bool BluetoothAudioFrameworkAdapter::IsMusicActive(StreamType streamType)
     return false;
 #endif
 }
-
 
 int32_t BluetoothAudioFrameworkAdapter::BtSetDeviceAbsVolumeSupported(
     std::string macAddr, bool supported, int32_t volume)
