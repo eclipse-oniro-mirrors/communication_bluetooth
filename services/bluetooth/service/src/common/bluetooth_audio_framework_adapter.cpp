@@ -921,67 +921,6 @@ bool BluetoothAudioFrameworkAdapter::IsMusicActive(StreamType streamType)
 #endif
 }
 
-#ifdef AUDIO_FRAMEWORK
-// 判断流的使用类型是否属于媒体类（音乐/媒体/视频/有声书/导航）
-static bool IsSupportedMediaUsage(AudioStandard::StreamUsage usage)
-{
-    return usage == AudioStandard::StreamUsage::STREAM_USAGE_MUSIC ||
-        usage == AudioStandard::StreamUsage::STREAM_USAGE_MEDIA ||
-        usage == AudioStandard::StreamUsage::STREAM_USAGE_MOVIE ||
-        usage == AudioStandard::StreamUsage::STREAM_USAGE_AUDIOBOOK ||
-        usage == AudioStandard::StreamUsage::STREAM_USAGE_NAVIGATION;
-}
-#endif
-
-// 本耳机上是否存在处于暂停状态的媒体类分流流
-bool BluetoothAudioFrameworkAdapter::IsPausedSplitMediaOnDevice(const std::string &addr)
-{
-    HITRACE_METER(BT_TRACE_TAG);
-#ifdef AUDIO_FRAMEWORK
-    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
-    int32_t ret = AudioStandard::AudioStreamManager::GetInstance()->GetCurrentRendererChangeInfos(rendererInfos);
-    if (ret != 0) {
-        HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
-        return false;
-    }
-    for (const auto &info : rendererInfos) {
-        if (info != nullptr &&
-            info->outputDeviceInfo.deviceType_ == AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP &&
-            info->outputDeviceInfo.isSplitDevice_ &&
-            IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, addr) &&
-            info->rendererState == AudioStandard::RendererState::RENDERER_PAUSED &&
-            IsSupportedMediaUsage(info->rendererInfo.streamUsage)) {
-            return true;
-        }
-    }
-#endif
-    return false;
-}
-
-// 本耳机上是否存在活跃（播放或暂停）的分流流
-bool BluetoothAudioFrameworkAdapter::IsActiveSplitMediaOnDevice(const std::string &addr)
-{
-    HITRACE_METER(BT_TRACE_TAG);
-#ifdef AUDIO_FRAMEWORK
-    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
-    int32_t ret = AudioStandard::AudioStreamManager::GetInstance()->GetCurrentRendererChangeInfos(rendererInfos);
-    if (ret != 0) {
-        HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
-        return false;
-    }
-    for (const auto &info : rendererInfos) {
-        if (info != nullptr &&
-            info->outputDeviceInfo.deviceType_ == AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP &&
-            info->outputDeviceInfo.isSplitDevice_ &&
-            IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, addr) &&
-            (info->rendererState == AudioStandard::RendererState::RENDERER_RUNNING ||
-            info->rendererState == AudioStandard::RendererState::RENDERER_PAUSED)) {
-            return true;
-        }
-    }
-#endif
-    return false;
-}
 
 int32_t BluetoothAudioFrameworkAdapter::BtSetDeviceAbsVolumeSupported(
     std::string macAddr, bool supported, int32_t volume)

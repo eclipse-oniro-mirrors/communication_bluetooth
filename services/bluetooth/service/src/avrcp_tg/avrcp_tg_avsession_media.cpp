@@ -61,7 +61,7 @@ static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs
         [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
 }
 
-// 从音频播放流信息中筛选出正在本耳机（指定 mac 的 A2DP 设备）上播放/暂停的应用 uid
+// 从音频播放流信息中筛选出正在本耳机（指定 mac 的 A2DP 设备）上的应用 uid
 static std::vector<int32_t> CollectUidsOnBtDevice(
     const std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> &rendererInfos,
     const std::string &macAddress)
@@ -69,13 +69,10 @@ static std::vector<int32_t> CollectUidsOnBtDevice(
     std::vector<int32_t> uidList;
     for (const auto &info : rendererInfos) {
         // 只收集输出到本耳机分流 A2DP 设备、处于播放/暂停状态的流
-        bool isTargetRenderer = info != nullptr &&
+        if (info != nullptr &&
             info->outputDeviceInfo.deviceType_ == AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP &&
             info->outputDeviceInfo.isSplitDevice_ &&
-            IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress) &&
-            (info->rendererState == AudioStandard::RendererState::RENDERER_RUNNING ||
-            info->rendererState == AudioStandard::RendererState::RENDERER_PAUSED);
-        if (isTargetRenderer) {
+            IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress)) {
             uidList.push_back(info->clientUID);
         }
     }
@@ -835,7 +832,7 @@ bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std:
         HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
         return false;
     }
-    // 只保留正在本耳机上播放/暂停的应用 uid
+    // 只保留本耳机的应用 uid
     std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, macAddress);
     if (uidList.empty()) {
         HILOGI("no rendering uid on device %{public}s, fallback to common path", GET_ENCRYPT_STR_ADDR(macAddress));

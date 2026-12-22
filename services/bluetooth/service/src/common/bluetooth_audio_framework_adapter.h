@@ -459,8 +459,6 @@ public:
     int32_t SetMusicMuteWhenA2dpRelease();
     int32_t SetMusicUnmute();
     static bool IsMusicActive(StreamType streamType);
-    static bool IsPausedSplitMediaOnDevice(const std::string &addr);
-    static bool IsActiveSplitMediaOnDevice(const std::string &addr);
     static int32_t BtSetDeviceAbsVolumeSupported(std::string macAddr, bool supported, int32_t volume = VOLUME_MIN);
     static int32_t BtSetA2dpDeviceVolume(std::string macAddr, int32_t storedVolume, bool supported);
     static BtDeviceType BtGetActiveOutputDevice();

@@ -444,7 +444,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToS
 
 /**
  * @tc.name: AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001
- * @tc.desc: only collect uids of running/paused renderers on split devices
+ * @tc.desc: collect uids of renderers on split devices outputting to the specified bluetooth device
  * @tc.type: FUNC
  */
 HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001, TestSize.Level1)
@@ -476,7 +476,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
     std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
     EXPECT_EQ(uidList.size(), 3u);
 
-    // RUNNING 与 PAUSED 均纳入，其它状态（如 PREPARED）不纳入
+    // 播放状态不再过滤，PAUSED、PREPARED、RUNNING 均纳入
     rendererInfos = {
         buildRendererChangeInfo(2001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
             AudioStandard::RendererState::RENDERER_PAUSED),
@@ -486,7 +486,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
             AudioStandard::RendererState::RENDERER_RUNNING),
     };
     uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
-    EXPECT_EQ(uidList.size(), 2u);
+    EXPECT_EQ(uidList.size(), 3u);
 
     // 非分流设备不收集 uid，仅分流设备参与
     rendererInfos = {
