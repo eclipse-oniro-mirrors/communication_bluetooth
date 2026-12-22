@@ -117,8 +117,6 @@ napi_value NapiAccess::DisableBluetooth(napi_env env, napi_callback_info info)
 
 napi_value NapiAccess::GetState(napi_env env, napi_callback_info info)
 {
-    std::vector<int32_t> validErrCodes = {};
-    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetState", validErrCodes);
     HILOGD("enter");
     int32_t state = static_cast<int>(BluetoothHost::GetDefaultHost().GetBluetoothState());
     napi_value result = nullptr;
