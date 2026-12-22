@@ -14,15 +14,18 @@
  */
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <chrono>
 #include <future>
 #include <memory>
 
 #include "btgatt_interface_inner.h"
 #include "btgatt_server_interface_mock.h"
 #include "gatt_server_service.h"
+#include "bluetooth_errorcode.h"
 #include "bluetooth_gatt_interface.h"
 #include "gatt_server_callback_mock.h"
 #include "bluetooth_log.h"
+#include "bluetooth_state_manager.h"
 #include "profile_service_manager.h"
 #include "service_util.h"
 #include "bluetooth_host.h"
@@ -31,6 +34,8 @@
 #include "gatt_data.h"
 #include "thread_util.h"
 #include "btif_gatt.h"
+
+constexpr auto WAIT_1S = std::chrono::seconds(1);
 
 using namespace testing;
 using namespace testing::ext;
@@ -69,6 +74,16 @@ const int DUMMY_CONN_ID = 0xEE;
 const int DUMMY_TRANS_ID = 0x04;
 static Bluetooth::BluetoothHost *host_;
 constexpr int TIME = 2;
+// Upper bound for draining the GATT thread in tests; the barrier normally returns in a few ms.
+constexpr auto GATT_THREAD_WAIT = std::chrono::seconds(2);
+
+static void WaitGattThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInGattThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(GATT_THREAD_WAIT), std::future_status::ready);
+}
 
 class GattServerServiceTest : public testing::Test {
 public:
@@ -109,7 +124,7 @@ void GattServerServiceTest::SetUpTestSuite(void)
 
 void GattServerServiceTest::TearDownTestSuite(void)
 {
-    sleep(TIME);
+    WaitGattThreadIdle();
     host_ = nullptr;
 }
 
@@ -128,8 +143,8 @@ void GattServerServiceTest::SetUp()
         &gBtgattServerInterfaceMock);
 
     gattService_->Enable();
-    // Wait for started
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // Enable is dispatched to the GATT thread asynchronously.
+    WaitGattThreadIdle();
     ASSERT_NE(g_btgattCallbacks, nullptr);
 
     // Register application, appId is 1.
@@ -143,6 +158,7 @@ void GattServerServiceTest::SetUp()
         }));
     callback_ = std::make_shared<GattServerCallbackMock>();
     appId_ = gattService_->RegisterApplication(callback_);
+    ASSERT_GE(appId_, 0);
     EXPECT_NE(gattService_, nullptr);
 }
 
@@ -150,15 +166,21 @@ void GattServerServiceTest::TearDown()
 {
     EXPECT_CALL(gBtgattServerInterfaceMock, UnregisterServer(_))
         .WillRepeatedly(Return(BT_STATUS_SUCCESS));
+    if (gattService_ != nullptr) {
+        if (appId_ >= 0) {
+            gattService_->DeregisterApplication(appId_);
+        }
+        gattService_->Disable();
+    }
+    // Disable is dispatched to the GATT thread asynchronously; drain it before the next case.
+    WaitGattThreadIdle();
     UnRegisterGattServerInterfaceMock();
 
-    // delete GattServerService
-    delete gattService_;
+    // The service instance is owned by ProfileServiceManager; deleting it here would
+    // leave a dangling pointer in the singleton and crash during process teardown.
     gattService_ = nullptr;
     appId_ = -1;
     callback_ = nullptr;
-    uint8_t sleepTimeMs = 30;
-    std::this_thread::sleep_for(std::chrono::milliseconds(sleepTimeMs));
 }
 
 /**
@@ -170,7 +192,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_001, TestSize.Level1
 {
     g_btgattCallbacks->server->connection_cb(DUMMY_CONN_ID, appId_, 1, STACK::RawAddress(DUMMY_ADDRESS), 0);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    WaitGattThreadIdle();
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
 /**
@@ -180,14 +202,21 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_001, TestSize.Level1
  */
 HWTEST_F(GattServerServiceTest, upstream_to_server_callback_002, TestSize.Level1)
 {
+    std::promise<void> addServicePromise;
+    auto addServiceFuture = addServicePromise.get_future();
     EXPECT_CALL(*callback_, OnAddService(_, _))
-        .Times(1);
+        .Times(1)
+        .WillOnce(Invoke([&addServicePromise](int, const Service &) {
+            addServicePromise.set_value();
+        }));
     EXPECT_CALL(*callback_, OnServiceChanged(_))
         .Times(0);
 
     g_btgattCallbacks->server->service_added_cb(0, appId_, std::vector<btgatt_db_element_t>{});
-    // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // Wait for the GATT-thread callback instead of assuming a fixed delay.
+    ASSERT_EQ(addServiceFuture.wait_for(WAIT_1S), std::future_status::ready);
+    // Give a possible OnServiceChanged notification time to be observed.
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -202,8 +231,8 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_003, TestSize.Level1
         .Times(0);
 
     g_btgattCallbacks->server->service_deleted_cb(0, appId_, DUMMY_HANDLE);
-    // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // ServiceDeletedCallback is dispatched to the GATT thread asynchronously.
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -217,7 +246,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_004, TestSize.Level1
     g_btgattCallbacks->server->request_read_characteristic_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
         STACK::RawAddress(DUMMY_ADDRESS), DUMMY_HANDLE, 0, false);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -231,7 +260,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_005, TestSize.Level1
     g_btgattCallbacks->server->request_read_descriptor_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
         STACK::RawAddress(DUMMY_ADDRESS), DUMMY_HANDLE, 0, false);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -247,7 +276,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_006, TestSize.Level1
     g_btgattCallbacks->server->request_write_characteristic_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
         STACK::RawAddress(DUMMY_ADDRESS), DUMMY_HANDLE, 0, false, false, std::vector<uint8_t>{});
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -263,7 +292,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_007, TestSize.Level1
     g_btgattCallbacks->server->request_write_descriptor_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
         STACK::RawAddress(DUMMY_ADDRESS), DUMMY_HANDLE, 0, false, false, std::vector<uint8_t>{});
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -278,7 +307,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_008, TestSize.Level1
     int mtu = 100;
     g_btgattCallbacks->server->mtu_changed_cb(DUMMY_CONN_ID, mtu);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
     HILOGI("upstream_to_server_callback_008 end");
@@ -295,7 +324,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_009, TestSize.Level1
     int timeout = 100;
     g_btgattCallbacks->server->conn_updated_cb(DUMMY_CONN_ID, interval, latency, timeout, 0);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -313,7 +342,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_010, TestSize.Level1
     g_btgattCallbacks->server->service_deleted_cb(0, appId_, 1);
     g_btgattCallbacks->server->service_stopped_cb(0, appId_, 1);
     g_btgattCallbacks->server->connection_cb(DUMMY_CONN_ID, appId_, 1, STACK::RawAddress(DUMMY_ADDRESS), 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    WaitGattThreadIdle();
     g_btgattCallbacks->server->request_read_characteristic_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
         STACK::RawAddress(DUMMY_ADDRESS), DUMMY_HANDLE, 0, false);
     g_btgattCallbacks->server->request_read_descriptor_cb(DUMMY_CONN_ID, DUMMY_TRANS_ID,
@@ -330,7 +359,7 @@ HWTEST_F(GattServerServiceTest, upstream_to_server_callback_010, TestSize.Level1
     g_btgattCallbacks->server->congestion_cb(1, false);
     g_btgattCallbacks->server->phy_updated_cb(1, 1, 1, 1);
     // Wait for callback executed.
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    WaitGattThreadIdle();
 
     EXPECT_NE(g_btgattCallbacks->server, nullptr);
 }
@@ -392,7 +421,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_RegisterApplication_001, Tes
 {
     HILOGI("gatt_server_service_RegisterApplication_001 start");
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->RegisterApplication(callback_);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_RegisterApplication_001 end");
@@ -437,7 +466,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_DeregisterApplication_001, TestSize.
     HILOGI("gatt_server_DeregisterApplication_001 start");
     int tempAppId = 1;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->DeregisterApplication(tempAppId);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_DeregisterApplication_001 end ret:%d", ret);
@@ -510,7 +539,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_AddService_001, TestSize.Lev
     int tempAppId = 1;
     Service service;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->AddService(tempAppId, service);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_AddService_001 end ret:%d", ret);
@@ -561,7 +590,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_RemoveService_001, TestSize.
     int tempAppId = 1;
     Service service;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->RemoveService(tempAppId, service);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_RemoveService_001 end ret:%d", ret);
@@ -634,7 +663,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_ClearServices_001, TestSize.
     HILOGI("gatt_server_service_ClearServices_001 start");
     int tempAppId = 1;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->ClearServices(tempAppId);
     EXPECT_EQ(ret, 2900001);
     HILOGI("gatt_server_service_ClearServices_001 end ret:%d", ret);
@@ -710,7 +739,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_Connect_001, TestSize.Level1
     HILOGI("gatt_server_service_Connect_001 start");
     GattDevice gattDevice;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->Connect(0, gattDevice, true);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_Connect_001 end ret:%d", ret);
@@ -740,7 +769,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_CancelConnection_001, TestSi
     HILOGI("gatt_server_service_CancelConnection_001 start");
     GattDevice gattDevice;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->CancelConnection(0, gattDevice);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_CancelConnection_001 end ret:%d", ret);
@@ -793,7 +822,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_RespondCharacteristicRead_00
     GattDevice gattDevice;
     Characteristic character;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->RespondCharacteristicRead(gattDevice, character, 1);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_RespondCharacteristicRead_001 end ret:%d", ret);
@@ -829,7 +858,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_RespondDescriptorRead_001, T
     GattDevice gattDevice;
     Descriptor descriptor;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->RespondDescriptorRead(gattDevice, descriptor, 1);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_RespondDescriptorRead_001 end ret:%d", ret);
@@ -865,7 +894,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_RespondCharacteristicWrite_0
     GattDevice gattDevice;
     Characteristic character;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->RespondCharacteristicWrite(gattDevice, character, 1);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_RespondCharacteristicWrite_001 end ret:%d", ret);
@@ -901,7 +930,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_RespondDescriptorWrite_001, TestSize
     GattDevice gattDevice;
     Descriptor descriptor;
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->RespondDescriptorWrite(gattDevice, descriptor, 1);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_RespondDescriptorWrite_001 end ret:%d", ret);
@@ -937,7 +966,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_NotifyClient_001, TestSize.L
     auto gattDevice = GattDevice();
     auto character = Characteristic();
     gattService_->Disable();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->NotifyClient(gattDevice, character, false);
     EXPECT_EQ(ret, GattStatus::REQUEST_NOT_SUPPORT);
     HILOGI("gatt_server_service_NotifyClient_001 end ret:%d", ret);
@@ -953,7 +982,7 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_NotifyClient_002, TestSize.L
     HILOGI("gatt_server_service_NotifyClient_002 start");
     auto gattDevice = GattDevice();
     auto character = Characteristic();
-    std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+    WaitGattThreadIdle();
     int ret = gattService_->NotifyClient(gattDevice, character, true);
     EXPECT_EQ(ret, GattStatus::GATT_SUCCESS);
     HILOGI("gatt_server_service_NotifyClient_002 end ret:%d", ret);
@@ -970,5 +999,126 @@ HWTEST_F(GattServerServiceTest, gatt_server_service_GetConnectedState001, TestSi
     EXPECT_EQ(gattService_->GetConnectedState(deviceId), 3);
     HILOGI("gatt_server_service_GetConnectedState001 end");
 }
+
+constexpr auto WAIT_2S = std::chrono::seconds(2);
+
+// Wait until the GATT thread has processed all tasks queued so far.
+static void WaitGattThreadIdleCov()
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInGattThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(WAIT_2S), std::future_status::ready);
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyInvalidAddr_001
+ * @tc.desc: Verify SetPhy rejects an invalid device address.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyInvalidAddr_001, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyInvalidAddr_001 start");
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    RawAddress invalidAddr("");
+    int ret = gattService_->SetPhy(appId_, invalidAddr, phy1M, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INTERNAL_ERROR);
+    HILOGI("gatt_server_service_SetPhyInvalidAddr_001 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyNotConnected_002
+ * @tc.desc: Verify SetPhy and ReadPhy reject a device that is not connected.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyNotConnected_002, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyNotConnected_002 start");
+    const std::string deviceId = "33:44:55:66:77:88";
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    RawAddress deviceAddr(deviceId);
+    int ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
+    ret = gattService_->ReadPhy(appId_, deviceAddr);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED);
+    HILOGI("gatt_server_service_SetPhyNotConnected_002 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyInvalidParam_003
+ * @tc.desc: Verify SetPhy rejects out-of-range phy options and tx/rx phy values for a connected device.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyInvalidParam_003, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyInvalidParam_003 start");
+    const std::string deviceId = "11:22:33:44:55:66";
+    const std::string otherDeviceId = "22:33:44:55:66:77";
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    const int32_t invalidPhy = 99;
+    const int32_t invalidOption = static_cast<int32_t>(BLE_PHY_CODED_S8) + 1;
+    RawAddress deviceAddr(deviceId);
+    RawAddress otherAddr(otherDeviceId);
+    BluetoothStateManager::GetInstance()->AddClientDeviceList(deviceId);
+    EXPECT_EQ(gattService_->GetConnectedState(deviceAddr), static_cast<int>(BTConnectState::CONNECTED));
+    EXPECT_EQ(gattService_->GetConnectedState(otherAddr), static_cast<int>(BTConnectState::DISCONNECTED));
+    int ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, invalidOption);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, -1);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, 0, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, invalidPhy, phy1M, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, 0, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, invalidPhy, 0);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INVALID_PARAM);
+    BluetoothStateManager::GetInstance()->RemoveClientDeviceList(deviceId);
+    HILOGI("gatt_server_service_SetPhyInvalidParam_003 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_SetPhyAndReadPhy_004
+ * @tc.desc: Verify SetPhy and ReadPhy succeed for a valid application and connected device.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_SetPhyAndReadPhy_004, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_SetPhyAndReadPhy_004 start");
+    const std::string deviceId = "11:22:33:44:55:66";
+    const int32_t phy1M = static_cast<int32_t>(BLE_PHY_1M);
+    RawAddress deviceAddr(deviceId);
+    BluetoothStateManager::GetInstance()->AddClientDeviceList(deviceId);
+    // ReadPhy reaches the application thread body; the application has no matching connection yet.
+    int ret = gattService_->ReadPhy(appId_, deviceAddr);
+    EXPECT_EQ(ret, GattStatus::GATT_SUCCESS);
+    WaitGattThreadIdleCov();
+
+    g_btgattCallbacks->server->connection_cb(DUMMY_CONN_ID, appId_, 1, STACK::RawAddress(DUMMY_ADDRESS), 0);
+    WaitGattThreadIdleCov();
+    EXPECT_CALL(gBtgattServerInterfaceMock, SetPreferredPhy(_, _, _, _))
+        .WillOnce(Return(BT_STATUS_SUCCESS));
+    ret = gattService_->SetPhy(appId_, deviceAddr, phy1M, phy1M, 0);
+    EXPECT_EQ(ret, GattStatus::GATT_SUCCESS);
+    WaitGattThreadIdleCov();
+    BluetoothStateManager::GetInstance()->RemoveClientDeviceList(deviceId);
+    HILOGI("gatt_server_service_SetPhyAndReadPhy_004 end");
+}
+
+/**
+ * @tc.name: gatt_server_service_ReadPhyInvalidAddr_005
+ * @tc.desc: Verify ReadPhy rejects an invalid device address.
+ * @tc.type: FUNC
+ */
+HWTEST_F(GattServerServiceTest, gatt_server_service_ReadPhyInvalidAddr_005, TestSize.Level1)
+{
+    HILOGI("gatt_server_service_ReadPhyInvalidAddr_005 start");
+    RawAddress invalidAddr("");
+    int ret = gattService_->ReadPhy(appId_, invalidAddr);
+    EXPECT_EQ(ret, Bluetooth::BT_ERR_INTERNAL_ERROR);
+    HILOGI("gatt_server_service_ReadPhyInvalidAddr_005 end");
+}
+
 }  // namespace bluetooth
 }  // namespace OHOS

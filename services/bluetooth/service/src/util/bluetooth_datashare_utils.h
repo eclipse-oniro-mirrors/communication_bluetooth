@@ -86,7 +86,7 @@ bool BluetoothDataShareQuery(const char *uriStr, const char *keyStr, std::string
 
 /** 
 * 获取主驾屏幕对应的用户空间 ID。
-* 主驾屏幕的 displayId 固定为 0，通过该 displayId 获取前台用户空间 ID；获取失败时返回 INVALID_ID。
+* 主驾屏幕的 userId 固定为 100；未启用 BLUETOOTH_OS_ACCOUNT 时返回 INVALID_ID。
 **/
 int32_t BluetoothGetMainDrivingUserId();
 

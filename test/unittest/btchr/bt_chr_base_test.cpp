@@ -19,6 +19,7 @@
 #include "bluetooth_log.h"
 #include "bt_chr_base.h"
 #include "bt_chr_util.h"
+#include "bt_chr_business_event.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -284,6 +285,67 @@ HWTEST_F(BtChrBaseTest, Test_BtChrUeEventWrite_UnsupportedType_002, TestSize.Lev
     BtChrUeEventWrite("BT_ALL_UNSUPPORTED_EVENT", params);
     EXPECT_NE(GetCurrentTime(), "");
     HILOGI("Test_BtChrUeEventWrite_UnsupportedType_002 end");
+}
+
+/**
+ * @tc.name: Test_BtChrCarUeEventWrite_001
+ * @tc.desc: Verify the BtChrCarUeEventWrite function including a string array parameter.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrBaseTest, Test_BtChrCarUeEventWrite_001, TestSize.Level1)
+{
+    HILOGI("Test_BtChrCarUeEventWrite_001 enter");
+    std::vector<BtChrEventParam> params;
+    params.push_back(BtChrEventParam("SESSION_ID", 1));
+    std::vector<std::string> strArray = {"pkg_aaa", "pkg_bbb"};
+    params.push_back(BtChrEventParam("PKG_ARRAY", strArray));
+    BtChrCarUeEventWrite("BT_2G4_BLE_GATT_AIRTIME", params);
+    EXPECT_NE(GetCurrentTime(), "");
+    HILOGI("Test_BtChrCarUeEventWrite_001 end");
+}
+
+/**
+ * @tc.name: Test_BtChrBusinessWatchConnect_002
+ * @tc.desc: Verify watch connect report filter only accepts the disconnect reason field.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrBaseTest, Test_BtChrBusinessWatchConnect_002, TestSize.Level1)
+{
+    HILOGI("Test_BtChrBusinessWatchConnect_002 enter");
+    std::string peerAddr = "aa:bb:cc:dd:ee:35";
+    EXPECT_TRUE(BtChrFillWatchConnectParam(peerAddr, CHR_BT_WATCH_CONNECT, "DISCONNECTREASON"));
+    EXPECT_FALSE(BtChrFillWatchConnectParam(peerAddr, CHR_BT_WATCH_CONNECT, "PKGNAME"));
+    EXPECT_FALSE(BtChrFillWatchConnectParam(peerAddr, CHR_A2DP_CONNECT_EXCEPTION, "DISCONNECTREASON"));
+    HILOGI("Test_BtChrBusinessWatchConnect_002 end");
+}
+
+/**
+ * @tc.name: Test_BtChrBusinessWatchRemovePair_002
+ * @tc.desc: Verify remove pair report filter only accepts the remove pair result field.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrBaseTest, Test_BtChrBusinessWatchRemovePair_002, TestSize.Level1)
+{
+    HILOGI("Test_BtChrBusinessWatchRemovePair_002 enter");
+    std::string peerAddr = "aa:bb:cc:dd:ee:38";
+    EXPECT_TRUE(BtChrFillWatchRemovePairParam(peerAddr, CHR_BT_WATCH_REMOVE_PAIR, "REMOVEPAIRRESULT"));
+    EXPECT_FALSE(BtChrFillWatchRemovePairParam(peerAddr, CHR_BT_WATCH_REMOVE_PAIR, "PKGNAME"));
+    EXPECT_FALSE(BtChrFillWatchRemovePairParam(peerAddr, CHR_A2DP_CONNECT_EXCEPTION, "REMOVEPAIRRESULT"));
+    HILOGI("Test_BtChrBusinessWatchRemovePair_002 end");
+}
+
+/**
+ * @tc.name: Test_BtChrBusinessA2dpException_001
+ * @tc.desc: Verify a2dp connect exception stores its error code in the business event map.
+ * @tc.type: FUNC
+ */
+HWTEST_F(BtChrBaseTest, Test_BtChrBusinessA2dpException_001, TestSize.Level1)
+{
+    HILOGI("Test_BtChrBusinessA2dpException_001 enter");
+    std::string peerAddr = "aa:bb:cc:dd:ee:39";
+    EXPECT_TRUE(BtChrBusinessEventHandler(CHR_A2DP_CONNECT_EXCEPTION, peerAddr, "ERRCODE", 1));
+    EXPECT_TRUE(BtChrBusinessEventHandler(CHR_A2DP_CONNECT_EXCEPTION, peerAddr, "OTHERFIELD", 1));
+    HILOGI("Test_BtChrBusinessA2dpException_001 end");
 }
 }  // namespace bluetooth
 }  // namespace OHOS

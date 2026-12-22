@@ -119,7 +119,7 @@ napi_value DefineConnectionFunctions(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("getBtConnectionState", GetBtConnectionState),
         DECLARE_NAPI_FUNCTION("pairDevice", PairDevice),
         DECLARE_NAPI_FUNCTION("cancelPairedDevice", CancelPairedDevice),
-        DECLARE_NAPI_FUNCTION("getProfileConnectionState", GetProfileConnectionState),
+        DECLARE_NAPI_FUNCTION("getProfileConnectionState", GetProfileConnectionStateOld),
         DECLARE_NAPI_FUNCTION("getRemoteDeviceName", GetRemoteDeviceName),
         DECLARE_NAPI_FUNCTION("getRemoteDeviceClass", GetRemoteDeviceClass),
         DECLARE_WRITABLE_NAPI_FUNCTION("getLocalName", GetLocalName),
@@ -448,6 +448,8 @@ bool CheckGetRemoteDeviceNameParam(napi_env env, napi_callback_info info, std::s
 
 napi_value GetRemoteDeviceName(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetRemoteDeviceName", validErrCodes);
     HILOGD("start");
     std::string remoteAddr = INVALID_MAC_ADDRESS;
     std::string name = INVALID_NAME;
@@ -517,6 +519,8 @@ napi_value SetCarKeyCardData(napi_env env, napi_callback_info info)
 }
 
 napi_value GetRemoteDeviceClass(napi_env env, napi_callback_info info){
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetRemoteDeviceClass", validErrCodes);
     HILOGD("start");
     std::string remoteAddr = INVALID_MAC_ADDRESS;
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -544,6 +548,8 @@ napi_value GetRemoteDeviceClass(napi_env env, napi_callback_info info){
 
 napi_value GetLocalName(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetLocalName", validErrCodes);
     napi_value result = nullptr;
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
@@ -557,6 +563,8 @@ napi_value GetLocalName(napi_env env, napi_callback_info info)
 
 napi_value GetPairedDevices(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetPairedDevices", validErrCodes);
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     std::vector<BluetoothRemoteDevice> remoteDeviceLists;
@@ -575,9 +583,8 @@ napi_value GetPairedDevices(napi_env env, napi_callback_info info)
     return result;
 }
 
-napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
+static napi_value GetProfileConnectionStateInner(napi_env env, napi_callback_info info)
 {
-    HILOGD("enter");
     int profileId = 0;
     bool checkRet = CheckProfileIdParam(env, info, profileId);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);
@@ -593,21 +600,42 @@ napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
     return ret;
 }
 
+napi_value GetProfileConnectionState(napi_env env, napi_callback_info info)
+{
+    // This entry serves the deprecated alias getProfileConnState (exported in both modules); its
+    // event name is recorded separately as GetProfileConnState to avoid sharing with getProfileConnectionState.
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnState", validErrCodes);
+    HILOGD("enter");
+    return GetProfileConnectionStateInner(env, info);
+}
+
+#ifndef BLUETOOTH_API_SINCE_10
+napi_value GetProfileConnectionStateOld(napi_env env, napi_callback_info info)
+{
+    // Entry of getProfileConnectionState in the old modules (bluetooth/bluetoothmanager), with a separate event name.
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnectionState", validErrCodes);
+    HILOGD("enter");
+    return GetProfileConnectionStateInner(env, info);
+}
+#endif
+
 napi_value GetProfileConnectionStateEx(napi_env env, napi_callback_info info)
 {
+    // Entry of getProfileConnectionState in the new module (connection).
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetProfileConnectionState", validErrCodes);
     HILOGD("enter");
     int profileId = 0;
     size_t argSize = ARGS_SIZE_ONE;
     bool checkRet = CheckProfileIdParamEx(env, info, profileId, argSize);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, checkRet, BT_ERR_INVALID_PARAM);
 
-    napi_value ret = nullptr;
     if (argSize == 0) {
-        ret = GetBtConnectionState(env, info);
-    } else {
-        ret = GetProfileConnectionState(env, info);
+        return GetBtConnectionState(env, info);
     }
-    return ret;
+    return GetProfileConnectionStateInner(env, info);
 }
 
 napi_value SetDevicePairingConfirmation(napi_env env, napi_callback_info info)
@@ -637,6 +665,8 @@ napi_value SetDevicePairingConfirmation(napi_env env, napi_callback_info info)
 
 napi_value SetLocalName(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SetLocalName", validErrCodes);
     HILOGD("enter");
     std::string localName = INVALID_NAME;
     bool checkRet = CheckLocalNameParam(env, info, localName);
@@ -650,6 +680,8 @@ napi_value SetLocalName(napi_env env, napi_callback_info info)
 
 napi_value SetBluetoothScanMode(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SetBluetoothScanMode", validErrCodes);
     HILOGD("enter");
     int32_t mode = 0;
     int32_t duration = 0;
@@ -666,6 +698,8 @@ napi_value SetBluetoothScanMode(napi_env env, napi_callback_info info)
 
 napi_value GetBluetoothScanMode(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetBluetoothScanMode", validErrCodes);
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int32_t scanMode = 0;
@@ -684,7 +718,7 @@ napi_value StartBluetoothDiscovery(napi_env env, napi_callback_info info)
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR
     };
-    NAPI_BT_CONTEXT(env, "connection.StartBluetoothDiscovery", validErrCodes);
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".StartBluetoothDiscovery", validErrCodes);
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int ret = host->StartBtDiscovery();
     NAPI_BT_ASSERT_RETURN_FALSE_VERIFY(env, ret == BT_NO_ERROR, ret);
@@ -693,6 +727,8 @@ napi_value StartBluetoothDiscovery(napi_env env, napi_callback_info info)
 
 napi_value StopBluetoothDiscovery(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".StopBluetoothDiscovery", validErrCodes);
     HILOGD("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int ret = host->CancelBtDiscovery();
@@ -721,6 +757,8 @@ napi_status ParseSetDevicePinCodeParameters(napi_env env, napi_callback_info inf
 
 napi_value SetDevicePinCode(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SetDevicePinCode", validErrCodes);
     HILOGD("enter");
     std::string remoteAddr = "";
     std::string pinCode = "";
@@ -733,7 +771,7 @@ napi_value SetDevicePinCode(napi_env env, napi_callback_info info)
         HILOGI("SetDevicePinCode err: %{public}d", err);
         return NapiAsyncWorkRet(err);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     asyncWork->Run();
     return asyncWork->GetRet();
@@ -1082,6 +1120,8 @@ napi_value GetLocalProfileUuids(napi_env env, napi_callback_info info)
 
 napi_value GetRemoteProfileUuids(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetRemoteProfileUuids", validErrCodes);
     HILOGD("enter");
     std::string address;
     auto status = CheckGetProfileUuids(env, info, address);
@@ -1094,7 +1134,7 @@ napi_value GetRemoteProfileUuids(napi_env env, napi_callback_info info)
         auto object = std::make_shared<NapiNativeUuidsArray>(uuids);
         return NapiAsyncWorkRet(err, object);
     };
-    auto asyncWork = NapiAsyncWorkFactory::CreateAsyncWork(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
+    auto asyncWork = CREATE_ASYNC_WORK_WITH_CONTEXT(env, info, func, ASYNC_WORK_NO_NEED_CALLBACK);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, asyncWork, BT_ERR_INTERNAL_ERROR);
     asyncWork->Run();
     return asyncWork->GetRet();
@@ -1102,6 +1142,8 @@ napi_value GetRemoteProfileUuids(napi_env env, napi_callback_info info)
 
 napi_value IsBluetoothDiscovering(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".IsBluetoothDiscovering", validErrCodes);
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     bool isDiscovering = false;
     int32_t err = host->IsBtDiscovering(isDiscovering);
@@ -1114,6 +1156,8 @@ napi_value IsBluetoothDiscovering(napi_env env, napi_callback_info info)
 
 napi_value GetPairState(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GetPairState", validErrCodes);
     std::string remoteAddr = INVALID_MAC_ADDRESS;
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
     NAPI_BT_ASSERT_RETURN_FALSE(env, checkRet, BT_ERR_INVALID_PARAM);

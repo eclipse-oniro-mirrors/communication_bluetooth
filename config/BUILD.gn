@@ -132,6 +132,7 @@ config("feature_flags") {
         defines += ["PC_FEATURE_FORCESLEEP_SUPPORT"]
         defines += ["BLUETOOTH_PC_ENABLE"]
         defines += ["BLUETOOTH_SPACE_MGR_FEATURE_ENABLE"]
+        defines += ["BLUETOOTH_SNOOP_CAPTURE"]
     }
 
     if (bluetooth_local_ble_conn_public_address_enable) {

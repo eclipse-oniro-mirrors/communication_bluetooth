@@ -768,8 +768,10 @@ HWTEST_F(BleServiceDataTest, BLE_ModuleTest_SetAdvertisingData_00100, TestSize.L
     std::string advData1 = "testManufactureData";
     pBlePeripheralDevice->AddAdvertisingData(advType1, advData1);
     EXPECT_EQ(pBlePeripheralDevice->IsAdvertisingData(), true);
-    auto it1 = pBlePeripheralDevice->GetAdvertisingData().find(advType1);
-    if (it1 != pBlePeripheralDevice->GetAdvertisingData().end()) {
+    // GetAdvertisingData() returns the map by value: keep it alive while using its iterators.
+    std::map<uint8_t, std::string> advertisingData = pBlePeripheralDevice->GetAdvertisingData();
+    auto it1 = advertisingData.find(advType1);
+    if (it1 != advertisingData.end()) {
         EXPECT_EQ(it1->second, advData1);
     }
     HILOGI("BLE_ModuleTest_SetAdvertisingData_00100 end");

@@ -35,6 +35,9 @@
 #include "bluetooth_errorcode.h"
 #include "btcommon/timer_manager.h"
 #include "vendor_interface.h"
+#include "thread_util.h"
+#include <future>
+#include <memory>
 
 using namespace testing::ext;
 
@@ -44,6 +47,15 @@ using namespace OHOS::bluetooth;
 const BluetoothRawAddress DUMMY_ADDRESS("11:22:33:44:55:66");
 const int TIME = 2;
 static BluetoothHost *host_;
+// Drain the BLE thread so pending callbacks finish before the fixture is torn down.
+constexpr auto BLE_THREAD_WAIT = std::chrono::seconds(2);
+static void WaitBleThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInBleThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(BLE_THREAD_WAIT), std::future_status::ready);
+}
 class BluetoothBleCentralManagerCallBackStubTest : public BluetoothBleCentralManagerCallBackStub {
 public:
     void OnScanCallback(const BluetoothBleScanResult &result, uint8_t callbackType) override
@@ -136,7 +148,7 @@ void BluetoothBleCentralManagerServerTest::SetUp()
 
 void BluetoothBleCentralManagerServerTest::TearDown()
 {
-    sleep(1);
+    WaitBleThreadIdle();
     bluetoothBleCentralManagerServer = nullptr;
     callback_ = nullptr;
     bleCentralManagerCallback = nullptr;
@@ -1530,12 +1542,12 @@ HWTEST_F(BluetoothBleCentralManagerServerTest, BleServer_ModuleTest_GetScanModeN
 HWTEST_F(BluetoothBleCentralManagerServerTest, BleServer_ModuleTest_GetEncryptAddr_001, TestSize.Level1)
 {
     HILOGI("BleServer_ModuleTest_GetEncryptAddr_001 start");
-    std::string addr_1 = "";
-    EXPECT_EQ(GetEncryptAddr(addr_1), addr_1);
-    std::string addr_2 = "00:00:00:00:00:00:11";
-    GetEncryptAddr(addr_2);
-    std::string addr_3 = "22:33:44:55:66:77";
-    GetEncryptAddr(addr_3);
+    std::string addr1 = "";
+    EXPECT_EQ(GetEncryptAddr(addr1), addr1);
+    std::string addr2 = "00:00:00:00:00:00:11";
+    GetEncryptAddr(addr2);
+    std::string addr3 = "22:33:44:55:66:77";
+    GetEncryptAddr(addr3);
     HILOGI("BleServer_ModuleTest_GetEncryptAddr_001 end");
 }
 

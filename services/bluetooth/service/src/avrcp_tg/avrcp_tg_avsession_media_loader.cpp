@@ -181,7 +181,13 @@ void AvrcpTgAvsessionMediaLoader::GetPlayStatusByAddr(PlayStatusCallback cb,
 
 void AvrcpTgAvsessionMediaLoader::GetNowPlayingList(NowPlayingCallback cb)
 {
-    CALL_FUNC_IF_AVSESSION_MEDIA_LIB_LOADED(GetNowPlayingList, cb);
+    auto avrcpMediaInterfaceImpl = loader_.GetLibInstance();
+    if (!avrcpMediaInterfaceImpl) {
+        HILOGE("avrcpMediaInterfaceImpl is nullptr, reply empty now playing list");
+        (cb)(std::string(), std::vector<SongInfo> {}  );
+        return;
+    }
+    avrcpMediaInterfaceImpl->GetNowPlayingList(cb);
 }
 
 void AvrcpTgAvsessionMediaLoader::GetMediaPlayerList(MediaListCallback cb)

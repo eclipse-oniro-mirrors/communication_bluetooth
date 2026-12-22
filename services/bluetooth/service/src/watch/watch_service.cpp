@@ -659,7 +659,7 @@ void WatchService::ProcessRemovePairInner(const RawAddress &device, bool isAclCo
     auto classicAdapter = AdapterManager::GetInstance()->GetClassicAdapter();
     CHECK_AND_RETURN_LOG(classicAdapter != nullptr, "BT current state is not enabled!");
     HILOGI("watch_service: remove pair device: %{public}s", GetEncryptAddr(device.GetAddress()).c_str());
-    classicAdapter->RemovePair(BT_TRANSPORT_NONE, device);
+    classicAdapter->RemovePair(BT_TRANSPORT_NONE, device, "");
     BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, device.GetAddress(), "CONNECTSTATUS", isAclConnect);
     BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, device.GetAddress(), "REMOVEPAIRINITIATOR", CHR_INITIATOR_PEER);
 }
@@ -788,7 +788,7 @@ void WatchService::CheckSaisDeviceAndRemoveOld(const RawAddress &device)
     if (deviceManager && (deviceManager->GetAddressLocked() != device.GetAddress())) {
         auto classicAdapter = AdapterManager::GetInstance()->GetClassicAdapter();
         CHECK_AND_RETURN_LOG(classicAdapter != nullptr, "BT current state is not enabled!");
-        classicAdapter->RemovePair(BT_TRANSPORT_NONE, RawAddress(deviceManager->GetAddressLocked()));
+        classicAdapter->RemovePair(BT_TRANSPORT_NONE, RawAddress(deviceManager->GetAddressLocked()), "");
         RemoveDeviceManager(deviceManager->GetAddressLocked());
         HILOGI("watch_service: CheckSaisDeviceAndRemoveOld: %{public}s",
                GetEncryptAddr(deviceManager->GetAddressLocked()).c_str());

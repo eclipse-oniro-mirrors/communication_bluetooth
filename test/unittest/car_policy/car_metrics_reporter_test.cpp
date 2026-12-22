@@ -18,6 +18,8 @@
 #include <gtest/gtest.h>
 #include <memory>
 
+#include "bt_chr_ue_manager.h"
+#include "interface_profile_pbap_pce.h"
 #include "log.h"
 
 using namespace testing;
@@ -33,10 +35,10 @@ static const char *TS_2 = "2026-09-07 10:00:01.500";
 static const char *TS_3 = "2026-09-07 10:00:03.000";
 static const char *TS_4 = "2026-09-07 10:00:05.200";
 static const char *TS_5 = "2026-09-07 10:00:10.123";
+static const char *PBAP_ADDR = "00:11:22:33:44:55";
 
 // profileType: 0=HFP, 1=A2DP_SINK；reconnect: 1=车机策略回连, 0=其他
 
-// 仅验证各上报接口在正常/缺失参数下不抛异常不崩溃。
 class CarMetricsReporterTest : public testing::Test {
 public:
     static void SetUpTestCase(void)
@@ -103,27 +105,58 @@ HWTEST_F(CarMetricsReporterTest, Car_metrics_reporter_ReportCallRecord_EmptySco_
 
 /**
  * @tc.name: Car_metrics_reporter_ReportPbapSync_Normal_004
- * @tc.desc: PBAP 同步上报，正常参数不崩溃
+ * @tc.desc: PBAP 连接与同步成功，保留所有时点和结果字段
  * @tc.type: FUNC
  */
 HWTEST_F(CarMetricsReporterTest, Car_metrics_reporter_ReportPbapSync_Normal_004, TestSize.Level0)
 {
     HILOGI("Car_metrics_reporter_ReportPbapSync_Normal_004 enter");
-    reporter_->ReportPbapSync(TS_1, TS_2, TS_3, TS_4, TS_5);
-    SUCCEED();
+    PbapSyncRecord record;
+    record.connecting = TS_1;
+    record.connected = TS_2;
+    record.syncStart = TS_3;
+    record.syncEnd = TS_4;
+    const auto report = CarMetricsReporter::BuildPbapSyncReport(PBAP_ADDR, record, TS_5);
+    EXPECT_EQ(report.addr, PBAP_ADDR);
+    EXPECT_EQ(report.pbapConnecting, TS_1);
+    EXPECT_EQ(report.pbapConnected, TS_2);
+    EXPECT_EQ(report.syncStart, TS_3);
+    EXPECT_EQ(report.syncEnd, TS_4);
+    EXPECT_EQ(report.pbapDisconnected, TS_5);
+    EXPECT_EQ(report.connResult, 1);
+    EXPECT_EQ(report.connFailReason, PBAP_PCE_CONN_FAIL_NONE);
+    EXPECT_TRUE(report.hasSyncResult);
+    EXPECT_EQ(report.syncResult, 1);
+    EXPECT_EQ(report.syncFailReason, PBAP_PCE_SYNC_FAIL_NONE);
     HILOGI("Car_metrics_reporter_ReportPbapSync_Normal_004 end");
 }
 
 /**
  * @tc.name: Car_metrics_reporter_ReportPbapSync_PartialMissing_005
- * @tc.desc: PBAP 同步上报，connected/syncStart/syncEnd 缺失（设备连上后断开但未开始同步）不崩溃
+ * @tc.desc: PBAP 连接失败且未开始同步，不带同步结果
  * @tc.type: FUNC
  */
 HWTEST_F(CarMetricsReporterTest, Car_metrics_reporter_ReportPbapSync_PartialMissing_005, TestSize.Level0)
 {
     HILOGI("Car_metrics_reporter_ReportPbapSync_PartialMissing_005 enter");
-    reporter_->ReportPbapSync(TS_1, "", "", "", TS_2);
-    SUCCEED();
+    PbapSyncRecord record;
+    record.connecting = TS_1;
+    record.connFailReason = PBAP_PCE_CONN_FAIL_TIMEOUT;
+    const auto report = CarMetricsReporter::BuildPbapSyncReport(PBAP_ADDR, record, TS_2);
+    EXPECT_EQ(report.pbapConnecting, TS_1);
+    EXPECT_EQ(report.pbapDisconnected, TS_2);
+    EXPECT_EQ(report.connResult, 0);
+    EXPECT_EQ(report.connFailReason, PBAP_PCE_CONN_FAIL_TIMEOUT);
+    EXPECT_TRUE(report.pbapConnected.empty());
+    EXPECT_TRUE(report.syncStart.empty());
+    EXPECT_TRUE(report.syncEnd.empty());
+    EXPECT_FALSE(report.hasSyncResult);
+
+    PbapSyncRecord cancelled;
+    cancelled.connecting = TS_1;
+    const auto cancelledReport = CarMetricsReporter::BuildPbapSyncReport(PBAP_ADDR, cancelled, TS_2);
+    EXPECT_EQ(cancelledReport.connResult, 0);
+    EXPECT_EQ(cancelledReport.connFailReason, PBAP_PCE_CONN_FAIL_NONE);
     HILOGI("Car_metrics_reporter_ReportPbapSync_PartialMissing_005 end");
 }
 
@@ -135,9 +168,55 @@ HWTEST_F(CarMetricsReporterTest, Car_metrics_reporter_ReportPbapSync_PartialMiss
 HWTEST_F(CarMetricsReporterTest, Car_metrics_reporter_ReportPbapSync_AllEmpty_006, TestSize.Level0)
 {
     HILOGI("Car_metrics_reporter_ReportPbapSync_AllEmpty_006 enter");
-    reporter_->ReportPbapSync("", "", "", "", "");
+    reporter_->ReportPbapSync("", PbapSyncRecord(), "");
     SUCCEED();
     HILOGI("Car_metrics_reporter_ReportPbapSync_AllEmpty_006 end");
+}
+
+/**
+ * @tc.name: Car_metrics_reporter_ReportPbapSync_SyncFailed_013
+ * @tc.desc: 验证同步失败、同步中断开、开始时点缺失的字段
+ * @tc.type: FUNC
+ */
+HWTEST_F(CarMetricsReporterTest, Car_metrics_reporter_ReportPbapSync_SyncFailed_013, TestSize.Level0)
+{
+    HILOGI("Car_metrics_reporter_ReportPbapSync_SyncFailed_013 enter");
+    PbapSyncRecord failed;
+    failed.connecting = TS_1;
+    failed.connected = TS_2;
+    failed.syncStart = TS_3;
+    failed.syncEnd = "Failed to add account";
+    failed.syncFailed = true;
+    failed.syncFailReason = PBAP_PCE_SYNC_FAIL_DB_TIMEOUT;
+    const auto failedReport = CarMetricsReporter::BuildPbapSyncReport(PBAP_ADDR, failed, TS_5);
+    EXPECT_EQ(failedReport.connResult, 1);
+    EXPECT_TRUE(failedReport.hasSyncResult);
+    EXPECT_EQ(failedReport.syncResult, 0);
+    EXPECT_EQ(failedReport.syncFailReason, PBAP_PCE_SYNC_FAIL_DB_TIMEOUT);
+    EXPECT_EQ(failedReport.syncEnd, "Failed to add account");
+
+    PbapSyncRecord interrupted;
+    interrupted.connecting = TS_1;
+    interrupted.connected = TS_2;
+    interrupted.syncStart = TS_3;
+    const auto interruptedReport = CarMetricsReporter::BuildPbapSyncReport(PBAP_ADDR, interrupted, TS_5);
+    EXPECT_TRUE(interruptedReport.hasSyncResult);
+    EXPECT_EQ(interruptedReport.syncResult, 0);
+    EXPECT_EQ(interruptedReport.syncFailReason, PBAP_PCE_SYNC_FAIL_DISCONNECT);
+    EXPECT_TRUE(interruptedReport.syncEnd.empty());
+
+    PbapSyncRecord failedBeforeStart;
+    failedBeforeStart.connecting = TS_1;
+    failedBeforeStart.connected = TS_2;
+    failedBeforeStart.syncEnd = "Failed to add account";
+    failedBeforeStart.syncFailed = true;
+    failedBeforeStart.syncFailReason = PBAP_PCE_SYNC_FAIL_LOCAL_SESSION;
+    const auto failedBeforeStartReport = CarMetricsReporter::BuildPbapSyncReport(PBAP_ADDR, failedBeforeStart, TS_5);
+    EXPECT_TRUE(failedBeforeStartReport.syncStart.empty());
+    EXPECT_TRUE(failedBeforeStartReport.hasSyncResult);
+    EXPECT_EQ(failedBeforeStartReport.syncResult, 0);
+    EXPECT_EQ(failedBeforeStartReport.syncFailReason, PBAP_PCE_SYNC_FAIL_LOCAL_SESSION);
+    HILOGI("Car_metrics_reporter_ReportPbapSync_SyncFailed_013 end");
 }
 
 /**

@@ -30,6 +30,9 @@
 #include "bluetooth_remote_device.h"
 #include "bluetooth_device_manager.h"
 #include "btcommon/timer_manager.h"
+#include "thread_util.h"
+#include <future>
+#include <memory>
 
 using namespace testing::ext;
 
@@ -38,6 +41,15 @@ namespace Bluetooth {
 const BluetoothRawAddress DUMMY_ADDRESS("11:22:33:44:55:66");
 const int TIME = 2;
 static BluetoothHost *host_;
+// Drain the GATT thread so pending callbacks finish before the fixture is torn down.
+constexpr auto GATT_THREAD_WAIT = std::chrono::seconds(2);
+static void WaitGattThreadIdle(void)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto future = done->get_future();
+    DoInGattThread([done]() { done->set_value(); });
+    EXPECT_EQ(future.wait_for(GATT_THREAD_WAIT), std::future_status::ready);
+}
 
 class BluetoothGattServerCallbackStubTest : public BluetoothGattServerCallbackStub {
 public:
@@ -292,7 +304,7 @@ void BlueToothGattServerServerTest::SetUpTestSuite(void)
 
 void BlueToothGattServerServerTest::TearDownTestSuite(void)
 {
-    sleep(TIME);
+    WaitGattThreadIdle();
     host_ = nullptr;
     utility::CloseAllTimer();
 }
@@ -309,7 +321,7 @@ void BlueToothGattServerServerTest::SetUp()
 
 void BlueToothGattServerServerTest::TearDown()
 {
-    sleep(1);
+    WaitGattThreadIdle();
     bluetoothGattServerServer = nullptr;
     callback_ = nullptr;
     gattServerCallbackImpl = nullptr;

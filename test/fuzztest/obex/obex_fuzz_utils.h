@@ -52,7 +52,8 @@ inline constexpr int FUZZ_OBEX_BODY_CLOSE_OK = 0;
 // Include this header before any "#define private public": it only uses public product APIs.
 class FuzzObexStream {
 public:
-    explicit FuzzObexStream(const std::vector<uint8_t> &script, SocketType socketType, uint32_t maxPacketSize)
+    explicit FuzzObexStream(const std::vector<uint8_t> &script, SocketType socketType, uint32_t maxPacketSize,
+        bool shutdownPeerWrite = true)
         : socketType_(socketType), maxPacketSize_(maxPacketSize)
     {
         int fds[2] = {FUZZ_OBEX_FD_NONE, FUZZ_OBEX_FD_NONE};
@@ -70,7 +71,11 @@ public:
             }
             written += static_cast<size_t>(sent);
         }
-        shutdown(peerFd_, SHUT_WR);
+        // Keep the peer write side open to simulate a silent remote: a read with a positive
+        // timeout then hits the poll timeout branch instead of an immediate EOF.
+        if (shutdownPeerWrite) {
+            shutdown(peerFd_, SHUT_WR);
+        }
         SetNonBlocking(fd_);
     }
 

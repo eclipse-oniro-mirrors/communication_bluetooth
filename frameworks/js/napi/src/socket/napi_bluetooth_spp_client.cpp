@@ -180,16 +180,38 @@ void HandleSppConnectResult(napi_env env, SppConnectCallbackInfo* callbackInfo)
             napi_reject_deferred(env, callbackInfo->deferred_, result[PARAM1]);
         }
     }
+    if (callbackInfo->haUtils_) {
+        callbackInfo->haUtils_->WriteErrCode(callbackInfo->errorCode_);
+    }
     napi_delete_async_work(env, callbackInfo->asyncWork_);
     delete callbackInfo;
     callbackInfo = nullptr;
 }
 
+static napi_value CleanupSppConnectFailure(napi_env env, SppConnectCallbackInfo *callbackInfo)
+{
+    if (callbackInfo->haUtils_) {
+        callbackInfo->haUtils_->WriteErrCode(BT_ERR_INTERNAL_ERROR);
+    }
+    if (callbackInfo->callback_) {
+        napi_delete_reference(env, callbackInfo->callback_);
+    } else if (callbackInfo->deferred_) {
+        napi_value undefined = nullptr;
+        napi_get_undefined(env, &undefined);
+        napi_reject_deferred(env, callbackInfo->deferred_, undefined);
+    }
+    delete callbackInfo;
+    return NapiGetUndefinedRet(env);
+}
+
 napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppConnect", validErrCodes);
     HILOGI("enter");
     std::string deviceId;
     SppConnectCallbackInfo *callbackInfo = new SppConnectCallbackInfo();
+    callbackInfo->haUtils_ = apiContext.haUtils;
     auto status = CheckSppConnectParams(env, info, deviceId, callbackInfo);
     if (status != napi_ok) {
         delete callbackInfo;
@@ -200,7 +222,7 @@ napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
     napi_value resource = nullptr;
     napi_create_string_utf8(env, "SppConnect", NAPI_AUTO_LENGTH, &resource);
 
-    napi_create_async_work(
+    napi_status createStatus = napi_create_async_work(
         env, nullptr, resource,
         [](napi_env env, void* data) {
             HILOGI("SppConnect execute");
@@ -211,10 +233,12 @@ napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
             HandleSppConnectResult(env, static_cast<SppConnectCallbackInfo*>(data));
         },
         static_cast<void*>(callbackInfo), &callbackInfo->asyncWork_);
+    CHECK_AND_RETURN_LOG_RET(createStatus == napi_ok, CleanupSppConnectFailure(env, callbackInfo),
+        "SppConnect napi_create_async_work failed");
     if (napi_queue_async_work(env, callbackInfo->asyncWork_) != napi_ok) {
         HILOGE("SppConnect napi_queue_async_work failed");
-        delete callbackInfo;
-        callbackInfo = nullptr;
+        napi_delete_async_work(env, callbackInfo->asyncWork_);
+        CleanupSppConnectFailure(env, callbackInfo);
     }
     return NapiGetUndefinedRet(env);
 }
@@ -234,6 +258,8 @@ static napi_status CheckSppCloseClientSocketParams(napi_env env, napi_callback_i
 
 napi_value NapiSppClient::SppCloseClientSocket(napi_env env, napi_callback_info info)
 {
+    std::vector<int32_t> validErrCodes = {};
+    NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppCloseClientSocket", validErrCodes);
     HILOGI("enter");
     std::shared_ptr<NapiSppClient> client = nullptr;
     int id =  -1;

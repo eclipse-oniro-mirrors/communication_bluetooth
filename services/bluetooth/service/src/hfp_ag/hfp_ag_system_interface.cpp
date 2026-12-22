@@ -51,10 +51,9 @@ using namespace OHOS;
 using namespace OHOS::Telephony;
 #endif
 
-constexpr int32_t INVALID_SLOT_ID = -1;
+constexpr int32_t HFP_INVALID_VALUE = -1;
 constexpr int32_t NETWORK_STATE_NOT_AVAILABLE = 0;
 
-constexpr int32_t INCOMING_CALL = 0;
 constexpr int32_t OUTGOING_CALL = 1;
 constexpr int32_t NETWORK_STATE_AVAILABLE = 1;
 
@@ -142,6 +141,12 @@ int32_t HfpAgSystemInterface::DialOutCall(const std::string &address, const std:
     int32_t ret = -1;
 #ifdef BLUETOOTH_HFP_AG_ENABLE
     AppExecFwk::PacMap extras;
+    // The slotId is resolved by matching the SIM label (simType + simIndex) recorded in call
+    // history against the current SIM cards. A soft switch (e.g. changing the default card)
+    // does not lose this mapping, while a hard operation (e.g. removing/inserting a SIM card)
+    // may lose it. When the mapping is lost or no call history is found, GetSlotId returns -1
+    // and the cellular call service follows its fallback rule: the default dialing card first,
+    // and then the default data card.
     int slotId = GetSlotId(number);
     extras.PutIntValue("accountId", slotId);
     std::u16string u16number = Str8ToStr16(number);
@@ -192,7 +197,7 @@ bool HfpAgSystemInterface::HandleChld(int chld, const std::string &address) cons
 #ifdef BLUETOOTH_HFP_AG_ENABLE
     // Use slotid -1 to query the current call list of all SIM cards
     std::vector<CallAttributeInfo> callList =
-        DelayedRefSingleton<BluetoothCallClient>::GetInstance().GetCurrentCallList(INVALID_SLOT_ID);
+        DelayedRefSingleton<BluetoothCallClient>::GetInstance().GetCurrentCallList(HFP_INVALID_VALUE);
 
     // just handle once when chld:ATCHLD_RELEASE_HOLD_ACCPET_OTHER
     if (chld == ATCHLD_RELEASE_HOLD_ACCPET_OTHER) {
@@ -312,41 +317,74 @@ void HfpAgSystemInterface::ProcessReleaseAllHeldCalls(const CallAttributeInfo &c
     }
 }
 
+bool HfpAgSystemInterface::GetSimLabelFromCallHistory(const std::string &number, int32_t &simType,
+    int32_t &simIndex) const
+{
+    HITRACE_METER(BT_TRACE_TAG);
+    // (simType, simIndex) forms a SimLabel: simType distinguishes physical SIM from virtual eSIM,
+    // simIndex is the index of the card among cards of the same type (which card it is). It
+    // identifies the SIM card used by the call record and is resolved to the real slotId via
+    // CoreServiceClient::GetSlotIdBySimLabel in GetSlotId.
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    CHECK_AND_RETURN_LOG_RET((saManager != nullptr), false, "get saManager fail.");
+    sptr<IRemoteObject> remoteObj = saManager->GetSystemAbility(BLUETOOTH_HOST_SYS_ABILITY_ID);
+    CHECK_AND_RETURN_LOG_RET((remoteObj != nullptr), false, "get remoteObj fail.");
+    std::shared_ptr<DataShare::DataShareHelper> dataShareHelperUtils =
+        DataShare::DataShareHelper::Creator(remoteObj, CALL_LOG_DATASHARE_URI_CONTENT);
+    CHECK_AND_RETURN_LOG_RET((dataShareHelperUtils != nullptr), false, "get dataShareHelperUtils fail.");
+    Uri uri(CALL_LOG_DATASHARE_URI_CONTENT);
+    std::vector<std::string> columns = {"sim_type", "sim_index"};
+    DataShare::DataSharePredicates callRecord;
+    callRecord.EqualTo("call_direction", OUTGOING_CALL)->And()
+        ->EqualTo("phone_number", number)->And()->OrderByDesc("id");
+    auto result = dataShareHelperUtils->Query(uri, callRecord, columns);
+    if (result != nullptr) {
+        if (result->GoToFirstRow() == DataShare::E_OK) {
+            int columnIndex = HFP_INVALID_VALUE;
+            if (result->GetColumnIndex("sim_type", columnIndex) == DataShare::E_OK) {
+                (void)result->GetInt(columnIndex, simType);
+            }
+            columnIndex = HFP_INVALID_VALUE;
+            if (result->GetColumnIndex("sim_index", columnIndex) == DataShare::E_OK) {
+                (void)result->GetInt(columnIndex, simIndex);
+            }
+        }
+        result->Close();
+    }
+    dataShareHelperUtils->Release();
+    if (simType == HFP_INVALID_VALUE || simIndex == HFP_INVALID_VALUE) {
+        HILOGW("[HFP_SYSTEM_INTERFACE]sim label not found in call history, simType %{public}d, simIndex %{public}d",
+            simType, simIndex);
+        return false;
+    }
+    return true;
+}
+
 int HfpAgSystemInterface::GetSlotId(const std::string &number) const
 {
     HITRACE_METER(BT_TRACE_TAG);
-    int32_t slotId = INVALID_SLOT_ID;
-    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    CHECK_AND_RETURN_LOG_RET((saManager != nullptr), INVALID_SLOT_ID, "get saManager fail.");
-    sptr<IRemoteObject> remoteObj = saManager->GetSystemAbility(BLUETOOTH_HOST_SYS_ABILITY_ID);
-    CHECK_AND_RETURN_LOG_RET((remoteObj != nullptr), INVALID_SLOT_ID, "get remoteObj fail.");
-    std::shared_ptr<DataShare::DataShareHelper> dataShareHelperUtils =
-        DataShare::DataShareHelper::Creator(remoteObj, CALL_LOG_DATASHARE_URI_CONTENT);
-    CHECK_AND_RETURN_LOG_RET((dataShareHelperUtils != nullptr), INVALID_SLOT_ID, "get dataShareHelperUtils fail.");
-    Uri uri(CALL_LOG_DATASHARE_URI_CONTENT);
-    std::vector<std::string> columns = {"slot_id"};
-    DataShare::DataSharePredicates callRecord;
-    uint8_t callDirection = OUTGOING_CALL;
-    do {
-        callRecord.EqualTo("call_direction", callDirection)->And()
-            ->EqualTo("phone_number", number)->And()->OrderByDesc("id");
-        auto result = dataShareHelperUtils->Query(uri, callRecord, columns);
-        if (result != nullptr && result->GoToFirstRow() == DataShare::E_OK) {
-            int columnIndex;
-            result->GetColumnIndex("slot_id", columnIndex);
-            result->GetInt(columnIndex, slotId);
-            result->Close();
-            break;
-        }
-        callDirection--;
-    } while (callDirection < INCOMING_CALL);
-    dataShareHelperUtils->Release();
-    return IsSimCardAvailable(slotId) ? slotId : INVALID_SLOT_ID;
+    int32_t simType = HFP_INVALID_VALUE;
+    int32_t simIndex = HFP_INVALID_VALUE;
+    if (!GetSimLabelFromCallHistory(number, simType, simIndex)) {
+        return HFP_INVALID_VALUE;
+    }
+    SimLabel simLabel;
+    simLabel.simType = static_cast<SimType>(simType);
+    simLabel.index = simIndex;
+    int32_t slotId = CoreServiceClient::GetInstance().GetSlotIdBySimLabel(simLabel);
+    if (slotId < 0 || !IsSimCardAvailable(slotId)) {
+        HILOGW("[HFP_SYSTEM_INTERFACE]GetSlotIdBySimLabel failed, simType %{public}d, simIndex %{public}d, "
+            "slotId %{public}d", simType, simIndex, slotId);
+        return HFP_INVALID_VALUE;
+    }
+    HILOGI("[HFP_SYSTEM_INTERFACE]simLabel type %{public}d index %{public}d, real slotId is %{public}d",
+        simType, simIndex, slotId);
+    return slotId;
 }
 
 bool HfpAgSystemInterface::IsSimCardAvailable(int32_t slotId) const
 {
-    if (slotId == INVALID_SLOT_ID) {
+    if (slotId == HFP_INVALID_VALUE) {
         return false;
     }
     SimState simState = SimState::SIM_STATE_UNKNOWN;
@@ -764,7 +802,7 @@ bool HfpAgSystemInterface::IsForegroundCallExist()
 {
     HITRACE_METER(BT_TRACE_TAG);
 #ifdef BLUETOOTH_HFP_AG_ENABLE
-    int slotId = INVALID_SLOT_ID;
+    int slotId = HFP_INVALID_VALUE;
     std::vector<CallAttributeInfo> callList =
         DelayedRefSingleton<BluetoothCallClient>::GetInstance().GetCurrentCallList(slotId);
 

@@ -60,6 +60,7 @@ config("module_private_config") {
 }
 
 ohos_unittest("btfw_host_server_test") {
+  cflags_cc = [ "-Wno-error=format" ]
   module_out_path = module_output_path
   sanitize = {
     cfi = true  # Enable/disable control flow integrity detection
@@ -89,6 +90,9 @@ ohos_unittest("btfw_host_server_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",

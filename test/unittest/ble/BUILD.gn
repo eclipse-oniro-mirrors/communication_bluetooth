@@ -78,6 +78,10 @@ ohos_unittest("btfw_ble_scanner_sm_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "hisysevent:libhisysevent",
@@ -114,6 +118,10 @@ ohos_unittest("btfw_ble_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -143,6 +151,10 @@ ohos_unittest("btfw_ble_disable_ble_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -180,6 +192,9 @@ ohos_unittest("btfw_bluetooth_applications_container_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "c_utils:utils",
     "common_event_service:cesfwk_innerkits",
     "eventhandler:libeventhandler",
@@ -214,6 +229,10 @@ ohos_unittest("btfw_ble_scanfilter_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "eventhandler:libeventhandler",
     "hisysevent:libhisysevent",
@@ -243,6 +262,10 @@ ohos_unittest("btfw_bleservice_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -259,7 +282,10 @@ ohos_unittest("btfw_bleservice_unit_test") {
 
 ohos_unittest("btfw_ble_parcel_unit_test") {
   module_out_path = module_output_path
-  sources = [ "bluetooth_ble_parcel_test.cpp",]
+  sources = [
+    "bluetooth_ble_parcel_test.cpp",
+    "ble_parcel_cov_test.cpp",
+  ]
 
   configs = [ ":module_private_config" ]
 
@@ -270,6 +296,10 @@ ohos_unittest("btfw_ble_parcel_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -297,6 +327,10 @@ ohos_unittest("btfw_ble_parcel_data_unit_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -313,6 +347,10 @@ ohos_unittest("btfw_ble_parcel_data_unit_test") {
 
 ohos_unittest("btfw_ble_peripheral_observer_stub_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
   sources = [ "bluetooth_ble_peripheral_observer_stub_test.cpp",]
 
   configs = [ ":module_private_config" ]
@@ -324,6 +362,10 @@ ohos_unittest("btfw_ble_peripheral_observer_stub_test") {
   ]
 
   external_deps = [
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",

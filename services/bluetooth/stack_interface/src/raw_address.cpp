@@ -15,12 +15,17 @@
 
 #include "types/raw_address.h"
 
+#include <charconv>
 #include <cstdio>
 #include <cstring>
 
 #include "securec.h"
 
 static_assert(sizeof(RawAddress) == RawAddress::kLength, "RawAddress must be layout-compatible");
+
+constexpr int HEX_BASE = 16;
+constexpr unsigned int HEX_CHARS_PER_BYTE = 2;
+constexpr unsigned int ADDRESS_CHARS_PER_BYTE = 3;
 
 const RawAddress RawAddress::kAny = RawAddress({0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF});
 const RawAddress RawAddress::kEmpty = RawAddress({0x00, 0x00, 0x00, 0x00, 0x00, 0x00});
@@ -102,10 +107,17 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
     return false;
   }
   RawAddress newaddr;
-  const char* ptr = from.c_str();
-  for (unsigned int i = 0; i < kLength; ++i) {
-    newaddr.address[i] = static_cast<uint8_t>(std::strtoul(ptr, nullptr, 16));
-    ptr += 3;
+  uint8_t idx = 0;
+  for (size_t i = 0; i + HEX_CHARS_PER_BYTE <= from.size() && idx < kLength;
+      i = i + ADDRESS_CHARS_PER_BYTE) {
+    uint8_t value = 0;
+    std::from_chars_result res =
+        std::from_chars(from.data() + i, from.data() + i + HEX_CHARS_PER_BYTE, value, HEX_BASE);
+    if (res.ec != std::errc{} || res.ptr != from.data() + i + HEX_CHARS_PER_BYTE) {
+      return false;
+    }
+    newaddr.address[idx] = value;
+    idx++;
   }
   to = newaddr;
   return true;
@@ -114,7 +126,7 @@ bool RawAddress::FromString(const std::string& from, RawAddress& to) {
 bool RawAddress::ConvertAddr(RawAddress& to) const
 {
   RawAddress new_addr;
-  for (int i = 0; i < kLength; i++) {
+  for (unsigned int i = 0; i < kLength; i++) {
     new_addr.address[i] = address[kLength -1 -i];
   }
   to = new_addr;

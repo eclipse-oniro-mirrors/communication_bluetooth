@@ -83,6 +83,9 @@
 #include "interface_profile_manager.h"
 #include "ipc_skeleton.h"
 #include "../../common/log.h"
+#ifdef BLUETOOTH_SNOOP_CAPTURE
+#include "hci_snoop_manager.h"
+#endif
 #include "permission_manager.h"
 #include "raw_address.h"
 #include "remote_observer_list.h"
@@ -1864,7 +1867,8 @@ int32_t BluetoothHostServer::RemovePair(int32_t transport, const sptr<BluetoothR
             return dialogRet;
         }
     }
-    if (classicService->RemovePair(transport, realAddr)) {
+    std::string callingName = PermissionManager::GetCallingName();
+    if (classicService->RemovePair(transport, realAddr, callingName)) {
         BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, realAddr.GetAddress(),
             "REMOVEPAIRRSCENE", CHR_WATCH_REMOVE_PAIR);
         BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, realAddr.GetAddress(),
@@ -2053,6 +2057,7 @@ int32_t BluetoothHostServer::StartPair(int32_t transport, const BluetoothRawAddr
     std::string pkgName = PermissionManager::GetCallingName();
     CarKey::CarKeyProcessLogReport(CarKey::START_PAIR_LOG, realAddr.GetAddress(), pkgName);
     if (classicService->StartPair(transport, realAddr, oobData)) {
+        BtChrEventWriteStr(CHR_BT_PAIR_EXCEPTION, realAddr.GetAddress(), "BONDCONAPP", pkgName);
         uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
         std::lock_guard<std::mutex> lock(pimpl->pairRecordMutex_);
         pimpl->pairRecord_ = {GetNowTimestamp(), GetPairedAppIdentifier(tokenId), pkgName, true};
@@ -2077,6 +2082,7 @@ int32_t BluetoothHostServer::StartCrediblePair(int32_t transport, const std::str
     CHECK_AND_RETURN_LOG_RET(classicService != nullptr, BT_ERR_OBJECT_NULL, "transport invalid!");
     CarKey::CarKeyProcessLogReport(CarKey::START_CREDIBLE_PAIR_LOG, realAddr.GetAddress(), pkgName);
     if (classicService->StartCrediblePair(transport, realAddr)) {
+        BtChrEventWriteStr(CHR_BT_PAIR_EXCEPTION, realAddr.GetAddress(), "BONDCONAPP", pkgName);
         uint32_t tokenId = IPCSkeleton::GetCallingTokenID();
         std::lock_guard<std::mutex> lock(pimpl->pairRecordMutex_);
         pimpl->pairingInitiatorMap_.EnsureInsert(realAddr.GetAddress(),
@@ -2109,13 +2115,15 @@ int32_t BluetoothHostServer::CancelPairing(int32_t transport, const std::string 
         HILOGE("failed, device is not in the pairing state, pairState: %{public}d", pairState);
         return BT_ERR_DEVICE_NOT_PAIRING;
     }
+    std::string callingName = PermissionManager::GetCallingName();
     int32_t checkRet = CheckPairingInitiator(realAddr.GetAddress(), PermissionManager::IsSystemHap(),
-        GetPairedAppIdentifier(IPCSkeleton::GetCallingTokenID()), PermissionManager::GetCallingName());
+        GetPairedAppIdentifier(IPCSkeleton::GetCallingTokenID()), callingName);
     CHECK_AND_RETURN_LOG_RET(checkRet == BT_NO_ERROR, checkRet, "pairing initiator check failed!");
     if (!classicService->CancelPairing(realAddr)) {
         HILOGE("failed, cancel pairing failed in adapter!");
         return BT_ERR_INTERNAL_ERROR;
     }
+    BtChrEventWriteStr(CHR_BT_PAIR_EXCEPTION, realAddr.GetAddress(), "CANCELBONDAPP", callingName);
     return BT_NO_ERROR;
 }
 
@@ -2990,6 +2998,51 @@ int32_t BluetoothHostServer::GetBleMacByBrMac(const std::string &brMac, std::str
     }
     HILOGI("no BLE association, brMac: %{public}s", GetEncryptAddr(brMac).c_str());
     return BT_ERR_NO_BLE_ASSOCIATION;
+}
+
+int32_t BluetoothHostServer::StartSnoopCapture(int &fd)
+{
+#ifndef BLUETOOTH_SNOOP_CAPTURE
+    HILOGE("snoop capture is not supported on this product");
+    return BT_ERR_API_NOT_SUPPORT;
+#else
+    int32_t callerUid = IPCSkeleton::GetCallingAppUid();
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(callerPid)) {
+        HILOGE("caller has no privilege to start snoop capture, pid=%{public}d", callerPid);
+        return BT_ERR_ACCESS_DENIED;
+    }
+    // Start requires exact STATE_ON; half states (TURNING_*, BLE_ON, BLE_OWNER_MODE)
+    // are not ready for a full HCI capture and return 2900003.
+    if (!IsBtEnabled()) {
+        HILOGE("adapter is not fully on, reject start snoop capture");
+        return BT_ERR_INVALID_STATE;
+    }
+    int32_t ret = HciSnoopManager::GetInstance()->StartCapture(fd, callerUid, callerPid);
+    return ret;
+#endif
+}
+
+int32_t BluetoothHostServer::StopSnoopCapture()
+{
+#ifndef BLUETOOTH_SNOOP_CAPTURE
+    HILOGE("snoop capture is not supported on this product");
+    return BT_ERR_API_NOT_SUPPORT;
+#else
+    int32_t callerUid = IPCSkeleton::GetCallingAppUid();
+    int32_t callerPid = IPCSkeleton::GetCallingPid();
+    if (!HciSnoopManager::GetInstance()->IsCallerPrivileged(callerPid)) {
+        HILOGE("caller has no privilege to stop snoop capture, pid=%{public}d", callerPid);
+        return BT_ERR_ACCESS_DENIED;
+    }
+    // Both start and stop require the adapter to be fully on. Any other state
+    // (OFF, TURNING_*, BLE_ON, BLE_OWNER_MODE) returns 2900003.
+    if (!IsBtEnabled()) {
+        HILOGE("adapter is not fully on, reject stop snoop capture");
+        return BT_ERR_INVALID_STATE;
+    }
+    return HciSnoopManager::GetInstance()->StopCapture(callerUid, callerPid);
+#endif
 }
 }  // namespace Bluetooth
 }  // namespace OHOS

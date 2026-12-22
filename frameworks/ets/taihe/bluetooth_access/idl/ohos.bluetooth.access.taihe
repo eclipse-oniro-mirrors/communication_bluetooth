@@ -86,3 +86,7 @@ function FactoryResetSync(): void;
 function IsBluetoothSupported(): bool;
 
 function ConvertUuid(uuid: String): String;
+
+function StartSnoopCapture(): i32;
+
+function StopSnoopCapture(): void;

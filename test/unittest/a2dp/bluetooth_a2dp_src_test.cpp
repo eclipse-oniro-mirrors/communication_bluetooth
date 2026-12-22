@@ -54,7 +54,7 @@ public:
 void BluetoothA2dpSrcTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
 
     bool isBleEnable = host_->IsBleEnabled();

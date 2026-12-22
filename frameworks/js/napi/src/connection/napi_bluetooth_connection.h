@@ -79,6 +79,9 @@ napi_value GetRemoteDeviceClass(napi_env env, napi_callback_info info);
 napi_value GetLocalName(napi_env env, napi_callback_info info);
 napi_value GetPairedDevices(napi_env env, napi_callback_info info);
 napi_value GetProfileConnectionState(napi_env env, napi_callback_info info);
+#ifndef BLUETOOTH_API_SINCE_10
+napi_value GetProfileConnectionStateOld(napi_env env, napi_callback_info info);
+#endif
 napi_value SetDevicePairingConfirmation(napi_env env, napi_callback_info info);
 napi_value SetLocalName(napi_env env, napi_callback_info info);
 napi_value SetBluetoothScanMode(napi_env env, napi_callback_info info);

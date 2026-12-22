@@ -229,7 +229,8 @@ public:
      * @return Returns <b>true</b> if the operation is successful;
      *         returns <b>false</b> if the operation fails.
      */
-    bool RemovePair(int32_t transport, const RawAddress &device) override;
+    bool RemovePair(int32_t transport, const RawAddress &device,
+        const std::string &callingName) override;
 
     /**
      * @brief Get device pair state.
@@ -1019,10 +1020,14 @@ private:
     void DeletePendingPairedDevice(const std::string device);
     void ReleaseBtChrInfos();
     bool IsCustomTypeSupported(const RawAddress &device, int32_t customType) const;
+    void TrySetCustomTypeByCod(const RawAddress &device) const;
+    void TrySetCustomTypeOnAudioUuidAdded(const RawAddress &device, const std::vector<Uuid> &prevUuids,
+        const std::vector<Uuid> &currUuids);
     bool GetHwPropertyInfo(const RawAddress &device, bt_property_type_t type, std::string &property, bool toHex = true);
     bool IsNeededReturnCodForAudio(int32_t uid, int32_t customType) const;
     void GetPeripheralCod(const RawAddress &device, int32_t &cod) const;
-    bool RemovePairInner(int32_t transport, const RawAddress &device) const;
+    bool RemovePairInner(int32_t transport, const RawAddress &device,
+        const std::string &callingName = "") const;
     void CheckDeviceUuidsAndSendChr(std::shared_ptr<BluetoothDevice> remoteDevice);
     void HandleBondStateFailed(
         bt_status_t status, std::shared_ptr<BluetoothDevice> remoteDevice, const RawAddress &device);

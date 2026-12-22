@@ -14,12 +14,16 @@
  */
 
 #include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 #include "bluetooth_access_token_mock.h"
 #include "bluetooth_errorcode.h"
 #include "bluetooth_audio_manager.h"
 #include "bluetooth_host.h"
 #include "bluetooth_remote_device.h"
 #include "bluetooth_log.h"
+
+constexpr auto WAIT_100MS = std::chrono::milliseconds(100);
 
 using namespace testing;
 using namespace testing::ext;
@@ -55,7 +59,7 @@ AudioManagerTest::~AudioManagerTest()
 void AudioManagerTest::SetUpTestCase(void)
 {
     HILOGI("SetUpTestCase start");
-    BluetoothAccessTokenMock::SetNativeTokenInfo();
+    BluetoothAccessTokenMock::SetHapTokenInfo();
     host_ = &BluetoothHost::GetDefaultHost();
 
     bool isBleEnable = host_->IsBleEnabled();
@@ -89,7 +93,7 @@ void AudioManagerTest::DisableBt()
     HILOGI("DisableBt start, btState = %{public}d", btState);
     if ((btState != BTStateID::STATE_TURNING_OFF) && (btState != BTStateID::STATE_TURN_OFF)) {
         host_->DisableBt();
-        sleep(TIME);
+        std::this_thread::sleep_for(WAIT_100MS);
     }
 }
 
@@ -181,7 +185,7 @@ HWTEST_F(AudioManagerTest, AudioManager_IsWearDetectionSupported_003, TestSize.L
     host_ = &BluetoothHost::GetDefaultHost();
     host_->DisableBt();
     host_->DisableBle();
-    sleep(TIME);
+    std::this_thread::sleep_for(WAIT_100MS);
 
     bool isSupported = false;
     BluetoothRemoteDevice device("11:11:11:11:11:11", BT_TRANSPORT_BREDR);
@@ -201,7 +205,7 @@ HWTEST_F(AudioManagerTest, AudioManager_SendDeviceSelection_003, TestSize.Level1
     host_ = &BluetoothHost::GetDefaultHost();
     host_->DisableBt();
     host_->DisableBle();
-    sleep(TIME);
+    std::this_thread::sleep_for(WAIT_100MS);
 
     BluetoothRemoteDevice device("11:11:11:11:11:11", BT_TRANSPORT_BREDR);
     int error = BluetoothAudioManager::GetInstance().SendDeviceSelection(device, 1, 2, 3);

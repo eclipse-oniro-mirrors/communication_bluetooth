@@ -15,10 +15,10 @@ import("//build/test.gni")
 import("//foundation/communication/bluetooth/test/unittest/unittest.gni")
 
 module_output_path = "bluetooth/bluetooth"
+BT_ROOT = "//foundation/communication/bluetooth"
 PART_DIR = "//foundation/communication/bluetooth/services/bluetooth"
 BT_SERVICE_DIR = "$PART_DIR/service"
-
-###############################################################################
+FWK_DIR = "//foundation/communication/bluetooth/frameworks"
 
 config("module_private_config") {
   visibility = [ ":*" ]
@@ -54,6 +54,50 @@ config("module_private_config") {
     "protected = public",
   ]
 }
+
+config("server_cov_include_config") {
+  include_dirs = [
+    "$BT_ROOT/interfaces/inner_api/include",
+    "$FWK_DIR/inner/ipc/common",
+    "$FWK_DIR/inner/ipc/include",
+    "$FWK_DIR/inner/include",
+    "$PART_DIR/server/src",
+    "$PART_DIR/common/include",
+    "$PART_DIR/btchr/include",
+    "$BT_SERVICE_DIR/src/ble",
+    "$BT_SERVICE_DIR/src/classic",
+  ]
+}
+
+SERVER_COV_DEPS = [
+  "//foundation/communication/bluetooth/frameworks/inner:btcommon",
+  "//foundation/communication/bluetooth/frameworks/inner:btframework",
+  "${bluetooth_unittest_utils_path}:unittest_utils_static",
+  "$PART_DIR/service:btservice_static",
+  "$PART_DIR/server:bluetooth_server_static",
+  "$PART_DIR/ipc:bt_service_ipc",
+  "//foundation/communication/bluetooth/services/bluetooth/stack_interface:stack_interface",
+  "//foundation/communication/bluetooth/services/bluetooth/vendor_interface:vendor_interface",
+]
+
+SERVER_COV_EXTERNAL_DEPS = [
+  "access_token:libaccesstoken_sdk",
+  "common_event_service:cesfwk_innerkits",
+  "c_utils:utils",
+  "eventhandler:libeventhandler",
+  "hilog:libhilog",
+  "hisysevent:libhisysevent",
+  "hitrace:hitrace_meter",
+  "init:libbegetutil",
+  "ipc:ipc_core",
+  "ipc:ipc_single",
+  "googletest:gmock_main",
+  "googletest:gtest_main",
+  "resource_management:global_resmgr",
+  "safwk:system_ability_fwk",
+  "samgr:samgr_proxy",
+  "wifi:wifi_sdk",
+]
 
 ohos_unittest("btfw_hfp_hf_server_test") {
   module_out_path = module_output_path
@@ -104,11 +148,92 @@ ohos_unittest("btfw_hfp_hf_server_test") {
   }
 }
 
-################################################################################
+ohos_unittest("btfw_server_host_cov_test") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "server_host_cov_test.cpp",
+  ]
+  configs = [
+    ":module_private_config",
+    ":server_cov_include_config",
+    "${bluetooth_config_path}:feature_flags",
+    "${bluetooth_unittest_utils_path}:unittest_utils_config",
+  ]
+  deps = SERVER_COV_DEPS
+  external_deps = SERVER_COV_EXTERNAL_DEPS
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+  if (bluetooth_resourceschedule) {
+    external_deps += [ "resource_schedule_service:ressched_client" ]
+  }
+}
+
+ohos_unittest("btfw_server_ble_cov_test") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "server_ble_cov_test.cpp",
+  ]
+  configs = [
+    ":module_private_config",
+    ":server_cov_include_config",
+    "${bluetooth_config_path}:feature_flags",
+    "${bluetooth_unittest_utils_path}:unittest_utils_config",
+  ]
+  deps = SERVER_COV_DEPS
+  external_deps = SERVER_COV_EXTERNAL_DEPS
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+  if (bluetooth_resourceschedule) {
+    external_deps += [ "resource_schedule_service:ressched_client" ]
+  }
+}
+
+ohos_unittest("btfw_server_profile_cov_test") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "server_profile_cov_test.cpp",
+  ]
+  configs = [
+    ":module_private_config",
+    ":server_cov_include_config",
+    "${bluetooth_config_path}:feature_flags",
+    "${bluetooth_unittest_utils_path}:unittest_utils_config",
+  ]
+  deps = SERVER_COV_DEPS
+  external_deps = SERVER_COV_EXTERNAL_DEPS
+  if (bluetooth_ffrt_enable) {
+    external_deps += [ "ffrt:libffrt" ]
+  }
+  if (bluetooth_resourceschedule) {
+    external_deps += [ "resource_schedule_service:ressched_client" ]
+  }
+}
+
 group("unittest") {
   testonly = true
 
-  deps = []
+  deps = [
+    ":btfw_server_host_cov_test",
+    ":btfw_server_ble_cov_test",
+    ":btfw_server_profile_cov_test",
+  ]
 
   if (bluetooth_hfp_hf_feature_switch) {
     deps += [

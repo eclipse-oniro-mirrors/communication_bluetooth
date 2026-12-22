@@ -215,7 +215,14 @@ void FuzzRecordAndWakeup(const std::string &addr, FuzzedDataProvider &provider)
     FuzzAppWakeup(*ueManager, provider, text);
     ueManager->WriteCallMusicLinkStatusRecordUe(value, value, text, text, text);
     ueManager->WriteCallServiceStatusRecordUe(text, text, text, text);
-    ueManager->WriteContactsSynStatusRecordUe(text, text, text, text, text);
+    ContactsSynStatusRecord contactsRecord;
+    contactsRecord.addr = addr;
+    contactsRecord.pbapConnecting = text;
+    contactsRecord.syncEnd = text;
+    contactsRecord.connResult = value;
+    contactsRecord.hasSyncResult = provider.ConsumeBool();
+    contactsRecord.syncFailReason = value;
+    ueManager->WriteContactsSynStatusRecordUe(contactsRecord);
     ueManager->WriteScanDelayUe(text, text, text);
     // device strings with and without the "_" separator take different address-splitting paths
     ueManager->WriteAbnormalStreamUe(addr + "_" + secondAddr, text, text, value, value);

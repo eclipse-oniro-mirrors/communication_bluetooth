@@ -140,12 +140,25 @@ public:
             mgr->OnProfileStateChanged(addr, ProfileType::PBAP_PCE, state, -1);
         });
     }
-    void OnSyncStateChange(const RawAddress &device, int syncState) override
+    void OnSyncStateChange(const RawAddress &, int) override {}
+    void OnConnectFailed(const RawAddress &device, int reason) override
     {
         std::string addr = device.GetAddress();
         CarPolicyManager *mgr = &owner_;
-        DoInCarPolicyThread([mgr, addr, syncState]() {
-            mgr->OnPbapActionCompleted(addr, syncState);
+        DoInCarPolicyThread([mgr, addr, reason]() {
+            mgr->OnPbapConnectFailed(addr, reason);
+        });
+    }
+    void OnSyncEvent(const RawAddress &device, PbapPceSyncEvent event, int failReason) override
+    {
+        std::string addr = device.GetAddress();
+        CarPolicyManager *mgr = &owner_;
+        DoInCarPolicyThread([mgr, addr, event, failReason]() {
+            if (event == PbapPceSyncEvent::STARTED) {
+                mgr->OnPbapSyncStarted(addr);
+            } else {
+                mgr->OnPbapSyncFinished(addr, failReason);
+            }
         });
     }
 
@@ -238,8 +251,18 @@ public:
         if (transport != ADAPTER_BREDR || state != STATE_TURN_ON) {
             return;
         }
+        // BT_ON 补注册（开机 Init 时 DataShare 可能未就绪）：须在本线程（AdapterManager 线程）同步执行，
+        // 与 Uninit 中的注销同线程串行；不可投递到 car policy 线程，否则与注销并发读写观察者成员。
+        CarPolicyDispatcher &dispatcher = owner_.GetDispatcher();
+        dispatcher.RegisterFaBtMusicObservers();
+        dispatcher.RegisterSmartCallTransferObserver();
+        dispatcher.RegisterBtSettingsUiObserver();
         CarPolicyManager *mgr = &owner_;
-        DoInCarPolicyThread([mgr]() {
+        uint64_t sessionId = owner_.GetSessionId();
+        DoInCarPolicyThread([mgr, sessionId]() {
+            if (!mgr->IsInitialized() || mgr->GetSessionId() != sessionId) {
+                return;
+            }
             mgr->OnBluetoothOn();
         });
     }

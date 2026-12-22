@@ -76,6 +76,9 @@ ohos_unittest("btfw_pan_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -111,6 +114,9 @@ if (bluetooth_pan_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -146,6 +152,9 @@ if (bluetooth_pan_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -175,6 +184,9 @@ if (bluetooth_pan_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -209,6 +221,9 @@ if (bluetooth_pan_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -244,6 +259,9 @@ if (bluetooth_pan_feature) {
     ]
 
     external_deps = [
+      "samgr:samgr_proxy",
+      "ipc:ipc_core",
+      "common_event_service:cesfwk_innerkits",
       "c_utils:utils",
       "hilog:libhilog",
       "ipc:ipc_single",
@@ -279,6 +297,9 @@ ohos_unittest("btfw_bluetooth_pan_proxy_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -313,6 +334,9 @@ ohos_unittest("btfw_pan_observer_stub_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",

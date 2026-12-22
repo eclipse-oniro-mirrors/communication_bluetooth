@@ -90,7 +90,10 @@ napi_status NapiIsFunction(napi_env env, napi_value value)
     return g_napiIsFunction ? napi_ok : napi_invalid_arg;
 }
 
-NapiCallback::NapiCallback(napi_env env, napi_value callback) {}
+NapiCallback::NapiCallback(napi_env env, napi_value callback) : env_(env)
+{
+    envValidity_ = std::make_shared<NapiEnvValidity>();
+}
 NapiCallback::~NapiCallback() {}
 
 static int g_napiCallFunctionCount = 0;

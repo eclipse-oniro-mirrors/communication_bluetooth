@@ -104,7 +104,8 @@ public:
      * @brief Multi A2DP: device bound to a display, resync its abs volume state and stored volume
      *        to audio, same as SwitchAbsVolumeDevice(addr, true).
      * @param[in] addr The device.
-     * @return true if synced; false if avrcp abs volume is not connected yet for it.
+     * @return true if the abs volume callback of this device is still registered; false if the
+     *         avrcp abs volume is not connected yet for it.
      */
     bool SyncAbsVolumeOnZoneBound(const STACK::RawAddress &addr);
 #endif

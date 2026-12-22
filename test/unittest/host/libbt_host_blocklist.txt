@@ -22,3 +22,4 @@ src:*/host_stub_test.cpp
 src:*/test/unittest/host/host_stub_test.cpp
 src:*/bluetooth/test/unittest/host/host_stub_test.cpp
 src:*/bluetooth/test/unittest/host/host_stub_test.cpp
+src:*host_stub_truncation_test.cpp

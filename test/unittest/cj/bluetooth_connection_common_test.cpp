@@ -16,6 +16,9 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <cstdlib>
+
 #include "bluetooth_log.h"
 #include "bluetooth_connection_common.h"
 
@@ -46,6 +49,21 @@ static const std::string VALID_MAC_ADDRESSES[] = {
     "00:00:00:00:00:00",
     "a1:b2:c3:d4:e5:f6",
 };
+
+static const uint32_t PIN_TYPE_OTHER_LOW = 0x00;
+static const uint32_t PIN_TYPE_OTHER_HIGH = 0x01;
+static const uint32_t PIN_TYPE_CONFIRM_PASSKEY = 0x02;
+static const uint32_t PIN_TYPE_NOTIFY_PASSKEY = 0x04;
+static const uint32_t SHORT_PIN_CODE = 123;
+static const uint32_t ZERO_PIN_CODE = 0;
+static const uint32_t SIX_DIGIT_PIN_CODE = 123456;
+static const uint32_t SEVEN_DIGIT_PIN_CODE = 1000000;
+static const int PAIR_STATUS_NONE = 0x01;
+static const int PAIR_STATUS_PAIRING = 0x02;
+static const int PAIR_STATUS_PAIRED = 0x03;
+static const int PAIR_STATUS_UNKNOWN = 0x99;
+static const int BOND_STATUS_UNSET = -1;
+static const int BOND_STATUS_UNCHANGED = 7;
 
 static const std::string INVALID_MAC_ADDRESSES[] = {
     "",
@@ -188,6 +206,98 @@ HWTEST_F(CjBluetoothConnectionCommonTest, IsValidAddress_010, TestSize.Level1)
     HILOGI("IsValidAddress_010 enter");
     EXPECT_FALSE(IsValidAddress("00:11:22:33::55"));
     HILOGI("IsValidAddress_010 end");
+}
+
+
+/**
+ * @tc.name: GetFormatPinCode_001
+ * @tc.desc: Test PIN code formatting for confirm/notify passkey and other pair types
+ * @tc.type: FUNC
+ */
+HWTEST_F(CjBluetoothConnectionCommonTest, GetFormatPinCode_001, TestSize.Level1)
+{
+    HILOGI("GetFormatPinCode_001 enter");
+    // Pair types other than confirm/notify passkey keep the number as is.
+    EXPECT_EQ(GetFormatPinCode(PIN_TYPE_OTHER_LOW, SHORT_PIN_CODE), "123");
+    EXPECT_EQ(GetFormatPinCode(PIN_TYPE_OTHER_HIGH, ZERO_PIN_CODE), "0");
+    // Confirm and notify passkey values are padded to six digits.
+    EXPECT_EQ(GetFormatPinCode(PIN_TYPE_CONFIRM_PASSKEY, SHORT_PIN_CODE), "000123");
+    EXPECT_EQ(GetFormatPinCode(PIN_TYPE_NOTIFY_PASSKEY, ZERO_PIN_CODE), "000000");
+    EXPECT_EQ(GetFormatPinCode(PIN_TYPE_CONFIRM_PASSKEY, SIX_DIGIT_PIN_CODE), "123456");
+    EXPECT_EQ(GetFormatPinCode(PIN_TYPE_NOTIFY_PASSKEY, SEVEN_DIGIT_PIN_CODE), "1000000");
+    HILOGI("GetFormatPinCode_001 end");
+}
+
+/**
+ * @tc.name: MallocCString_001
+ * @tc.desc: Test C string allocation for empty and non-empty strings
+ * @tc.type: FUNC
+ */
+HWTEST_F(CjBluetoothConnectionCommonTest, MallocCString_001, TestSize.Level1)
+{
+    HILOGI("MallocCString_001 enter");
+    EXPECT_EQ(MallocCString(""), nullptr);
+    char *text = MallocCString("bluetooth");
+    ASSERT_NE(text, nullptr);
+    EXPECT_STREQ(text, "bluetooth");
+    free(text);
+    char *single = MallocCString("x");
+    ASSERT_NE(single, nullptr);
+    EXPECT_STREQ(single, "x");
+    free(single);
+    HILOGI("MallocCString_001 end");
+}
+
+/**
+ * @tc.name: Convert2CArrString_001
+ * @tc.desc: Test C string array conversion for empty, non-empty and empty element inputs
+ * @tc.type: FUNC
+ */
+HWTEST_F(CjBluetoothConnectionCommonTest, Convert2CArrString_001, TestSize.Level1)
+{
+    HILOGI("Convert2CArrString_001 enter");
+    std::vector<std::string> empty;
+    CArrString emptyRes = Convert2CArrString(empty);
+    EXPECT_EQ(emptyRes.head, nullptr);
+    EXPECT_EQ(emptyRes.size, 0);
+
+    std::vector<std::string> tids = {"a", "bb", ""};
+    CArrString res = Convert2CArrString(tids);
+    ASSERT_EQ(res.size, 3);
+    ASSERT_NE(res.head, nullptr);
+    EXPECT_STREQ(res.head[0], "a");
+    EXPECT_STREQ(res.head[1], "bb");
+    EXPECT_EQ(res.head[2], nullptr);
+    for (int64_t i = 0; i < res.size; i++) {
+        free(res.head[i]);
+    }
+    free(res.head);
+    HILOGI("Convert2CArrString_001 end");
+}
+
+/**
+ * @tc.name: DealPairStatus_001
+ * @tc.desc: Test the pair status mapping for none, pairing, paired and unknown statuses
+ * @tc.type: FUNC
+ */
+HWTEST_F(CjBluetoothConnectionCommonTest, DealPairStatus_001, TestSize.Level1)
+{
+    HILOGI("DealPairStatus_001 enter");
+    // PAIR_NONE(0x01), PAIR_PAIRING(0x02), PAIR_PAIRED(0x03) from bt_def.h.
+    int bondStatus = BOND_STATUS_UNSET;
+    DealPairStatus(PAIR_STATUS_NONE, bondStatus);
+    EXPECT_EQ(bondStatus, static_cast<int>(BondState::BOND_STATE_INVALID));
+    bondStatus = BOND_STATUS_UNSET;
+    DealPairStatus(PAIR_STATUS_PAIRING, bondStatus);
+    EXPECT_EQ(bondStatus, static_cast<int>(BondState::BOND_STATE_BONDING));
+    bondStatus = BOND_STATUS_UNSET;
+    DealPairStatus(PAIR_STATUS_PAIRED, bondStatus);
+    EXPECT_EQ(bondStatus, static_cast<int>(BondState::BOND_STATE_BONDED));
+    // An unknown status keeps the previous value.
+    bondStatus = BOND_STATUS_UNCHANGED;
+    DealPairStatus(PAIR_STATUS_UNKNOWN, bondStatus);
+    EXPECT_EQ(bondStatus, BOND_STATUS_UNCHANGED);
+    HILOGI("DealPairStatus_001 end");
 }
 
 }  // namespace CJBluetoothConnection

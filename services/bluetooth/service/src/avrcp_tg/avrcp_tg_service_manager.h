@@ -41,7 +41,11 @@ public:
 #ifdef MULTI_A2DP_ENABLED
     void AddActiveDevice(const RawAddress &rawAddr);
     void RemoveActiveDevice(const RawAddress &rawAddr);
-    bool SyncAbsVolumeOnZoneBound(const RawAddress &rawAddr);
+    /* Must run on the AVRCP TG thread, before MultiA2dpManager::Init so no bound event is missed. */
+    void RegisterAbsVolumeSyncOnZoneBound();
+    /* Must run on the AVRCP TG thread and be followed by MultiA2dpManager::Cleanup on the same
+     * thread; clearing the bindings is what makes already queued syncs drop. */
+    void UnregisterAbsVolumeSyncOnZoneBound();
 #endif
     void DisableBipService();
 

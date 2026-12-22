@@ -167,27 +167,29 @@ void FfiGattServerCallback::OnDescriptorWriteRequest(
 
 void FfiGattServerCallback::OnConnectionStateUpdate(const BluetoothRemoteDevice& device, int state)
 {
-    std::lock_guard<std::mutex> lock(FfiGattServer::deviceListMutex_);
-    if (state == static_cast<int>(BTConnectState::CONNECTED)) {
-        HILOGI("connected");
-        bool hasAddr = false;
-        for (auto it = FfiGattServer::deviceList_.begin(); it != FfiGattServer::deviceList_.end(); ++it) {
-            if (*it == device.GetDeviceAddr()) {
-                hasAddr = true;
-                break;
+    {
+        std::lock_guard<std::mutex> lock(FfiGattServer::deviceListMutex_);
+        if (state == static_cast<int>(BTConnectState::CONNECTED)) {
+            HILOGI("connected");
+            bool hasAddr = false;
+            for (auto it = FfiGattServer::deviceList_.begin(); it != FfiGattServer::deviceList_.end(); ++it) {
+                if (*it == device.GetDeviceAddr()) {
+                    hasAddr = true;
+                    break;
+                }
             }
-        }
-        if (!hasAddr) {
-            HILOGI("add devices");
-            FfiGattServer::deviceList_.push_back(device.GetDeviceAddr());
-        }
-    } else if (state == static_cast<int>(BTConnectState::DISCONNECTED)) {
-        HILOGI("disconnected");
-        for (auto it = FfiGattServer::deviceList_.begin(); it != FfiGattServer::deviceList_.end(); ++it) {
-            if (*it == device.GetDeviceAddr()) {
-                HILOGI("romove device");
-                FfiGattServer::deviceList_.erase(it);
-                break;
+            if (!hasAddr) {
+                HILOGI("add devices");
+                FfiGattServer::deviceList_.push_back(device.GetDeviceAddr());
+            }
+        } else if (state == static_cast<int>(BTConnectState::DISCONNECTED)) {
+            HILOGI("disconnected");
+            for (auto it = FfiGattServer::deviceList_.begin(); it != FfiGattServer::deviceList_.end(); ++it) {
+                if (*it == device.GetDeviceAddr()) {
+                    HILOGI("romove device");
+                    FfiGattServer::deviceList_.erase(it);
+                    break;
+                }
             }
         }
     }

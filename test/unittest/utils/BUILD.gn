@@ -70,6 +70,7 @@ ohos_unittest("btfw_utils_unit_test") {
   module_out_path = module_output_path
 
   sources = [
+    "bluetooth_utils_test.cpp",
     "semaphore_test.cpp",
   ]
 
@@ -81,6 +82,9 @@ ohos_unittest("btfw_utils_unit_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -96,6 +100,10 @@ ohos_unittest("btfw_utils_unit_test") {
 
 ohos_unittest("btfw_permission_manager_test") {
   module_out_path = module_output_path
+  sanitize = {
+    cfi = true  # Enable/disable control flow integrity detection
+    cfi_cross_dso = true  # Cross-SO CFI Checks
+  }
 
   sources = [
     "permission_manager_test.cpp",
@@ -111,6 +119,9 @@ ohos_unittest("btfw_permission_manager_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -144,6 +155,7 @@ ohos_unittest("btfw_permission_manager_isuserealaddr_test") {
   ]
 
   external_deps = [
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "samgr:samgr_proxy",
@@ -177,6 +189,8 @@ ohos_unittest("btfw_utils_common_event_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "c_utils:utils",
     "common_event_service:cesfwk_innerkits",
     "hilog:libhilog",
@@ -209,6 +223,9 @@ ohos_unittest("btfw_utils_thread_util_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "googletest:gmock_main",
@@ -239,6 +256,9 @@ ohos_unittest("btfw_utils_dynamic_library_loader_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -269,6 +289,9 @@ ohos_unittest("btfw_utils_log_utils_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "ipc:ipc_single",
@@ -298,6 +321,9 @@ ohos_unittest("btfw_json_utils_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "googletest:gmock_main",
@@ -328,6 +354,9 @@ ohos_unittest("btfw_hash_utils_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "googletest:gmock_main",
@@ -361,6 +390,9 @@ ohos_unittest("btfw_control_intercept_plugin_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "googletest:gmock_main",
@@ -390,6 +422,9 @@ ohos_unittest("btfw_freeze_utils_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "googletest:gmock_main",
@@ -420,6 +455,8 @@ ohos_unittest("btfw_system_ability_subscriber_test") {
   ]
 
   external_deps = [
+    "ipc:ipc_core",
+    "common_event_service:cesfwk_innerkits",
     "c_utils:utils",
     "hilog:libhilog",
     "samgr:samgr_proxy",
@@ -447,6 +484,8 @@ ohos_unittest("btfw_app_behavior_reporter_test") {
   ]
 
   external_deps = [
+    "samgr:samgr_proxy",
+    "ipc:ipc_core",
     "ability_base:want",
     "c_utils:utils",
     "common_event_service:cesfwk_innerkits",

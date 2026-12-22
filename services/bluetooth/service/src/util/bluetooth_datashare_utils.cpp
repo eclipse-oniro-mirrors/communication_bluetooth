@@ -29,7 +29,6 @@
 #include "bluetooth_os_account.h"
 
 #ifdef BLUETOOTH_OS_ACCOUNT
-#include "os_account_manager.h"
 #include "os_account_subprofile_client.h"
 #endif
 
@@ -44,7 +43,9 @@ constexpr const char *SETTINGS_DATA_COLUMN_VALUE = "VALUE";
 constexpr const char *SETTINGS_DATASHARE_BASE_URI = "datashare:///com.ohos.settingsdata/entry/settingsdata/";
 constexpr const char *SETTINGS_DATASHARE_USER_TABLE_PREFIX = "USER_SETTINGSDATA_";
 constexpr const char *SETTINGS_DATASHARE_PROXY_KEY_SUFFIX = "?Proxy=true&key=";
-constexpr uint64_t MAIN_DRIVING_DISPLAY_ID = 0;
+#ifdef BLUETOOTH_OS_ACCOUNT
+constexpr int32_t MAIN_DRIVING_USER_ID = 100;
+#endif
 } // namespace
 
 BluetoothDataShareHelperUtils::BluetoothDataShareHelperUtils()
@@ -206,16 +207,7 @@ bool BluetoothDataShareQuery(const char *uriStr, const char *keyStr, std::string
 int32_t BluetoothGetMainDrivingUserId()
 {
 #ifdef BLUETOOTH_OS_ACCOUNT
-    // 主驾屏幕的 displayId 固定为 0
-    int32_t localId = INVALID_ID;
-    ErrCode err = AccountSA::OsAccountManager::GetForegroundOsAccountLocalId(MAIN_DRIVING_DISPLAY_ID, localId);
-    if (err != 0) {
-        HILOGE("BluetoothGetMainDrivingUserId: GetForegroundOsAccountLocalId failed, err=%{public}d", err);
-        return INVALID_ID;
-    }
-    HILOGI("BluetoothGetMainDrivingUserId: displayId=%{public}" PRIu64 ", userId=%{public}d",
-        MAIN_DRIVING_DISPLAY_ID, localId);
-    return localId;
+    return MAIN_DRIVING_USER_ID;
 #else
     return INVALID_ID;
 #endif

@@ -41,7 +41,7 @@ namespace OHOS {
 namespace bluetooth {
 constexpr int TIME = 2;
 static BluetoothHost *host_;
-static std::shared_ptr<OHOS::Wifi::MockWifiDevice> wifiDeviceMock = std::make_shared<OHOS::Wifi::MockWifiDevice>();
+static std::shared_ptr<OHOS::Wifi::MockWifiDevice> g_wifiDeviceMock = std::make_shared<OHOS::Wifi::MockWifiDevice>();
 
 class BluetoothFastScanManagerTest : public testing::Test {
 public:
@@ -60,7 +60,7 @@ public:
         }
 
         BluetoothFastScanManager::GetInstance().Init();
-        BluetoothFastScanManager::GetInstance().wifiDevice_ = wifiDeviceMock;
+        BluetoothFastScanManager::GetInstance().wifiDevice_ = g_wifiDeviceMock;
         if (BluetoothFastScanManager::GetInstance().btFastScanEventType_.empty()) {
             BluetoothFastScanManager::GetInstance().btFastScanEventType_ = {
                 {CommonEventSupport::COMMON_EVENT_SCREEN_ON, BtFastScanEventType::SCREEN_ON},
@@ -76,7 +76,7 @@ public:
         BluetoothFastScanManager::GetInstance().UnRegisterCommonEvent();
         BluetoothFastScanManager::GetInstance().DeRegisterAppObserver();
         utility::CloseAllTimer();
-        wifiDeviceMock = nullptr;
+        g_wifiDeviceMock = nullptr;
     }
     void SetUp()
     {
@@ -144,6 +144,7 @@ HWTEST_F(BluetoothFastScanManagerTest, FastScan_Mgr_UpdateFastScanMode_001, Test
     BluetoothFastScanManager::GetInstance().isBluetoothEnable_ = true;
     BluetoothFastScanManager::GetInstance().isScreenOn_ = true;
     BluetoothFastScanManager::GetInstance().isWifiOn_ = true;
+    BluetoothFastScanManager::GetInstance().isCallStateIdle_ = true;
     BluetoothFastScanManager::GetInstance().isWhiteApp_ = false;
     BluetoothFastScanManager::GetInstance().UpdateFastScanMode();
     EXPECT_FALSE(BluetoothFastScanManager::GetInstance().isFastScanEnabled_);
