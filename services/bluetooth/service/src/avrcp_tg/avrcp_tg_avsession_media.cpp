@@ -902,17 +902,6 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
     if (!avSessionController_) {
         return;
     }
-
-    auto iter = avrcpToAKeyEventCodeMap_.find(key);
-    if (iter == avrcpToAKeyEventCodeMap_.end()) {
-        HILOGW("don't deal key %{public}x.", key);
-        return;
-    }
-    // 优先按本耳机上的应用 uid 下发控制命令，uid 为空或接口异常时退化到原有流程
-    if (TrySendKeyEventByUid(key, activeAddress_)) {
-        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
-        return;
-    }
     // record last pause session
     if (key == AVRC_ID_PAUSE) {
         lastPauseSessionId_ = avSessionController_->GetSessionId();
@@ -921,7 +910,11 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventByWearDetection(uint8_t key, Key
         HILOGI("topSession is not match with last pause session, not send play to topSession");
         return;
     }
-
+    auto iter = avrcpToAKeyEventCodeMap_.find(key);
+    if (iter == avrcpToAKeyEventCodeMap_.end()) {
+        HILOGW("don't deal key %{public}x.", key);
+        return;
+    }
     auto keyEvent = OHOS::MMI::KeyEvent::Create();
     if (keyEvent == nullptr) {
         HILOGE("KeyEvent::Create error.");

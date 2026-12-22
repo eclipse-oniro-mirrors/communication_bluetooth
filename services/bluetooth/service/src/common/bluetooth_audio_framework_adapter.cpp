@@ -27,9 +27,7 @@
 #include "interface_profile_manager.h"
 #include "interface_profile_a2dp_src.h"
 #include "log.h"
-#include <algorithm>
 #include <memory>
-#include <vector>
 #include "hfp_ag_defines.h"
 #include "hfp_hf_defines.h"
 #include "hfp_ag_system_interface.h"
@@ -49,7 +47,6 @@ namespace bluetooth {
 const char *const EMPTY_ADDRESS = "00:00:00:00:00:00";
 const char *const NULL_ADDRESS = "";
 const int32_t RENDERER_MAX_COUNT = 1000;
-
 std::atomic<bool> BluetoothAudioFrameworkAdapter::BluetoothAdaptiveSpatialRenderingEnabledChangeListener::
     adaptiveSwitchStatus_ = false;
 BluetoothAudioFrameworkAdapter &BluetoothAudioFrameworkAdapter::GetInstance()
