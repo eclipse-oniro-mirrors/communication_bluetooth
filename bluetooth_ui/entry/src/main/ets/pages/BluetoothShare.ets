@@ -163,7 +163,7 @@ export struct BtServicesComponent {
 
   aboutToAppear() : void {
     console.log(TAG, 'aboutToAppear.');
-    if (BtServicesComponent.isPC()) {
+    if (!BtServicesComponent.isPC()) {
       return;
     }
     this.needDisableShare().then((disableShare: boolean) => {
