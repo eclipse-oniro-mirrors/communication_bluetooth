@@ -167,7 +167,7 @@ export struct BtServicesComponent {
       return;
     }
     this.needDisableShare().then((disableShare: boolean) => {
-      if(!disableShare) {
+      if (!disableShare) {
         return;
       }
       console.log(TAG, 'is PC IT device');
