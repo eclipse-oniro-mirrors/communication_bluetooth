@@ -21,6 +21,7 @@ import common from '@ohos.app.ability.common';
 import fs from '@ohos.file.fs';
 import fileUri from '@ohos.file.fileuri';
 import { BusinessError } from '@ohos.base';
+import osAccount from '@ohos.account.osAccount';
 
 export const CLOSE = 1;
 
@@ -33,6 +34,7 @@ const CONTROL_TYPE_ALLOW_SEND_RECEIVE: string = '1';
 const CONTROL_TYPE_DISALLOW_SEND_ALLOW_RECEIVE: string = '2';
 const MAX_FILE_NUM: number = 300;
 const TRANSMIT_CONTROL_PROP_KEY: string = 'persist.distributed_scene.datafiles_trans_ctrl';
+const CONSTRAINT_DISTRIBUTED_TRANSMISSION_OUTGOING: string = 'constraint.distributed.transmission.outgoing';
 
 @Entry
 @Component
@@ -84,13 +86,34 @@ export struct BtServicesComponent {
     }
   }
 
-  private needDisableShare() : boolean {
+  private async needDisableShare() : Promise<boolean> {
+    if (this.getSendPolicyByParam() == CONTROL_TYPE_DISALLOW_SEND_ALLOW_RECEIVE) {
+      return true;
+    }
+    return await this.isOsAccountConstraintEnabled();
+  }
+
+  private getSendPolicyByParam() : string {
     try {
       console.log(TAG, 'systemParameter get start');
       const info: string = systemParameter.getSync(TRANSMIT_CONTROL_PROP_KEY, CONTROL_TYPE_ALLOW_SEND_RECEIVE);
-      return info === CONTROL_TYPE_DISALLOW_SEND_ALLOW_RECEIVE;
+      return info
     } catch (err) {
       console.error(TAG, 'systemParameter get failed, msg: ${err.message}');
+      return CONTROL_TYPE_ALLOW_SEND_RECEIVE
+    }
+  }
+
+  private async isOsAccountConstraintEnabled() : Promise<boolean> {
+    try {
+      const accountManager = osAccount.getAccountManager();
+      const accountId: number = await accountManager.getOsAccountLocalId();
+      const isConstraintEnabled = await accountManager.isOsAccountConstraintEnabled(accountId,
+        CONSTRAINT_DISTRIBUTED_TRANSMISSION_OUTGOING);
+      console.info(TAG, 'isOsAccountConstraintEnabled: ${isConstraintEnabled}');
+      return isConstraintEnabled;
+    } catch (err) {
+      console.error(TAG, 'isOsAccountConstraintEnabled failed, msg: ${err.message}');
       return false;
     }
   }
@@ -140,7 +163,13 @@ export struct BtServicesComponent {
 
   aboutToAppear() : void {
     console.log(TAG, 'aboutToAppear.');
-    if (BtServicesComponent.isPC() && this.needDisableShare()) {
+    if (BtServicesComponent.isPC()) {
+      return;
+    }
+    this.needDisableShare().then((disableShare: boolean) => {
+      if(!disableShare){
+        return;
+      }
       console.log(TAG, 'is PC IT device');
       const session: UIExtensionContentSession | undefined =
         LocalStorage.getShared()?.get<UIExtensionContentSession>('session');
@@ -150,7 +179,7 @@ export struct BtServicesComponent {
       }
       console.log(TAG, 'closeSheetPage');
       this.closeSheetPage(session, CLOSE);
-    }
+    });
   }
 
   aboutToDisappear() : void {
