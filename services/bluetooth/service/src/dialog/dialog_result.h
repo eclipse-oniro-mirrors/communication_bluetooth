@@ -112,9 +112,6 @@ private:
     bool isCancelPairDialogResultReceived_ = false;
     bool cancelPairDialogResult_ = false;
     bool cancelPairDialogInProgress_ = false;
-
-    static constexpr int32_t DIALOG_RESULT_DELAY_MS = 10000;
-    static constexpr int32_t CANCEL_PAIR_DIALOG_RESULT_DELAY_MS = 30000;
 };
 } // namespace bluetooth
 } // namespace OHOS

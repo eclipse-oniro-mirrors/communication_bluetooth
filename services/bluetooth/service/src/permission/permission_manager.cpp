@@ -34,12 +34,14 @@ namespace Bluetooth {
 using namespace OHOS;
 using namespace Security::AccessToken;
 
+namespace {
 constexpr uint32_t TARGET_API_VERSION_MAJOR_DIV = 10000000;
 constexpr uint32_t TARGET_API_VERSION_MINOR_DIV = 100000;
 constexpr uint32_t TARGET_API_VERSION_PATCH_DIV = 1000;
 constexpr uint32_t TARGET_API_VERSION_LEVEL_MOD = 1000;
 constexpr uint32_t TARGET_API_VERSION_MINOR_MOD = 100;
 constexpr uint32_t TARGET_API_VERSION_PATCH_MOD = 100;
+}
 
 bool g_isAllGranted = false;
 

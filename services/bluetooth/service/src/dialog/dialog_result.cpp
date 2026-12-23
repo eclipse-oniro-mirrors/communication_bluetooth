@@ -28,6 +28,11 @@ namespace OHOS {
 namespace bluetooth {
 using namespace OHOS::Bluetooth;
 
+namespace {
+constexpr int32_t DIALOG_RESULT_DELAY_MS = 10000;
+constexpr int32_t CANCEL_PAIR_DIALOG_RESULT_DELAY_MS = 30000;
+}
+
 DialogResult::DialogResult()
 {}
 
