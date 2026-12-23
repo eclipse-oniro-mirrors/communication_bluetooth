@@ -87,7 +87,7 @@ export struct BtServicesComponent {
   }
 
   private async needDisableShare() : Promise<boolean> {
-    if (this.getSendPolicyByParam() == CONTROL_TYPE_DISALLOW_SEND_ALLOW_RECEIVE) {
+    if (this.getSendPolicyByParam() === CONTROL_TYPE_DISALLOW_SEND_ALLOW_RECEIVE) {
       return true;
     }
     return await this.isOsAccountConstraintEnabled();
@@ -97,10 +97,10 @@ export struct BtServicesComponent {
     try {
       console.log(TAG, 'systemParameter get start');
       const info: string = systemParameter.getSync(TRANSMIT_CONTROL_PROP_KEY, CONTROL_TYPE_ALLOW_SEND_RECEIVE);
-      return info
+      return info;
     } catch (err) {
       console.error(TAG, 'systemParameter get failed, msg: ${err.message}');
-      return CONTROL_TYPE_ALLOW_SEND_RECEIVE
+      return CONTROL_TYPE_ALLOW_SEND_RECEIVE;
     }
   }
 
@@ -110,10 +110,10 @@ export struct BtServicesComponent {
       const accountId: number = await accountManager.getOsAccountLocalId();
       const isConstraintEnabled = await accountManager.isOsAccountConstraintEnabled(accountId,
         CONSTRAINT_DISTRIBUTED_TRANSMISSION_OUTGOING);
-      console.info(TAG, 'isOsAccountConstraintEnabled: ${isConstraintEnabled}');
+      console.info(TAG, `isOsAccountConstraintEnabled: ${isConstraintEnabled}`);
       return isConstraintEnabled;
     } catch (err) {
-      console.error(TAG, 'isOsAccountConstraintEnabled failed, msg: ${err.message}');
+      console.error(TAG, `isOsAccountConstraintEnabled failed, msg: ${err.message}`);
       return false;
     }
   }
@@ -167,7 +167,7 @@ export struct BtServicesComponent {
       return;
     }
     this.needDisableShare().then((disableShare: boolean) => {
-      if(!disableShare){
+      if(!disableShare) {
         return;
       }
       console.log(TAG, 'is PC IT device');
