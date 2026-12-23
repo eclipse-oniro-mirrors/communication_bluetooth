@@ -1893,11 +1893,6 @@ int32_t BluetoothHostServer::RequestThirdPartyCancelPairDialog(const bluetooth::
     int32_t dialogRet = IAdapterManager::GetInstance()->RequestCancelPairDialogResult(realAddr);
     if (dialogRet != BT_NO_ERROR) {
         HILOGI("cancel pair dialog not confirmed, ret: %{public}d", dialogRet);
-        if ((dialogRet == BT_ERR_DIALOG_FOR_USER_REFUSE ||
-             dialogRet == BT_ERR_DIALOG_FOR_USER_NOT_RESPOND) &&
-            !IsDevicePaired(realAddr)) {
-            return BT_ERR_UNPAIRED_DEVICE;
-        }
         return dialogRet;
     }
     if (!IsDevicePaired(realAddr)) {
@@ -1923,9 +1918,6 @@ int32_t BluetoothHostServer::RemovePairForThirdParty(int32_t transport,
     } sessionGuard;
     (void)sessionGuard;
     bool removed = classicService->RemovePair(transport, realAddr, PermissionManager::GetCallingName());
-    if (!removed && !IsDevicePaired(realAddr)) {
-        return BT_ERR_UNPAIRED_DEVICE;
-    }
     if (!removed) {
         return BT_ERR_INTERNAL_ERROR;
     }
