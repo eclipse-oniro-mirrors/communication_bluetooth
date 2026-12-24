@@ -52,7 +52,9 @@ constexpr int32_t COVER_ART_STORAGE_MAX_ITEMS = 32;
 constexpr std::chrono::seconds AVRCP_TG_MEDIA_HOP_TIMEOUT {2};
 namespace OHOS {
 namespace bluetooth {
+namespace {
 const std::string INVALID_BT_MAC = "00:00:00:00:00:00";
+}  // namespace
 
 // 忽略大小写比较两个设备地址，避免上层传入的 mac 与音频侧返回的格式不一致导致漏匹配
 static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)

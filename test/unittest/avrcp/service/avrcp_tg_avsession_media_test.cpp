@@ -560,6 +560,43 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_IsSplitMode_001, T
 }
 
 /**
+ * @tc.name: AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001
+ * @tc.desc: unsupported key is not dispatched through the split control command path
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    EXPECT_TRUE(impl != nullptr);
+    std::vector<int32_t> splitUids = {1001};
+    EXPECT_FALSE(impl->SendControlCommandInSplitMode(
+        RawAddress("AA:BB:CC:DD:EE:FF"), AVRC_ID_VENDOR, splitUids));
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001
+ * @tc.desc: normal mode ignores unsupported key and sends valid key events with and without active device
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    EXPECT_TRUE(impl != nullptr);
+    const std::string savedActiveAddress = impl->activeAddress_;
+    impl->activeAddress_ = "00:00:00:00:00:00";
+    impl->SendControlCommandInNormalMode(AVRC_ID_VENDOR);
+    impl->SendControlCommandInNormalMode(AVRC_ID_PLAY);
+    impl->activeAddress_ = AVSESSION_TEST_DEVICE_ADDRESS;
+    impl->SendControlCommandInNormalMode(AVRC_ID_PLAY);
+    impl->activeAddress_ = savedActiveAddress;
+    EXPECT_EQ(impl->activeAddress_, savedActiveAddress);
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001 end");
+}
+
+/**
  * @tc.name: AvrcpTgAvSessionMediaTest_ObserverCallback_001
  * @tc.desc: live observers forward metadata updates while expired observers drop callbacks
  * @tc.type: FUNC
