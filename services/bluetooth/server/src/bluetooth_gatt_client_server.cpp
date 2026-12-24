@@ -319,7 +319,7 @@ private:
 
     sptr<IBluetoothGattClientCallback> callback_;
     sptr<CallbackDeathRecipient> deathRecipient_;
-    int applicationId_;
+    int applicationId_ = -1;
     uint64_t tokenId_;
     int sdkVersion_;  // JS application api sdk version
     bool isUseRealAddrFlag_;
@@ -391,6 +391,19 @@ BluetoothGattClientServer::impl::impl() : clientService_(nullptr), systemStateOb
 BluetoothGattClientServer::impl::~impl()
 {
     IAdapterManager::GetInstance()->DeregisterSystemStateObserver(*systemStateObserver_);
+}
+
+// 调用方必须持有 pimpl->registerMutex_。
+bool BluetoothGattClientServer::IsAppIdOwnedByCaller(int32_t appId, const bluetooth::CallerIdentity *caller)
+{
+    int32_t pid = (caller != nullptr) ? caller->pid : IPCSkeleton::GetCallingPid();
+    int32_t uid = (caller != nullptr) ? caller->uid : IPCSkeleton::GetCallingAppUid();
+    for (const auto &callback : pimpl->callbacks_) {
+        if (callback != nullptr && callback->GetAppId() == appId) {
+            return callback->GetPid() == pid && callback->GetUid() == uid;
+        }
+    }
+    return false;
 }
 
 BluetoothGattClientServer::BluetoothGattClientServer() : pimpl(new impl())
@@ -467,6 +480,7 @@ int BluetoothGattClientServer::DeregisterApplication(int32_t appId)
         HILOGE("request not support.");
         return bluetooth::GattStatus::REQUEST_NOT_SUPPORT;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     HiSysEventWrite(OHOS::HiviewDFX::HiSysEvent::Domain::BT_SERVICE, "GATT_APP_REGISTER",
         OHOS::HiviewDFX::HiSysEvent::EventType::STATISTIC,  "ACTION", "deregister",
         "SIDE", "client", "ADDRESS", "empty", "PID", OHOS::IPCSkeleton::GetCallingPid(),
@@ -506,6 +520,7 @@ int BluetoothGattClientServer::Connect(int32_t appId, bool autoConnect)
         HILOGE("request not support.");
         return BT_ERR_OBJECT_NULL;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     OHOS::Bluetooth::BluetoothHiTrace::BluetoothStartAsyncTrace("GATT_CLIENT_CONNECT", 1);
     int result = pimpl->clientService_->Connect(appId, autoConnect);
     OHOS::Bluetooth::BluetoothHiTrace::BluetoothFinishAsyncTrace("GATT_CLIENT_CONNECT", 1);
@@ -520,6 +535,7 @@ int BluetoothGattClientServer::Disconnect(int32_t appId)
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     return pimpl->clientService_->Disconnect(appId);
 }
 
@@ -533,6 +549,7 @@ int BluetoothGattClientServer::DiscoveryServices(int32_t appId)
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     CarKey::CarKeyProcessLogReport(CarKey::GATT_DISCOVERYSERVICES_START,
         pimpl->clientService_->GetConnectedDevice(appId), PermissionManager::GetCallingName());
     return pimpl->clientService_->DiscoveryServices(appId);
@@ -549,6 +566,8 @@ int BluetoothGattClientServer::ReadCharacteristic(int32_t appId, const Bluetooth
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId, &caller), BT_ERR_INTERNAL_ERROR,
+        "appId is not owned by caller");
     int32_t uid = caller.uid;
     int32_t pid = caller.pid;
 #ifdef RES_SCHED_SUPPORT
@@ -571,6 +590,7 @@ int BluetoothGattClientServer::ReadCharacteristicByUuid(int32_t appId, const std
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
 #ifdef RES_SCHED_SUPPORT
     int32_t uid = IPCSkeleton::GetCallingAppUid();
     int32_t pid = IPCSkeleton::GetCallingPid();
@@ -600,6 +620,8 @@ int BluetoothGattClientServer::WriteCharacteristic(int32_t appId, BluetoothGattC
         HILOGE("request not support.");
         return BT_ERR_GATT_CLIENT_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId, &caller), BT_ERR_INTERNAL_ERROR,
+        "appId is not owned by caller");
     int32_t uid = caller.uid;
     int32_t pid = caller.pid;
 #ifdef RES_SCHED_SUPPORT
@@ -624,6 +646,7 @@ int BluetoothGattClientServer::SignedWriteCharacteristic(int32_t appId, Bluetoot
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     return pimpl->clientService_->SignedWriteCharacteristic(appId, character);
 }
 
@@ -638,6 +661,8 @@ int BluetoothGattClientServer::ReadDescriptor(int32_t appId, const BluetoothGatt
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId, &caller), BT_ERR_INTERNAL_ERROR,
+        "appId is not owned by caller");
     int32_t uid = caller.uid;
     int32_t pid = caller.pid;
 #ifdef RES_SCHED_SUPPORT
@@ -664,6 +689,8 @@ int BluetoothGattClientServer::WriteDescriptor(int32_t appId, BluetoothGattDescr
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId, &caller), BT_ERR_INTERNAL_ERROR,
+        "appId is not owned by caller");
     int32_t uid = caller.uid;
     int32_t pid = caller.pid;
 #ifdef RES_SCHED_SUPPORT
@@ -685,6 +712,7 @@ int BluetoothGattClientServer::RequestExchangeMtu(int32_t appId, int32_t mtu)
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     CarKey::CarKeyProcessLogReport(CarKey::GATT_SET_MTU_START, pimpl->clientService_->GetConnectedDevice(appId),
         PermissionManager::GetCallingName());
     return pimpl->clientService_->RequestExchangeMtu(appId, mtu);
@@ -714,6 +742,7 @@ int BluetoothGattClientServer::RequestConnectionPriority(int32_t appId, int32_t 
         HILOGE("request not support.");
         return 0;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     return pimpl->clientService_->RequestConnectionPriority(appId, connPriority);
 }
 
@@ -728,6 +757,8 @@ int BluetoothGattClientServer::GetServices(int32_t appId, ::std::vector<Bluetoot
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId, &caller), BT_ERR_INTERNAL_ERROR,
+        "appId is not owned by caller");
     int32_t uid = caller.uid;
     int32_t pid = caller.pid;
 #ifdef RES_SCHED_SUPPORT
@@ -766,6 +797,7 @@ int BluetoothGattClientServer::ReadRemoteRssiValue(int32_t appId)
         HILOGE("request not support.");
         return 0;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     return pimpl->clientService_->ReadRemoteRssiValue(appId);
 }
 
@@ -781,6 +813,7 @@ int BluetoothGattClientServer::RequestNotification(int32_t appId, uint16_t chara
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
 
     if (pimpl->clientService_->RequestNotification(appId, characterhandle, enable) != GattStatus::GATT_SUCCESS) {
         return BT_ERR_INTERNAL_ERROR;
@@ -813,6 +846,7 @@ int BluetoothGattClientServer::SetPhy(int32_t appId, int32_t txPhy, int32_t rxPh
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     return pimpl->clientService_->SetPhy(appId, txPhy, rxPhy, phyOptions);
 }
 
@@ -825,6 +859,7 @@ int BluetoothGattClientServer::ReadPhy(int32_t appId)
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     return pimpl->clientService_->ReadPhy(appId);
 }
 
@@ -838,6 +873,7 @@ int BluetoothGattClientServer::RefreshServices(int32_t appId)
         HILOGE("request not support.");
         return BT_ERR_INTERNAL_ERROR;
     }
+    CHECK_AND_RETURN_LOG_RET(IsAppIdOwnedByCaller(appId), BT_ERR_INTERNAL_ERROR, "appId is not owned by caller");
     return pimpl->clientService_->RefreshServices(appId);
 }
 }  // namespace Bluetooth

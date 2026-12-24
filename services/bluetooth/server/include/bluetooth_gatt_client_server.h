@@ -20,6 +20,7 @@
 
 #include "bluetooth_gatt_client_stub.h"
 #include "bluetooth_types.h"
+#include "bt_caller_identity.h"
 #include "if_system_ability_manager.h"
 #include "iservice_registry.h"
 #include "system_ability.h"
@@ -61,6 +62,10 @@ public:
     int RefreshServices(int32_t appId) override;
 private:
     BLUETOOTH_DISALLOW_COPY_AND_ASSIGN(BluetoothGattClientServer);
+    // appId 必须是调用方注册的（注册时记录的 pid/uid）。
+    // 调用方必须持有 pimpl->registerMutex_（callbacks_ 由该锁保护）。
+    // 传入 caller 时复用其 pid/uid，传 nullptr 时读取当前 IPC 调用方。
+    bool IsAppIdOwnedByCaller(int32_t appId, const bluetooth::CallerIdentity *caller = nullptr);
     BLUETOOTH_DECLARE_IMPL();
 };
 }  // namespace Bluetooth
