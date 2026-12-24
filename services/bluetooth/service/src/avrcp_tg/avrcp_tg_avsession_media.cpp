@@ -243,7 +243,7 @@ private:
     bool IsSplitMode(const std::string &macAddress, std::vector<int32_t> &splitUids);
     bool SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
         const std::vector<int32_t> &splitUids);
-    void SendControlCommandInNormalMode(int32_t keyCode);
+    void SendControlCommandInNormalMode(uint8_t key);
     void RegisterAvSessionListener();
     // avrcp connect after music play, try create avsession controller
     void AttemptCreateAvSessionController();
@@ -867,18 +867,23 @@ bool AvrcpMediaInterfaceImpl::impl::SendControlCommandInSplitMode(const RawAddre
 }
 
 // 非分流场景发送按键对应的系统按键事件
-void AvrcpMediaInterfaceImpl::impl::SendControlCommandInNormalMode(int32_t keyCode)
+void AvrcpMediaInterfaceImpl::impl::SendControlCommandInNormalMode(uint8_t key)
 {
+    auto iter = avrcpToAKeyEventCodeMap_.find(key);
+    if (iter == avrcpToAKeyEventCodeMap_.end()) {
+        HILOGW("don't deal key %{public}x.", key);
+        return;
+    }
     auto keyEvent = OHOS::MMI::KeyEvent::Create();
     if (keyEvent == nullptr) {
         HILOGE("KeyEvent::Create error.");
         return;
     }
-    keyEvent->SetKeyCode(keyCode);
+    keyEvent->SetKeyCode(iter->second);
     keyEvent->SetKeyAction(MMI::KeyEvent::KEY_ACTION_DOWN);
 
     auto keyItem = MMI::KeyEvent::KeyItem();
-    keyItem.SetKeyCode(keyCode);
+    keyItem.SetKeyCode(iter->second);
     keyItem.SetDownTime(1);
     keyItem.SetPressed(true);
     keyEvent->AddKeyItem(keyItem);
@@ -1773,18 +1778,13 @@ bool AvrcpMediaInterfaceImpl::impl::CheckLoopModeChangedByAddr(const AVSession::
 void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
 {
     HITRACE_METER(BT_TRACE_TAG);
-    auto iter = avrcpToAKeyEventCodeMap_.find(key);
-    if (iter == avrcpToAKeyEventCodeMap_.end()) {
-        HILOGW("don't deal key %{public}x.", key);
-        return;
-    }
     // 分流场景按本耳机上的应用 uid 下发控制命令，否则走系统按键事件
     std::vector<int32_t> splitUids;
     bool isSplitMode = IsSplitMode(activeAddress_, splitUids);
     if (isSplitMode) {
         SendControlCommandInSplitMode(RawAddress(activeAddress_), key, splitUids);
     } else {
-        SendControlCommandInNormalMode(iter->second);
+        SendControlCommandInNormalMode(key);
     }
 }
 
