@@ -396,7 +396,6 @@ BluetoothGattClientServer::impl::~impl()
 // 调用方必须持有 pimpl->registerMutex_。
 bool BluetoothGattClientServer::IsAppIdOwnedByCaller(int32_t appId, const bluetooth::CallerIdentity *caller)
 {
-    HITRACE_METER(BT_TRACE_TAG);
     int32_t pid = (caller != nullptr) ? caller->pid : IPCSkeleton::GetCallingPid();
     int32_t uid = (caller != nullptr) ? caller->uid : IPCSkeleton::GetCallingAppUid();
     for (const auto &callback : pimpl->callbacks_) {
