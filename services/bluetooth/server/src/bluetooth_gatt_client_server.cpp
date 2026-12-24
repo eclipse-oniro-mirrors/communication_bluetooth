@@ -393,6 +393,7 @@ BluetoothGattClientServer::impl::~impl()
     IAdapterManager::GetInstance()->DeregisterSystemStateObserver(*systemStateObserver_);
 }
 
+// 调用方必须持有 pimpl->registerMutex_。
 bool BluetoothGattClientServer::IsAppIdOwnedByCaller(int32_t appId, const bluetooth::CallerIdentity *caller)
 {
     HITRACE_METER(BT_TRACE_TAG);
