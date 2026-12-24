@@ -217,7 +217,7 @@ void GattServerApplication::AddService(const Service &service)
             svc.push_back({
                 .uuid = ServiceUtil::UuidToStack(descriptor.uuid_),
                 .type = BTGATT_DB_DESCRIPTOR,
-                .permissions = static_cast<uint16_t>(characteristic.permissions_),
+                .permissions = static_cast<uint16_t>(descriptor.permissions_),
             });
         }
     }
