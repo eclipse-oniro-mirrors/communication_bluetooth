@@ -161,6 +161,8 @@ napi_value NapiAccess::DialogTypeInit(napi_env env)
     napi_value dialogType = nullptr;
     napi_create_object(env, &dialogType);
     SetNamedPropertyByInteger(env, dialogType, static_cast<int>(DialogBoxType::BLUETOOTH_SWITCH), "BLUETOOTH_SWITCH");
+    SetNamedPropertyByInteger(
+        env, dialogType, static_cast<int>(DialogBoxType::BLUETOOTH_UNPAIR), "BLUETOOTH_UNPAIR");
     return dialogType;
 }
 

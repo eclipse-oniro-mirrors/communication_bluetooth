@@ -23,10 +23,12 @@ namespace OHOS {
 namespace Bluetooth {
 class BtHicollieAdapter {
 public:
-    BtHicollieAdapter(const std::string &name)
+    static constexpr uint32_t TIMEOUT_SECOND_DEFAULT = 30;
+
+    BtHicollieAdapter(const std::string &name, uint32_t timeout = TIMEOUT_SECOND_DEFAULT,
+        uint32_t flags = HiviewDFX::XCOLLIE_FLAG_LOG | HiviewDFX::XCOLLIE_FLAG_RECOVERY)
     {
-        timerId_ = HiviewDFX::XCollie::GetInstance().SetTimer(name, TIMEOUT_SECOND_DEFAULT, nullptr, nullptr,
-            HiviewDFX::XCOLLIE_FLAG_LOG | HiviewDFX::XCOLLIE_FLAG_RECOVERY);
+        timerId_ = HiviewDFX::XCollie::GetInstance().SetTimer(name, timeout, nullptr, nullptr, flags);
     }
 
     ~BtHicollieAdapter()
@@ -35,7 +37,6 @@ public:
     }
 
 private:
-    const unsigned int TIMEOUT_SECOND_DEFAULT = 30;
     int timerId_;
 };
 }  // namespace Bluetooth

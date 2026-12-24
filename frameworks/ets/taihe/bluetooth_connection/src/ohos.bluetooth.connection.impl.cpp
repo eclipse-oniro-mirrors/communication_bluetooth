@@ -929,15 +929,22 @@ void CancelPairingDeviceSync(taihe::string_view deviceId)
 void CancelPairedDeviceSync(taihe::string_view deviceId)
 {
     HILOGD("enter");
+    std::vector<int32_t> validErrCodes = {
+        BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
+        BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
+        BT_ERR_DIALOG_FOR_USER_NOT_RESPOND, BT_ERR_DIALOG_FOR_USER_REFUSE,
+        BT_ERR_UNPAIRED_DEVICE, BT_ERR_INTERNAL_ERROR
+    };
+    TAIHE_BT_CONTEXT_WITHOUT_HA(validErrCodes);
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
-    TAIHE_BT_ASSERT_RETURN_VOID(checkRet, BT_ERR_INVALID_PARAM);
+    TAIHE_BT_ASSERT_RETURN_VOID_VERIFY(checkRet, BT_ERR_INVALID_PARAM);
 
     BluetoothRemoteDevice remoteDevice = BluetoothRemoteDevice(remoteAddr);
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int32_t err = host->RemovePair(remoteDevice);
     HILOGI("err: %{public}d", err);
-    TAIHE_BT_ASSERT_RETURN_VOID(err == BT_NO_ERROR, err);
+    TAIHE_BT_ASSERT_RETURN_VOID_VERIFY(err == BT_NO_ERROR, err);
 }
 
 void PairCredibleDeviceSync(taihe::string_view deviceId, ohos::bluetooth::connection::BluetoothTransport transport)

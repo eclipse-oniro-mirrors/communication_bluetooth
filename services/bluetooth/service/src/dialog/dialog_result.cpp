@@ -28,6 +28,11 @@ namespace OHOS {
 namespace bluetooth {
 using namespace OHOS::Bluetooth;
 
+namespace {
+constexpr int32_t DIALOG_RESULT_DELAY_MS = 10000;
+constexpr int32_t CANCEL_PAIR_DIALOG_RESULT_DELAY_MS = 30000;
+}
+
 DialogResult::DialogResult()
 {}
 
@@ -93,26 +98,28 @@ void DialogResult::NotifyBluetoothSwitchDialogResult(uint32_t dialogType, bool d
 void DialogResult::NotifyCancelPairDialogResult(uint32_t dialogType, bool dialogResult)
 {
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
-    if (dialogType == static_cast<uint32_t>(DialogBoxType::CANCEL_PAIR)) {
-        isCancelPairDialogResultReceived_ = true; // dialog result is received
-        cancelPairDialogResult_ = dialogResult;
-        HILOGI("[DialogResult] cancelPairDialogResult_ is %{public}d", cancelPairDialogResult_);
-        cancelPairDialogConditionVariable_.notify_all(); // notify waiting thread
+    if (dialogType != static_cast<uint32_t>(DialogBoxType::BLUETOOTH_UNPAIR)) {
+        return;
     }
+    if (!cancelPairDialogInProgress_) {
+        HILOGW("[DialogResult] no cancel pair dialog in progress, ignore late result");
+        return;
+    }
+    isCancelPairDialogResultReceived_ = true; // dialog result is received
+    cancelPairDialogResult_ = dialogResult;
+    HILOGI("[DialogResult] cancelPairDialogResult_ is %{public}d", cancelPairDialogResult_);
+    cancelPairDialogConditionVariable_.notify_all(); // notify waiting thread
 }
 
 int32_t DialogResult::HandleCancelPairDialogResult(void)
 {
     HILOGI("handle cancel pair dialog result");
-    {
-        std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
-        isCancelPairDialogResultReceived_ = false;
-    }
     WaitCancelPairDialogResultComplete();
     std::string callingName = PermissionManager::GetCallingName();
     std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
     if (!isCancelPairDialogResultReceived_) {
-        HILOGI("[DialogResult] No cancel pair dialog result within %{public}d milliseconds", DIALOG_RESULT_DELAY_MS);
+        HILOGI("[DialogResult] No cancel pair dialog result within %{public}d milliseconds",
+            CANCEL_PAIR_DIALOG_RESULT_DELAY_MS);
         BtChrUeManager::GetInstance()->WriteSwitchDialogResultUe(UE_COMMON_SCENE_CASE3,
             UE_COMMON_SCENE_CASE2, callingName);
         return BT_ERR_DIALOG_FOR_USER_NOT_RESPOND;
@@ -136,11 +143,31 @@ void DialogResult::WaitCancelPairDialogResultComplete(void)
         return;
     }
     // waiting for the cancel pair dialog result to be received or timed out
-    if (!cancelPairDialogConditionVariable_.wait_for(lock, std::chrono::milliseconds(DIALOG_RESULT_DELAY_MS),
+    if (!cancelPairDialogConditionVariable_.wait_for(lock,
+        std::chrono::milliseconds(CANCEL_PAIR_DIALOG_RESULT_DELAY_MS),
         [this]() { return isCancelPairDialogResultReceived_; })) {
         HILOGW("get cancel pair dialog result failed");
         return;
     }
+}
+
+bool DialogResult::BeginCancelPairDialog(void)
+{
+    std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
+    if (cancelPairDialogInProgress_) {
+        HILOGW("[DialogResult] cancel pair dialog is already in progress");
+        return false;
+    }
+    cancelPairDialogInProgress_ = true;
+    isCancelPairDialogResultReceived_ = false;
+    cancelPairDialogResult_ = false;
+    return true;
+}
+
+void DialogResult::EndCancelPairDialog(void)
+{
+    std::lock_guard<std::mutex> lock(cancelPairDialogMutex_);
+    cancelPairDialogInProgress_ = false;
 }
 
 bool DialogResult::GetIsDialogResultReceived(void)

@@ -34,6 +34,15 @@ namespace Bluetooth {
 using namespace OHOS;
 using namespace Security::AccessToken;
 
+namespace {
+constexpr uint32_t TARGET_API_VERSION_MAJOR_DIV = 10000000;
+constexpr uint32_t TARGET_API_VERSION_MINOR_DIV = 100000;
+constexpr uint32_t TARGET_API_VERSION_PATCH_DIV = 1000;
+constexpr uint32_t TARGET_API_VERSION_LEVEL_MOD = 1000;
+constexpr uint32_t TARGET_API_VERSION_MINOR_MOD = 100;
+constexpr uint32_t TARGET_API_VERSION_PATCH_MOD = 100;
+}
+
 bool g_isAllGranted = false;
 
 SafeMap<uint32_t, std::string> PermissionManager::callingNameCache_ {};
@@ -178,6 +187,91 @@ int32_t PermissionManager::GetApiVersion(uint32_t tokenId)
     return apiVersion;
 }
 
+bool PermissionManager::GetBundleInfo(const std::string &bundleName, int32_t userId, int32_t flags,
+    AppExecFwk::BundleInfo &bundleInfo, sptr<AppExecFwk::IBundleMgr> &bundleMgr)
+{
+    auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    if (systemAbilityManager == nullptr) {
+        HILOGE("[PERMISSION] fail to get system ability manager");
+        return false;
+    }
+    auto remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
+    if (remoteObject == nullptr) {
+        HILOGE("[PERMISSION] fail to get bundle manager remote object");
+        return false;
+    }
+    bundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
+    if (bundleMgr == nullptr) {
+        HILOGE("[PERMISSION] fail to get bundle manager proxy");
+        return false;
+    }
+    ErrCode ret = bundleMgr->GetBundleInfoV9(bundleName, flags, bundleInfo, userId);
+    if (ret != ERR_OK) {
+        HILOGE("[PERMISSION] GetBundleInfoV9 failed for %{public}s, errCode(%{public}d)",
+            bundleName.c_str(), ret);
+        return false;
+    }
+    return true;
+}
+
+void PermissionManager::DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
+    TargetApiVersion &version)
+{
+    uint32_t rawTargetVersion = bundleInfo.targetVersion;
+    int32_t apiLevel = static_cast<int32_t>(rawTargetVersion % TARGET_API_VERSION_LEVEL_MOD);
+    if (rawTargetVersion >= TARGET_API_VERSION_MAJOR_DIV) {
+        // Packed targetVersion: M*10^7 + m*10^5 + p*10^3 + API level (3 digits).
+        version.major = static_cast<int32_t>(rawTargetVersion / TARGET_API_VERSION_MAJOR_DIV);
+        version.minor = static_cast<int32_t>(
+            (rawTargetVersion / TARGET_API_VERSION_MINOR_DIV) % TARGET_API_VERSION_MINOR_MOD);
+        version.patch = static_cast<int32_t>(
+            (rawTargetVersion / TARGET_API_VERSION_PATCH_DIV) % TARGET_API_VERSION_PATCH_MOD);
+        if (version.minor == 0 && version.patch == 0) {
+            version.minor = bundleInfo.targetMinorApiVersion;
+            version.patch = bundleInfo.targetPatchApiVersion;
+        }
+    } else {
+        version.major = static_cast<int32_t>(rawTargetVersion);
+        version.minor = bundleInfo.targetMinorApiVersion;
+        version.patch = bundleInfo.targetPatchApiVersion;
+    }
+    HILOGI("[PERMISSION] raw targetVersion(%{public}u), target API version: %{public}d.%{public}d.%{public}d, "
+        "apiLevel(%{public}d)",
+        rawTargetVersion, version.major, version.minor, version.patch, apiLevel);
+}
+
+bool PermissionManager::GetCallingTargetApiVersion(TargetApiVersion &version)
+{
+    HITRACE_METER(BT_TRACE_TAG);
+    std::string bundleName = GetCallingName();
+    int32_t userId = GetCallingUserId();
+    if (bundleName.empty() || userId == INVALID_USER_ID) {
+        HILOGE("[PERMISSION] invalid bundleName or userId, bundleName(%{public}s), userId(%{public}d)",
+            bundleName.c_str(), userId);
+        return false;
+    }
+    AppExecFwk::BundleInfo bundleInfo;
+    sptr<AppExecFwk::IBundleMgr> bundleMgr;
+    int32_t flags = static_cast<int32_t>(AppExecFwk::GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_APPLICATION);
+    if (!GetBundleInfo(bundleName, userId, flags, bundleInfo, bundleMgr)) {
+        return false;
+    }
+    DecodeTargetApiVersion(bundleInfo, version);
+    return true;
+}
+
+bool PermissionManager::IsTargetApiVersionAtLeast(
+    const TargetApiVersion &version, int32_t major, int32_t minor, int32_t patch)
+{
+    if (version.major != major) {
+        return version.major > major;
+    }
+    if (version.minor != minor) {
+        return version.minor > minor;
+    }
+    return version.patch >= patch;
+}
+
 int32_t PermissionManager::GetCallingAppUid()
 {
     return IPCSkeleton::GetCallingAppUid();
@@ -248,26 +342,10 @@ std::string PermissionManager::GetCallingAppLabel(const std::string &bundleName,
         HILOGE("bundleName is empty");
         return "";
     }
-    auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    if (!systemAbilityManager) {
-        HILOGE("fail to get system ability mgr");
-        return "";
-    }
-    auto remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
-    if (!remoteObject) {
-        HILOGE("fail to get bundle manager remote object");
-        return "";
-    }
-    sptr<AppExecFwk::IBundleMgr> iBundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
-    if (iBundleMgr == nullptr) {
-        HILOGE("fail to get bundle manager proxy");
-        return "";
-    }
     AppExecFwk::BundleInfo bundleInfo;
-    int32_t flags = static_cast<int>(AppExecFwk::GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_APPLICATION);
-    ErrCode ret = iBundleMgr->GetBundleInfoV9(bundleName, flags, bundleInfo, userId);
-    if (ret != ERR_OK) {
-        HILOGE("GetBundleInfoV9 failed for %{public}s, errCode %{public}d", bundleName.c_str(), ret);
+    sptr<AppExecFwk::IBundleMgr> iBundleMgr;
+    int32_t flags = static_cast<int32_t>(AppExecFwk::GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_APPLICATION);
+    if (!GetBundleInfo(bundleName, userId, flags, bundleInfo, iBundleMgr)) {
         return "";
     }
     const auto &appInfo = bundleInfo.applicationInfo;
@@ -356,26 +434,10 @@ static const std::map<std::string, std::string> MMI_NOT_DISCOVERY_BLE_WHITE_MAP 
 
 __attribute__((weak)) std::string GetHapAppIdentifier(int32_t userId, const std::string &bundleName)
 {
-    auto systemAbilityManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
-    if (!systemAbilityManager) {
-        HILOGE("fail to get system ability mgr.");
-        return "";
-    }
-    auto remoteObject = systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
-    if (!remoteObject) {
-        HILOGE("fail to get bundle manager proxy.");
-        return "";
-    }
-    sptr<AppExecFwk::IBundleMgr> iBundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
-    if (iBundleMgr == nullptr) {
-        HILOGE("Failed to get bundle manager proxy.");
-        return "";
-    }
+    int32_t flags = static_cast<int32_t>(AppExecFwk::GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_SIGNATURE_INFO);
     AppExecFwk::BundleInfo bundleInfo;
-    ErrCode ret = iBundleMgr->GetBundleInfoV9(bundleName,
-        static_cast<int>(AppExecFwk::GetBundleInfoFlag::GET_BUNDLE_INFO_WITH_SIGNATURE_INFO), bundleInfo, userId);
-    if (ret != ERR_OK) {
-        HILOGE("failed to get bundle info for %{public}s due to errCode %{public}d", bundleName.c_str(), ret);
+    sptr<AppExecFwk::IBundleMgr> bundleMgr;
+    if (!PermissionManager::GetBundleInfo(bundleName, userId, flags, bundleInfo, bundleMgr)) {
         return "";
     }
     return bundleInfo.signatureInfo.appIdentifier;

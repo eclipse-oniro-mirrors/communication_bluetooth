@@ -19,9 +19,17 @@
 #include <map>
 #include <string>
 #include "accesstoken_kit.h"
+#include "iremote_object.h"
 #include "permission_item.h"
 #include "safe_map.h"
 #include "tokenid_kit.h"
+
+namespace OHOS {
+namespace AppExecFwk {
+class IBundleMgr;
+struct BundleInfo;
+}
+}
 
 #ifdef CHECK_PERM
 #undef CHECK_PERM
@@ -91,6 +99,17 @@ constexpr size_t MAX_CALLING_NAME_CACHE_SIZE = 100;
 
 // Max size of api version cache. When exceeded, clear the cache before inserting new entries.
 constexpr size_t MAX_API_VERSION_CACHE_SIZE = 100;
+
+struct TargetApiVersion {
+    int32_t major = 0;
+    int32_t minor = 0;
+    int32_t patch = 0;
+};
+
+// Cancel-pair API becomes public from 26.1.0.
+constexpr int32_t CANCEL_PAIR_PUBLIC_API_MAJOR = 26;
+constexpr int32_t CANCEL_PAIR_PUBLIC_API_MINOR = 1;
+constexpr int32_t CANCEL_PAIR_PUBLIC_API_PATCH = 0;
 
 struct ApiVersionCacheEntry {
     uint32_t tokenId = 0;
@@ -162,6 +181,26 @@ public:
      * @return int32_t Api version.
      */
     static int32_t GetApiVersion(uint32_t tokenId);
+
+    /**
+     * @Description Get the full target API version of the calling application.
+     *
+     * @param version The full target API version.
+     * @return true - version obtained, false - query failed.
+     */
+    static bool GetCallingTargetApiVersion(TargetApiVersion &version);
+
+    /**
+     * @Description Check whether the target API version is at least the given version.
+     *
+     * @param version The target API version.
+     * @param major Major version.
+     * @param minor Minor version.
+     * @param patch Patch version.
+     * @return true - version is at least the given version, false - otherwise.
+     */
+    static bool IsTargetApiVersionAtLeast(
+        const TargetApiVersion &version, int32_t major, int32_t minor, int32_t patch);
 
     /**
      * @Description Get the app uid of the calling application.
@@ -285,6 +324,11 @@ public:
 #endif
 
 private:
+    friend std::string GetHapAppIdentifier(int32_t userId, const std::string &bundleName);
+    static bool GetBundleInfo(const std::string &bundleName, int32_t userId, int32_t flags,
+        AppExecFwk::BundleInfo &bundleInfo, sptr<AppExecFwk::IBundleMgr> &bundleMgr);
+    static void DecodeTargetApiVersion(const AppExecFwk::BundleInfo &bundleInfo,
+        TargetApiVersion &version);
     static bool IsPermissionsGranted(const std::set<std::string> &permissions);
     static SafeMap<uint32_t, std::string> callingNameCache_;
     static SafeMap<int32_t, ApiVersionCacheEntry> apiVersionCache_;

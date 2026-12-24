@@ -19,6 +19,7 @@
 #include <thread>
 #include <mutex>
 #include <condition_variable>
+#include <string>
 
 namespace OHOS {
 namespace bluetooth {
@@ -80,6 +81,21 @@ public:
      */
     void WaitCancelPairDialogResultComplete(void);
 
+    /**
+     * @brief Begin a cancel pair dialog session.
+     *
+     * @return Returns true if the session starts; false if another session is in progress.
+     * @since 26
+     */
+    bool BeginCancelPairDialog(void);
+
+    /**
+     * @brief End the current cancel pair dialog session.
+     *
+     * @since 26
+     */
+    void EndCancelPairDialog(void);
+
     bool GetIsDialogResultReceived(void);
     void IsDialogResultReceived(bool isDialogResult);
     bool GetDialogResult(void);
@@ -95,8 +111,7 @@ private:
     std::condition_variable cancelPairDialogConditionVariable_ {};
     bool isCancelPairDialogResultReceived_ = false;
     bool cancelPairDialogResult_ = false;
-
-    static constexpr int32_t DIALOG_RESULT_DELAY_MS = 10000;
+    bool cancelPairDialogInProgress_ = false;
 };
 } // namespace bluetooth
 } // namespace OHOS

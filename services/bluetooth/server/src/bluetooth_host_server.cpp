@@ -1840,6 +1840,102 @@ int32_t BluetoothHostServer::GetPairedDevices(std::vector<BluetoothRawAddress> &
     return BT_NO_ERROR;
 }
 
+bool BluetoothHostServer::IsDevicePaired(const bluetooth::RawAddress &device) const
+{
+    auto classicService = IAdapterManager::GetInstance()->GetClassicAdapterInterface();
+    if (classicService == nullptr) {
+        return false;
+    }
+    std::vector<RawAddress> pairedAddrs = classicService->GetPairedDevices();
+    return std::find(pairedAddrs.begin(), pairedAddrs.end(), device) != pairedAddrs.end();
+}
+
+int32_t BluetoothHostServer::CheckRemovePairPermission(bool isSystemHap)
+{
+    if (isSystemHap) {
+        return BT_NO_ERROR;
+    }
+    if (!IsBtEnabled()) {
+        HILOGE("RemovePair rejected, bluetooth is off");
+        return BT_ERR_INVALID_STATE;
+    }
+    TargetApiVersion targetVersion {};
+    if (!PermissionManager::GetCallingTargetApiVersion(targetVersion)) {
+        HILOGE("failed to get target API version, callingName(%{public}s)",
+            PermissionManager::GetCallingName().c_str());
+        return BT_ERR_SYSTEM_PERMISSION_FAILED;
+    }
+    if (!PermissionManager::IsTargetApiVersionAtLeast(targetVersion,
+        CANCEL_PAIR_PUBLIC_API_MAJOR, CANCEL_PAIR_PUBLIC_API_MINOR, CANCEL_PAIR_PUBLIC_API_PATCH)) {
+        HILOGE("RemovePair rejected, target API version(%{public}d.%{public}d.%{public}d), "
+            "callingName(%{public}s)",
+            targetVersion.major, targetVersion.minor, targetVersion.patch,
+            PermissionManager::GetCallingName().c_str());
+        return BT_ERR_SYSTEM_PERMISSION_FAILED;
+    }
+    return BT_NO_ERROR;
+}
+
+void BluetoothHostServer::WriteRemovePairEvent(const bluetooth::RawAddress &realAddr) const
+{
+    BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, realAddr.GetAddress(),
+        "REMOVEPAIRRSCENE", CHR_WATCH_REMOVE_PAIR);
+    BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, realAddr.GetAddress(),
+        "REMOVEPAIRINITIATOR", CHR_INITIATOR_LOCAL);
+}
+
+int32_t BluetoothHostServer::RequestThirdPartyCancelPairDialog(const bluetooth::RawAddress &realAddr)
+{
+    if (!IsDevicePaired(realAddr)) {
+        HILOGI("device is not paired: %{public}s", GET_ENCRYPT_STR_ADDR(realAddr.GetAddress()));
+        return BT_ERR_UNPAIRED_DEVICE;
+    }
+    int32_t dialogRet = IAdapterManager::GetInstance()->RequestCancelPairDialogResult(realAddr);
+    if (dialogRet != BT_NO_ERROR) {
+        HILOGI("cancel pair dialog not confirmed, ret: %{public}d", dialogRet);
+        return dialogRet;
+    }
+    if (!IsDevicePaired(realAddr)) {
+        IAdapterManager::GetInstance()->EndCancelPairDialog();
+        return BT_ERR_UNPAIRED_DEVICE;
+    }
+    return BT_NO_ERROR;
+}
+
+int32_t BluetoothHostServer::RemovePairForThirdParty(int32_t transport,
+    const bluetooth::RawAddress &realAddr,
+    const std::shared_ptr<bluetooth::IAdapterClassic> &classicService)
+{
+    int32_t ret = RequestThirdPartyCancelPairDialog(realAddr);
+    if (ret != BT_NO_ERROR) {
+        return ret;
+    }
+    struct SessionGuard {
+        ~SessionGuard()
+        {
+            IAdapterManager::GetInstance()->EndCancelPairDialog();
+        }
+    } sessionGuard;
+    (void)sessionGuard;
+    bool removed = classicService->RemovePair(transport, realAddr, PermissionManager::GetCallingName());
+    if (!removed) {
+        return BT_ERR_INTERNAL_ERROR;
+    }
+    WriteRemovePairEvent(realAddr);
+    return BT_NO_ERROR;
+}
+
+int32_t BluetoothHostServer::RemovePairForSystem(int32_t transport,
+    const bluetooth::RawAddress &realAddr,
+    const std::shared_ptr<bluetooth::IAdapterClassic> &classicService)
+{
+    if (!classicService->RemovePair(transport, realAddr, PermissionManager::GetCallingName())) {
+        return BT_ERR_INTERNAL_ERROR;
+    }
+    WriteRemovePairEvent(realAddr);
+    return BT_NO_ERROR;
+}
+
 int32_t BluetoothHostServer::RemovePair(int32_t transport, const sptr<BluetoothRawAddress> &device)
 {
     if (device == nullptr) {
@@ -1847,35 +1943,19 @@ int32_t BluetoothHostServer::RemovePair(int32_t transport, const sptr<BluetoothR
         return BT_ERR_INTERNAL_ERROR;
     }
     HILOGI("addr:%{public}s, transport:%{public}d", GET_ENCRYPT_ADDR(*device), transport);
-    RawAddress realAddr;
-    if (!BluetoothDeviceManager::GetInstance()->ConvertToRealAddress(*device, realAddr)) {
-        return BT_ERR_INTERNAL_ERROR;
+    bool isSystemHap = PermissionManager::IsSystemHap();
+    int32_t permissionRet = CheckRemovePairPermission(isSystemHap);
+    if (permissionRet != BT_NO_ERROR) {
+        return permissionRet;
     }
+    RawAddress realAddr = BluetoothDeviceManager::GetInstance()->GetRealUsedAddress(*device);
     auto classicService = IAdapterManager::GetInstance()->GetClassicAdapterInterface();
     CHECK_AND_RETURN_LOG_RET(classicService != nullptr, BT_ERR_INVALID_STATE,
         "transport invalid or BT/BLE current state is not enabled!");
-    if (!PermissionManager::IsSystemHap()) {
-        std::vector<RawAddress> pairedAddrs = classicService->GetPairedDevices();
-        bool isPaired = std::find(pairedAddrs.begin(), pairedAddrs.end(), realAddr) != pairedAddrs.end();
-        if (!isPaired) {
-            HILOGI("device is not paired: %{public}s", GET_ENCRYPT_ADDR(*device));
-            return BT_ERR_UNPAIRED_DEVICE;
-        }
-        int32_t dialogRet = IAdapterManager::GetInstance()->RequestCancelPairDialogResult(realAddr);
-        if (dialogRet != BT_NO_ERROR) {
-            HILOGI("cancel pair dialog not confirmed, ret: %{public}d", dialogRet);
-            return dialogRet;
-        }
+    if (isSystemHap) {
+        return RemovePairForSystem(transport, realAddr, classicService);
     }
-    std::string callingName = PermissionManager::GetCallingName();
-    if (classicService->RemovePair(transport, realAddr, callingName)) {
-        BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, realAddr.GetAddress(),
-            "REMOVEPAIRRSCENE", CHR_WATCH_REMOVE_PAIR);
-        BtChrEventWriteInt(CHR_BT_WATCH_REMOVE_PAIR, realAddr.GetAddress(),
-            "REMOVEPAIRINITIATOR", CHR_INITIATOR_LOCAL);
-        return BT_NO_ERROR;
-    }
-    return BT_ERR_INTERNAL_ERROR;
+    return RemovePairForThirdParty(transport, realAddr, classicService);
 }
 
 bool BluetoothHostServer::RemoveAllPairs()
