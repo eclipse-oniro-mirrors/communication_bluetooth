@@ -53,6 +53,10 @@ ohos_shared_library("a2dp") {
     "BT_MODULE_NAME = \"bluetooth.a2dp\"",
   ]
 
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
+
   sanitize = {
     cfi = true  # Enable/disable control flow integrity detection
     boundary_sanitize = true  # Enable boundary san detection

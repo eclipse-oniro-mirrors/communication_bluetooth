@@ -61,6 +61,7 @@ BleCentralManager *BleCentralManagerGetInstance(void)
 
 void StopAdvertising()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
                                            BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR,
@@ -78,6 +79,7 @@ void StopAdvertising()
 
 void StopBLEScan()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     int ret = BleCentralManagerGetInstance()->StopScan();
     TAIHE_BT_ASSERT_RETURN_VOID(ret == BT_NO_ERROR, ret);
@@ -85,6 +87,8 @@ void StopBLEScan()
 
 ohos::bluetooth::ble::GattClientDevice CreateGattClientDevice(taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        (taihe::make_holder<GattClientDeviceImpl, ohos::bluetooth::ble::GattClientDevice>("")));
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.CreateGattClientDevice", validErrCodes);
@@ -116,6 +120,8 @@ static bool ConvertToGattTransportType(int32_t transport, int32_t &gattTransport
 ohos::bluetooth::ble::GattClientDevice CreateGattClientDeviceWithSetting(
     taihe::string_view deviceId, const ohos::bluetooth::ble::GattSetting &setting)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        (taihe::make_holder<GattClientDeviceImpl, ohos::bluetooth::ble::GattClientDevice>("")));
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.CreateGattClientDevice", validErrCodes);
@@ -138,12 +144,14 @@ ohos::bluetooth::ble::GattClientDevice CreateGattClientDeviceWithSetting(
 
 ohos::bluetooth::ble::GattServer CreateGattServer()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR((taihe::make_holder<GattServerImpl, ohos::bluetooth::ble::GattServer>()));
     HILOGI("enter");
     return taihe::make_holder<GattServerImpl, ohos::bluetooth::ble::GattServer>();
 }
 
 ohos::bluetooth::ble::BleScanner CreateBleScanner()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR((taihe::make_holder<BleScannerImpl, ohos::bluetooth::ble::BleScanner>()));
     HILOGI("enter");
     return taihe::make_holder<BleScannerImpl, ohos::bluetooth::ble::BleScanner>();
 }
@@ -416,6 +424,7 @@ TaiheStatus CheckBleScanParams(const ohos::bluetooth::ble::ScanFilterNullValue &
 void StartBLEScan(const ohos::bluetooth::ble::ScanFilterNullValue &filters,
                   taihe::optional_view<ohos::bluetooth::ble::ScanOptions> options)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -431,6 +440,7 @@ void StartBLEScan(const ohos::bluetooth::ble::ScanFilterNullValue &filters,
 
 taihe::array<taihe::string> GetConnectedBLEDevices()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::array<taihe::string>{});
     HILOGD("enter");
     std::lock_guard<std::mutex> lock(GattServerImpl::deviceListMutex_);
     std::vector<std::string> dstDevicesvec = GattServerImpl::deviceList_;
@@ -461,6 +471,7 @@ static bool ConvertToBleProfile(int32_t profileValue, int32_t &bleProfile)
 
 taihe::array<taihe::string> GetConnectedBLEDevicesWithProfile(::ohos::bluetooth::ble::BleProfile profile)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::array<::taihe::string>{});
     HILOGD("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
         BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -557,6 +568,7 @@ void StartAdvertising(const ohos::bluetooth::ble::AdvertiseSetting &setting,
                       const ohos::bluetooth::ble::AdvertiseData &advData,
                       taihe::optional_view<ohos::bluetooth::ble::AdvertiseData> advResponse)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     std::shared_ptr<BleAdvertiser> bleAdvertiser = BleAdvertiserGetInstance();
     TAIHE_BT_ASSERT_RETURN_VOID(bleAdvertiser != nullptr, BT_ERR_INTERNAL_ERROR);
@@ -677,6 +689,7 @@ static TaihePromiseAndCallback TaiheStartAdvertising(const ohos::bluetooth::ble:
 
 uintptr_t StartAdvertisingPromise(const ohos::bluetooth::ble::AdvertisingParams &advertisingParams)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(reinterpret_cast<uintptr_t>(nullptr));
     TaihePromiseAndCallback result = TaiheStartAdvertising(advertisingParams, reinterpret_cast<uintptr_t>(nullptr));
     if (!result.success || !result.object.has_value()) {
         TAIHE_BT_ASSERT_RETURN(false, result.errorCode, reinterpret_cast<uintptr_t>(nullptr));
@@ -686,6 +699,7 @@ uintptr_t StartAdvertisingPromise(const ohos::bluetooth::ble::AdvertisingParams 
 
 void StartAdvertisingAsync(const ohos::bluetooth::ble::AdvertisingParams &advertisingParams, uintptr_t callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TaihePromiseAndCallback result = TaiheStartAdvertising(advertisingParams, callback, false);
     if (!result.success) {
         TAIHE_BT_ASSERT_RETURN_VOID(false, result.errorCode);
@@ -736,6 +750,7 @@ static TaihePromiseAndCallback TaiheDisableAdvertising(
 
 uintptr_t DisableAdvertisingPromise(const ohos::bluetooth::ble::AdvertisingDisableParams &advertisingDisableParams)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(reinterpret_cast<uintptr_t>(nullptr));
     TaihePromiseAndCallback result =
         TaiheDisableAdvertising(advertisingDisableParams, reinterpret_cast<uintptr_t>(nullptr));
     if (!result.success || !result.object.has_value()) {
@@ -747,6 +762,7 @@ uintptr_t DisableAdvertisingPromise(const ohos::bluetooth::ble::AdvertisingDisab
 void DisableAdvertisingAsync(const ohos::bluetooth::ble::AdvertisingDisableParams &advertisingDisableParams,
     uintptr_t callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TaihePromiseAndCallback result = TaiheDisableAdvertising(advertisingDisableParams, callback, false);
     if (!result.success) {
         TAIHE_BT_ASSERT_RETURN_VOID(false, result.errorCode);
@@ -796,6 +812,7 @@ static TaihePromiseAndCallback TaiheEnableAdvertising(
 
 uintptr_t EnableAdvertisingPromise(const ohos::bluetooth::ble::AdvertisingEnableParams &advertisingEnableParams)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(reinterpret_cast<uintptr_t>(nullptr));
     TaihePromiseAndCallback result = TaiheEnableAdvertising(advertisingEnableParams,
         reinterpret_cast<uintptr_t>(nullptr));
     if (!result.success || !result.object.has_value()) {
@@ -808,6 +825,7 @@ uintptr_t EnableAdvertisingPromise(const ohos::bluetooth::ble::AdvertisingEnable
 void EnableAdvertisingAsync(const ohos::bluetooth::ble::AdvertisingEnableParams &advertisingEnableParams,
     uintptr_t callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TaihePromiseAndCallback result = TaiheEnableAdvertising(advertisingEnableParams, callback, false);
     if (!result.success) {
         TAIHE_BT_ASSERT_RETURN_VOID(false, result.errorCode);
@@ -873,6 +891,7 @@ static TaihePromiseAndCallback TaiheStopAdvertising(int32_t advertisingId, uintp
 
 uintptr_t StopAdvertisingPromise(int32_t advertisingId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(reinterpret_cast<uintptr_t>(nullptr));
     TaihePromiseAndCallback result = TaiheStopAdvertising(advertisingId, reinterpret_cast<uintptr_t>(nullptr));
     if (!result.success || !result.object.has_value()) {
         TAIHE_BT_ASSERT_RETURN(false, result.errorCode, reinterpret_cast<uintptr_t>(nullptr));
@@ -882,6 +901,7 @@ uintptr_t StopAdvertisingPromise(int32_t advertisingId)
 
 void StopAdvertisingAsync(int32_t advertisingId, uintptr_t callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     TaihePromiseAndCallback result = TaiheStopAdvertising(advertisingId, callback, false);
     if (!result.success) {
         TAIHE_BT_ASSERT_RETURN_VOID(false, result.errorCode);
@@ -891,6 +911,7 @@ void StopAdvertisingAsync(int32_t advertisingId, uintptr_t callback)
 void OnAdvertisingStateChange(
     ::taihe::callback_view<void(::ohos::bluetooth::ble::AdvertisingStateChangeInfo const& data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.OnAdvertisingStateChange", {});
     TaiheBluetoothBleAdvertiseCallback::GetInstance()->GetEventSubscribe()->RegisterEvent(
@@ -901,6 +922,7 @@ void OffAdvertisingStateChange(
     ::taihe::optional_view<::taihe::callback<
         void(::ohos::bluetooth::ble::AdvertisingStateChangeInfo const& data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.OffAdvertisingStateChange", {});
     TaiheBluetoothBleAdvertiseCallback::GetInstance()->GetEventSubscribe()->DeregisterEvent(
@@ -910,6 +932,7 @@ void OffAdvertisingStateChange(
 void OnBLEDeviceFind(
     ::taihe::callback_view<void(::taihe::array_view<::ohos::bluetooth::ble::ScanResult> data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.OnBLEDeviceFind", {});
     TaiheBluetoothBleCentralManagerCallback::GetInstance().eventSubscribe_.RegisterEvent<
@@ -921,6 +944,7 @@ void OffBLEDeviceFind(
     ::taihe::optional_view<::taihe::callback<
         void(::taihe::array_view<::ohos::bluetooth::ble::ScanResult> data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "ble.OffBLEDeviceFind", {});
     TaiheBluetoothBleCentralManagerCallback::GetInstance().eventSubscribe_.DeregisterEvent<

@@ -59,6 +59,7 @@ napi_value NapiAvrcpTarget::AvrcpTargetConstructor(napi_env env, napi_callback_i
 
 napi_value NapiAvrcpTarget::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -75,6 +76,7 @@ napi_value NapiAvrcpTarget::On(napi_env env, napi_callback_info info)
 
 napi_value NapiAvrcpTarget::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -84,6 +86,7 @@ napi_value NapiAvrcpTarget::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiAvrcpTarget::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -101,6 +104,7 @@ napi_value NapiAvrcpTarget::GetConnectionDevices(napi_env env, napi_callback_inf
 
 napi_value NapiAvrcpTarget::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -133,6 +137,7 @@ napi_value NapiAvrcpTarget::GetDeviceState(napi_env env, napi_callback_info info
 
 napi_value NapiAvrcpTarget::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -165,6 +170,7 @@ napi_value NapiAvrcpTarget::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiAvrcpTarget::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;

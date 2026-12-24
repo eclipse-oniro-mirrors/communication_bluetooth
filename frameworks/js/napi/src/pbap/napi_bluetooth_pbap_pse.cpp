@@ -78,6 +78,7 @@ napi_value NapiPbapServer::DefineCreateProfile(napi_env env, napi_value exports)
 
 napi_value NapiPbapServer::CreatePbapServerProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value napiProfile;
     napi_value constructor = nullptr;
     napi_get_reference_value(env, g_consRef_, &constructor);
@@ -120,6 +121,7 @@ napi_value NapiPbapServer::ShareTypeInit(napi_env env)
 
 napi_value NapiPbapServer::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -129,6 +131,7 @@ napi_value NapiPbapServer::On(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapServer::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -138,6 +141,7 @@ napi_value NapiPbapServer::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapServer::GetConnectedDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -162,6 +166,7 @@ napi_value NapiPbapServer::GetConnectedDevices(napi_env env, napi_callback_info 
 
 napi_value NapiPbapServer::GetConnectionState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -182,6 +187,7 @@ napi_value NapiPbapServer::GetConnectionState(napi_env env, napi_callback_info i
 
 napi_value NapiPbapServer::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -197,6 +203,7 @@ napi_value NapiPbapServer::Disconnect(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapServer::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     int32_t strategy = 0;
@@ -218,6 +225,7 @@ napi_value NapiPbapServer::SetConnectionStrategy(napi_env env, napi_callback_inf
 
 napi_value NapiPbapServer::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -259,6 +267,7 @@ napi_status CheckShareTypeParam(napi_env env, napi_callback_info info, std::stri
 
 napi_value NapiPbapServer::SetShareType(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     int32_t shareType = 0;
@@ -280,6 +289,7 @@ napi_value NapiPbapServer::SetShareType(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapServer::GetShareType(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -302,6 +312,7 @@ napi_value NapiPbapServer::GetShareType(napi_env env, napi_callback_info info)
 
 napi_value NapiPbapServer::SetPhoneBookAccessAuthorization(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     int32_t accessAuthorization = 0;
@@ -323,6 +334,7 @@ napi_value NapiPbapServer::SetPhoneBookAccessAuthorization(napi_env env, napi_ca
 
 napi_value NapiPbapServer::GetPhoneBookAccessAuthorization(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);

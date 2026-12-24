@@ -37,6 +37,7 @@ constexpr int ENABLE_WEARDETECTION_UNSUPPORT = -1;
 
 void EnableWearDetection(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -53,6 +54,7 @@ void EnableWearDetection(::taihe::string_view deviceId)
 
 void DisableWearDetection(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -69,6 +71,7 @@ void DisableWearDetection(::taihe::string_view deviceId)
 
 bool IsWearDetectionSupported(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(false);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };
@@ -89,6 +92,7 @@ bool IsWearDetectionSupported(::taihe::string_view deviceId)
 
 bool IsWearDetectionEnabled(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(false);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = { BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_SERVICE_DISCONNECTED,
                                            BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR };

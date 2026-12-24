@@ -51,6 +51,10 @@ ohos_shared_library("hfp") {
     "BLUETOOTH_API_SINCE_10",
     "BT_MODULE_NAME = \"bluetooth.hfp\"",
   ]
+
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
   if (bluetooth_hfp_hf_feature_switch) {
     defines += [ "BLUETOOTH_HFP_HF_FEATURE_ENABLE" ]
   }

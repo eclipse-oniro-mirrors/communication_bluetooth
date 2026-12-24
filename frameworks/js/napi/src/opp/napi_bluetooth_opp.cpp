@@ -69,6 +69,7 @@ napi_value NapiBluetoothOpp::DefineCreateProfile(napi_env env, napi_value export
 
 napi_value NapiBluetoothOpp::CreateOppServerProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value napiProfile;
     napi_value constructor = nullptr;
     napi_get_reference_value(env, g_consRef_, &constructor);
@@ -88,6 +89,7 @@ napi_value NapiBluetoothOpp::OppConstructor(napi_env env, napi_callback_info inf
 
 napi_value NapiBluetoothOpp::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -97,6 +99,7 @@ napi_value NapiBluetoothOpp::On(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothOpp::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -129,6 +132,7 @@ napi_status CheckSendFileParam(napi_env env, napi_callback_info info, std::strin
 
 napi_value NapiBluetoothOpp::SendFile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_PROHIBITED_BY_EDM,
@@ -165,6 +169,7 @@ napi_value NapiBluetoothOpp::SendFile(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothOpp::SetIncomingFileConfirmation(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_PROHIBITED_BY_EDM,
@@ -192,6 +197,7 @@ napi_value NapiBluetoothOpp::SetIncomingFileConfirmation(napi_env env, napi_call
 
 napi_value NapiBluetoothOpp::GetCurrentTransferInformation(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_PROHIBITED_BY_EDM,
@@ -227,6 +233,7 @@ napi_status CheckLastReceivedFileUri(napi_env env, napi_callback_info info, std:
 
 napi_value NapiBluetoothOpp::SetLastReceivedFileUri(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_PROHIBITED_BY_EDM,
@@ -255,6 +262,7 @@ napi_value NapiBluetoothOpp::SetLastReceivedFileUri(napi_env env, napi_callback_
 
 napi_value NapiBluetoothOpp::CancelTransfer(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_PROHIBITED_BY_EDM,
@@ -276,6 +284,7 @@ napi_value NapiBluetoothOpp::CancelTransfer(napi_env env, napi_callback_info inf
 
 napi_value NapiBluetoothOpp::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
 
     napi_value ret = nullptr;
@@ -300,6 +309,7 @@ napi_value NapiBluetoothOpp::GetConnectionDevices(napi_env env, napi_callback_in
 
 napi_value NapiBluetoothOpp::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);

@@ -59,8 +59,12 @@ taihe_shared_library("bluetoothPan_taihe_native") {
     "-Wl,--as-needed",
     "-Wl,--gc-sections",
   ]
+  defines = []
   if (bluetooth_pan_feature) {
-    defines = [ "BLUETOOTH_PAN_FEATURE_ENABLE" ]
+    defines += [ "BLUETOOTH_PAN_FEATURE_ENABLE" ]
+  }
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
   }
   shlib_type = "ani"
   taihe_generated_file_path = "${taihe_generated_file_path_pan}"

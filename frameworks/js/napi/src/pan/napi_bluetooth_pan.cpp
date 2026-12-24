@@ -34,6 +34,7 @@ thread_local napi_ref NapiBluetoothPan::consRef_ = nullptr;
 
 napi_value NapiBluetoothPan::CreatePanProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value napiProfile;
     napi_value constructor = nullptr;
     napi_get_reference_value(env, consRef_, &constructor);
@@ -95,6 +96,7 @@ napi_value NapiBluetoothPan::DefineCreateProfile(napi_env env, napi_value export
 
 napi_value NapiBluetoothPan::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
         BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
@@ -122,6 +124,7 @@ napi_value NapiBluetoothPan::SetConnectionStrategy(napi_env env, napi_callback_i
 
 napi_value NapiBluetoothPan::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
         BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
@@ -157,6 +160,7 @@ napi_value NapiBluetoothPan::PanConstructor(napi_env env, napi_callback_info inf
 
 napi_value NapiBluetoothPan::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
@@ -167,6 +171,7 @@ napi_value NapiBluetoothPan::On(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothPan::OnConnectionStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NAPI_BT_ASSERT_ERR_NUM_RETURN(env, IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
@@ -178,6 +183,7 @@ napi_value NapiBluetoothPan::OnConnectionStateChange(napi_env env, napi_callback
 
 napi_value NapiBluetoothPan::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
@@ -188,6 +194,7 @@ napi_value NapiBluetoothPan::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothPan::OffConnectionStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NAPI_BT_ASSERT_ERR_NUM_RETURN(env, IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
@@ -199,6 +206,7 @@ napi_value NapiBluetoothPan::OffConnectionStateChange(napi_env env, napi_callbac
 
 napi_value NapiBluetoothPan::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
@@ -230,6 +238,7 @@ napi_value NapiBluetoothPan::GetConnectionDevices(napi_env env, napi_callback_in
 
 napi_value NapiBluetoothPan::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
@@ -261,6 +270,7 @@ napi_value NapiBluetoothPan::GetDeviceState(napi_env env, napi_callback_info inf
 
 napi_value NapiBluetoothPan::GetConnectedDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
@@ -290,6 +300,7 @@ napi_value NapiBluetoothPan::GetConnectedDevices(napi_env env, napi_callback_inf
 
 napi_value NapiBluetoothPan::GetConnectionState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
@@ -321,6 +332,7 @@ napi_value NapiBluetoothPan::GetConnectionState(napi_env env, napi_callback_info
 
 napi_value NapiBluetoothPan::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
         BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
@@ -341,6 +353,7 @@ napi_value NapiBluetoothPan::Disconnect(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothPan::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
         BT_ERR_API_NOT_SUPPORT, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
@@ -370,6 +383,7 @@ static bool CheckSetTetheringParam(napi_env env, napi_callback_info info, bool &
 
 napi_value NapiBluetoothPan::SetTethering(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
         BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE,
@@ -389,6 +403,7 @@ napi_value NapiBluetoothPan::SetTethering(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothPan::IsTetheringOn(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NAPI_BT_ASSERT_RETURN_FALSE(env, IS_PAN_SUPPORTED, BT_ERR_API_NOT_SUPPORT);
     std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env,
         "pan.IsTetheringOn");
@@ -410,6 +425,7 @@ napi_value NapiBluetoothPan::IsTetheringOn(napi_env env, napi_callback_info info
 
 napi_value NapiBluetoothPan::IsPanSupported(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_INVALID_PARAM, BT_ERR_INTERNAL_ERROR
     };

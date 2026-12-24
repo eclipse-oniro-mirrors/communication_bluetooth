@@ -19,12 +19,28 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "bluetooth_errorcode.h"
 #include "bluetooth_log.h"
 #include "napi/native_api.h"
 #include "napi_ha_event_utils.h"
 
 namespace OHOS {
 namespace Bluetooth {
+
+#ifdef IS_EMULATOR
+#define NAPI_BT_ASSERT_NOT_EMULATOR(env)                  \
+do {                                                      \
+    napi_value emulatorRet = nullptr;                     \
+    HandleSyncErrNum((env), BtErrCode::BT_ERR_EMULATOR);  \
+    HILOGE("bluetooth api is not supported on emulator"); \
+    napi_get_undefined((env), &emulatorRet);              \
+    return emulatorRet;                                   \
+} while (0)
+#else
+#define NAPI_BT_ASSERT_NOT_EMULATOR(env) \
+do {                                     \
+} while (0)
+#endif
 
 // ENABLE_NAPI_BLUETOOTH_MANAGER is defined only if the API version >= 10.
 #ifdef ENABLE_NAPI_BLUETOOTH_MANAGER

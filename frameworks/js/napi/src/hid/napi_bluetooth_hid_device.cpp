@@ -167,6 +167,7 @@ napi_value NapiBluetoothHidDevice::DefineCreateProfile(napi_env env, napi_value 
 
 napi_value NapiBluetoothHidDevice::CreateHidDeviceProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value napiProfile;
     napi_value constructor = nullptr;
@@ -188,6 +189,7 @@ napi_value NapiBluetoothHidDevice::HidDeviceConstructor(napi_env env, napi_callb
 
 napi_value NapiBluetoothHidDevice::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -197,6 +199,7 @@ napi_value NapiBluetoothHidDevice::On(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothHidDevice::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_ERR_NUM_RETURN(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -206,6 +209,7 @@ napi_value NapiBluetoothHidDevice::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothHidDevice::OnGetReport(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_APP_GET_REPORT);
@@ -216,6 +220,7 @@ napi_value NapiBluetoothHidDevice::OnGetReport(napi_env env, napi_callback_info 
 
 napi_value NapiBluetoothHidDevice::OnSetReport(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_APP_SET_REPORT);
@@ -226,6 +231,7 @@ napi_value NapiBluetoothHidDevice::OnSetReport(napi_env env, napi_callback_info 
 
 napi_value NapiBluetoothHidDevice::OnInterruptDataReceived(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_INTERRUPT_DATA_RECEIVED);
@@ -236,6 +242,7 @@ napi_value NapiBluetoothHidDevice::OnInterruptDataReceived(napi_env env, napi_ca
 
 napi_value NapiBluetoothHidDevice::OnSetProtocol(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_SET_PROTOCOL);
@@ -246,6 +253,7 @@ napi_value NapiBluetoothHidDevice::OnSetProtocol(napi_env env, napi_callback_inf
 
 napi_value NapiBluetoothHidDevice::OnVirtualCableUnplug(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_VIRTUAL_CABLE_UNPLUG);
@@ -256,6 +264,7 @@ napi_value NapiBluetoothHidDevice::OnVirtualCableUnplug(napi_env env, napi_callb
 
 napi_value NapiBluetoothHidDevice::OnConnectionStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.RegisterWithName(env, info,
             STR_BT_HID_DEVICE_CONNECT_STATE_CHANGE);
@@ -266,6 +275,7 @@ napi_value NapiBluetoothHidDevice::OnConnectionStateChange(napi_env env, napi_ca
 
 napi_value NapiBluetoothHidDevice::OffGetReport(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_APP_GET_REPORT);
@@ -276,6 +286,7 @@ napi_value NapiBluetoothHidDevice::OffGetReport(napi_env env, napi_callback_info
 
 napi_value NapiBluetoothHidDevice::OffSetReport(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_APP_SET_REPORT);
@@ -286,6 +297,7 @@ napi_value NapiBluetoothHidDevice::OffSetReport(napi_env env, napi_callback_info
 
 napi_value NapiBluetoothHidDevice::OffInterruptDataReceived(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_INTERRUPT_DATA_RECEIVED);
@@ -296,6 +308,7 @@ napi_value NapiBluetoothHidDevice::OffInterruptDataReceived(napi_env env, napi_c
 
 napi_value NapiBluetoothHidDevice::OffSetProtocol(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_SET_PROTOCOL);
@@ -306,6 +319,7 @@ napi_value NapiBluetoothHidDevice::OffSetProtocol(napi_env env, napi_callback_in
 
 napi_value NapiBluetoothHidDevice::OffVirtualCableUnplug(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_HID_DEVICE_OBSERVER_VIRTUAL_CABLE_UNPLUG);
@@ -316,6 +330,7 @@ napi_value NapiBluetoothHidDevice::OffVirtualCableUnplug(napi_env env, napi_call
 
 napi_value NapiBluetoothHidDevice::OffConnectionStateChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.DeregisterWithName(env, info,
             STR_BT_HID_DEVICE_CONNECT_STATE_CHANGE);
@@ -326,6 +341,7 @@ napi_value NapiBluetoothHidDevice::OffConnectionStateChange(napi_env env, napi_c
 
 napi_value NapiBluetoothHidDevice::GetConnectedDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -354,6 +370,7 @@ napi_value NapiBluetoothHidDevice::GetConnectedDevices(napi_env env, napi_callba
 
 napi_value NapiBluetoothHidDevice::GetConnectionState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_SERVICE_DISCONNECTED, BT_ERR_INVALID_STATE, BT_ERR_PROFILE_DISABLED, BT_ERR_INTERNAL_ERROR
@@ -500,6 +517,7 @@ static napi_status GetHidDeviceCallback(napi_env env, napi_callback_info info, n
 
 napi_value NapiBluetoothHidDevice::RegisterHidDevice(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_INVALID_STATE, BT_ERR_HID_APPLICATION_NOT_IN_FOREGROUND,
@@ -527,6 +545,7 @@ napi_value NapiBluetoothHidDevice::RegisterHidDevice(napi_env env, napi_callback
 
 napi_value NapiBluetoothHidDevice::UnregisterHidDevice(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_INVALID_STATE, BT_ERR_INTERNAL_ERROR
@@ -546,6 +565,7 @@ napi_value NapiBluetoothHidDevice::UnregisterHidDevice(napi_env env, napi_callba
 
 napi_value NapiBluetoothHidDevice::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -564,6 +584,7 @@ napi_value NapiBluetoothHidDevice::Connect(napi_env env, napi_callback_info info
 
 napi_value NapiBluetoothHidDevice::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("Disconnect called");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -595,6 +616,7 @@ static napi_status CheckSendReport(napi_env env, napi_callback_info info,
 
 napi_value NapiBluetoothHidDevice::SendReport(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -636,6 +658,7 @@ static napi_status CheckReplyReport(napi_env env, napi_callback_info info,
 
 napi_value NapiBluetoothHidDevice::ReplyReport(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -676,6 +699,7 @@ static napi_status CheckReportError(napi_env env, napi_callback_info info, Error
 
 napi_value NapiBluetoothHidDevice::ReportError(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -695,6 +719,7 @@ napi_value NapiBluetoothHidDevice::ReportError(napi_env env, napi_callback_info 
 
 napi_value NapiBluetoothHidDevice::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,
@@ -722,6 +747,7 @@ napi_value NapiBluetoothHidDevice::SetConnectionStrategy(napi_env env, napi_call
 
 napi_value NapiBluetoothHidDevice::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM,

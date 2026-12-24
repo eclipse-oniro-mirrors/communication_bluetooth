@@ -590,6 +590,8 @@ private:
 
 ::ohos::bluetooth::a2dp::A2dpSourceProfile CreateA2dpSrcProfile()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        (taihe::make_holder<A2dpSourceProfileImpl, ohos::bluetooth::a2dp::A2dpSourceProfile>()));
     // The parameters in the make_holder function should be of the same type
     // as the parameters in the constructor of the actual implementation class.
     return taihe::make_holder<A2dpSourceProfileImpl, ohos::bluetooth::a2dp::A2dpSourceProfile>();
@@ -732,6 +734,7 @@ private:
 
 ::ohos::bluetooth::a2dp::A2dpSinkProfile CreateA2dpSnkProfile()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR((taihe::make_holder<A2dpSinkProfileImpl, ohos::bluetooth::a2dp::A2dpSinkProfile>()));
     return taihe::make_holder<A2dpSinkProfileImpl, ohos::bluetooth::a2dp::A2dpSinkProfile>();
 }
 }  // namespace Bluetooth

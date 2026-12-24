@@ -39,6 +39,7 @@ constexpr int STR_LEN_OF_16_BYTES_UUID = 36;
 
 void RestrictBluetooth()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     int32_t ret = BluetoothHost::GetDefaultHost().RestrictBluetooth();
     TAIHE_BT_ASSERT_RETURN_VOID(ret == BT_ERR_INTERNAL_ERROR, ret);
@@ -46,6 +47,7 @@ void RestrictBluetooth()
 
 ::ohos::bluetooth::access::BluetoothState GetState()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(ohos::bluetooth::access::BluetoothState::from_value(0));
     HILOGI("enter");
     int32_t state = static_cast<int>(BluetoothHost::GetDefaultHost().GetBluetoothState());
     return ohos::bluetooth::access::BluetoothState::from_value(state);
@@ -53,6 +55,7 @@ void RestrictBluetooth()
 
 void EnableBluetooth()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int32_t ret = host->EnableBle();
@@ -64,6 +67,7 @@ void EnableBluetooth()
 
 void DisableBluetooth()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     BluetoothHost *host = &BluetoothHost::GetDefaultHost();
     int32_t ret = host->DisableBt();
@@ -72,6 +76,7 @@ void DisableBluetooth()
 
 void OnStateChange(::taihe::callback_view<void(::ohos::bluetooth::access::BluetoothState data)> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_accessCallback->stateChangedObserverLock);
     auto stateChangeCb = ::taihe::optional<::taihe::callback<void(
         ::ohos::bluetooth::access::BluetoothState data)>>{std::in_place_t{}, callback};
@@ -86,6 +91,7 @@ void OnStateChange(::taihe::callback_view<void(::ohos::bluetooth::access::Blueto
 void OffStateChange(::taihe::optional_view<::taihe::callback<void(
     ::ohos::bluetooth::access::BluetoothState data)>> callback)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::unique_lock<std::shared_mutex> guard(g_accessCallback->stateChangedObserverLock);
     auto& callbackVec = g_accessCallback->stateChangedObserverVec;
     // callback有值，则删除该callback，否则删除vec中注册的所有callback
@@ -104,6 +110,7 @@ void OffStateChange(::taihe::optional_view<::taihe::callback<void(
 
 void EnableBluetoothAsync()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT, BT_ERR_SERVICE_DISCONNECTED,
@@ -118,6 +125,7 @@ void EnableBluetoothAsync()
 
 void DisableBluetoothAsync()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     bool isAsync = true;
     int32_t ret = BluetoothHost::GetDefaultHost().DisableBt("", isAsync);
@@ -127,6 +135,7 @@ void DisableBluetoothAsync()
 
 ::taihe::string GetLocalAddress()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::string{});
     HILOGI("enter");
     std::string localAddr = INVALID_MAC_ADDRESS;
     int32_t err = BluetoothHost::GetDefaultHost().GetLocalAddress(localAddr);
@@ -137,6 +146,7 @@ void DisableBluetoothAsync()
 
 bool IsValidRandomDeviceId(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(false);
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
     TAIHE_BT_ASSERT_RETURN(checkRet, BT_ERR_INVALID_PARAM, checkRet);
@@ -153,6 +163,7 @@ bool IsValidRandomDeviceId(::taihe::string_view deviceId)
 
 ::taihe::array<::taihe::string> GetPersistentDeviceIds()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::array<::taihe::string>{});
     bool isValid = false;
     std::vector<std::string> deviceIdVec;
     int32_t ret = BluetoothHost::GetDefaultHost().ProcessRandomDeviceIdCommand(
@@ -166,6 +177,7 @@ bool IsValidRandomDeviceId(::taihe::string_view deviceId)
 
 void DeletePersistentDeviceId(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
     TAIHE_BT_ASSERT_RETURN_VOID(checkRet, BT_ERR_INVALID_PARAM);
@@ -180,6 +192,7 @@ void DeletePersistentDeviceId(::taihe::string_view deviceId)
 
 void AddPersistentDeviceId(::taihe::string_view deviceId)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     std::string remoteAddr = std::string(deviceId);
     bool checkRet = CheckDeviceIdParam(remoteAddr);
     TAIHE_BT_ASSERT_RETURN_VOID(checkRet, BT_ERR_INVALID_PARAM);
@@ -194,6 +207,7 @@ void AddPersistentDeviceId(::taihe::string_view deviceId)
 
 void NotifyDialogResult(::ohos::bluetooth::access::NotifyDialogResultParams notifyDialogResultParams)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     uint32_t dialogType = 0;
     if (notifyDialogResultParams.dialogType.is_valid()) {
@@ -207,6 +221,7 @@ void NotifyDialogResult(::ohos::bluetooth::access::NotifyDialogResultParams noti
 
 void FactoryResetSync()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGD("enter");
     int32_t ret = BluetoothHost::GetDefaultHost().BluetoothFactoryReset();
     HILOGI("factoryReset ret: %{public}d", ret);
@@ -215,6 +230,7 @@ void FactoryResetSync()
 
 bool IsBluetoothSupported()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(false);
     bool isSupported = BluetoothHost::GetDefaultHost().IsBluetoothSupported();
     HILOGI("IsBluetoothSupported: %{public}d", isSupported);
     return isSupported;
@@ -222,6 +238,7 @@ bool IsBluetoothSupported()
 
 ::taihe::string ConvertUuid(::taihe::string uuid)
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(::taihe::string{});
     std::vector<int32_t> validErrCodes = { BT_ERR_INVALID_PARAM };
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "access.ConvertUuid", validErrCodes);
     ::taihe::string completeUuid = "";
@@ -247,6 +264,7 @@ bool IsBluetoothSupported()
 
 int32_t StartSnoopCapture()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR(-1);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,
@@ -262,6 +280,7 @@ int32_t StartSnoopCapture()
 
 void StopSnoopCapture()
 {
+    TAIHE_BT_ASSERT_NOT_EMULATOR_VOID();
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_ACCESS_DENIED, BT_ERR_API_NOT_SUPPORT,

@@ -64,6 +64,10 @@ ohos_shared_library("bas") {
     "BT_MODULE_NAME = \"bluetooth.bas\"",
   ]
 
+  if (is_emulator) {
+    defines += [ "IS_EMULATOR" ]
+  }
+
   if (bluetooth_bas_feature) {
     defines += [ "BLUETOOTH_BAS_FEATURE_ENABLE" ]
   }

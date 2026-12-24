@@ -206,6 +206,7 @@ static napi_value CleanupSppConnectFailure(napi_env env, SppConnectCallbackInfo 
 
 napi_value NapiSppClient::SppConnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppConnect", validErrCodes);
     HILOGI("enter");
@@ -258,6 +259,7 @@ static napi_status CheckSppCloseClientSocketParams(napi_env env, napi_callback_i
 
 napi_value NapiSppClient::SppCloseClientSocket(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".SppCloseClientSocket", validErrCodes);
     HILOGI("enter");
@@ -353,6 +355,7 @@ static bool ShouldRefuseConnect(int32_t pid)
 
 napi_value NapiSppClient::SppWrite(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     uint8_t* totalBuf = nullptr;
     size_t totalSize = 0;
@@ -609,6 +612,7 @@ static int WriteDataLoop(std::shared_ptr<OutputStream> outputStream, uint8_t* to
 
 napi_value NapiSppClient::SppWriteAsync(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     uint8_t* totalBuf = nullptr;
     size_t totalSize = 0;
@@ -672,6 +676,7 @@ static int ReadData(std::shared_ptr<InputStream> inputStream, int bufSize, SppCa
 
 napi_value NapiSppClient::SppReadAsync(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     int id = -1;
     auto status = CheckSppReadParams(env, info, id);
@@ -722,6 +727,7 @@ static napi_status CheckSppFdParams(napi_env env, napi_callback_info info, int &
 
 napi_value NapiSppClient::GetDeviceId(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     int id = -1;
     auto status = CheckSppFdParams(env, info, id);
@@ -739,6 +745,7 @@ napi_value NapiSppClient::GetDeviceId(napi_env env, napi_callback_info info)
 
 napi_value NapiSppClient::IsConnected(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     bool isConnected = false;
     int id = -1;
@@ -759,6 +766,7 @@ napi_value NapiSppClient::IsConnected(napi_env env, napi_callback_info info)
 
 napi_value NapiSppClient::GetMaxReceiveDataSize(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     int id = -1;
     auto status = CheckSppFdParams(env, info, id);
@@ -775,6 +783,7 @@ napi_value NapiSppClient::GetMaxReceiveDataSize(napi_env env, napi_callback_info
 
 napi_value NapiSppClient::GetMaxTransmitDataSize(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     int id = -1;
     auto status = CheckSppFdParams(env, info, id);

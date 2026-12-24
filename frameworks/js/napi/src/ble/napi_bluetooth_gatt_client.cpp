@@ -136,6 +136,7 @@ static napi_status CheckCreateGattClientDeviceParams(napi_env env, napi_callback
 
 napi_value NapiGattClient::CreateGattClientDevice(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value result;
     auto status = CheckCreateGattClientDeviceParams(env, info, result);
@@ -321,6 +322,7 @@ static GattDescriptor *GetGattcDescriptor(const std::shared_ptr<GattClient> &cli
 
 napi_value NapiGattClient::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
     if (napiGattClient && napiGattClient->GetCallback()) {
         auto status = napiGattClient->GetCallback()->eventSubscribe_.Register(env, info);
@@ -331,6 +333,7 @@ napi_value NapiGattClient::On(napi_env env, napi_callback_info info)
 
 napi_value NapiGattClient::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
     if (napiGattClient && napiGattClient->GetCallback()) {
         auto status = napiGattClient->GetCallback()->eventSubscribe_.Deregister(env, info);
@@ -341,6 +344,7 @@ napi_value NapiGattClient::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiGattClient::OnBlePhyUpdate(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
     if (napiGattClient && napiGattClient->GetCallback()) {
         auto status = napiGattClient->GetCallback()->eventSubscribe_.RegisterWithName(env, info,
@@ -352,6 +356,7 @@ napi_value NapiGattClient::OnBlePhyUpdate(napi_env env, napi_callback_info info)
 
 napi_value NapiGattClient::OffBlePhyUpdate(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
     if (napiGattClient && napiGattClient->GetCallback()) {
         auto status = napiGattClient->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
@@ -363,6 +368,7 @@ napi_value NapiGattClient::OffBlePhyUpdate(napi_env env, napi_callback_info info
 
 napi_value NapiGattClient::OnCongestionChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
     if (napiGattClient && napiGattClient->GetCallback()) {
         auto status = napiGattClient->GetCallback()->eventSubscribe_.RegisterWithName(env, info,
@@ -374,6 +380,7 @@ napi_value NapiGattClient::OnCongestionChange(napi_env env, napi_callback_info i
 
 napi_value NapiGattClient::OffCongestionChange(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattClient *napiGattClient = NapiGetGattClient(env, info);
     if (napiGattClient && napiGattClient->GetCallback()) {
         auto status = napiGattClient->GetCallback()->eventSubscribe_.DeregisterWithName(env, info,
@@ -398,6 +405,7 @@ static napi_status CheckGattClientNoArgc(napi_env env, napi_callback_info info, 
 
 napi_value NapiGattClient::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -420,6 +428,7 @@ napi_value NapiGattClient::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiGattClient::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     NapiHaEventUtils haUtils(env, "ble.GattClientDevice.Disconnect");
     NapiGattClient* gattClient = nullptr;
@@ -460,6 +469,7 @@ static napi_status ParseGattClientReadCharacteristicValue(napi_env env, napi_cal
 
 napi_value NapiGattClient::ReadCharacteristicValue(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.ReadCharacteristicValue", validErrCodes);
     HILOGI("enter");
@@ -516,6 +526,7 @@ static napi_status ParseGattClientReadDescriptorValue(napi_env env, napi_callbac
 
 napi_value NapiGattClient::ReadDescriptorValue(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.ReadDescriptorValue", validErrCodes);
     HILOGI("enter");
@@ -561,6 +572,7 @@ static napi_status ParseGattClientGetConnectState(
 
 napi_value NapiGattClient::GetConnectedState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiGattClient *client = nullptr;
     auto status = ParseGattClientGetConnectState(env, info, &client);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -617,6 +629,7 @@ int ConvertToPrior(int connectionParam)
 
 napi_value NapiGattClient::UpdateConnectionParam(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     int connectionParam = -1;
     NapiGattClient *client = nullptr;
@@ -670,6 +683,7 @@ static napi_status ParseGattClientRefreshServices(napi_env env, napi_callback_in
 
 napi_value NapiGattClient::GetServices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -703,6 +717,7 @@ napi_value NapiGattClient::GetServices(napi_env env, napi_callback_info info)
 
 napi_value NapiGattClient::RefreshServices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -733,6 +748,7 @@ napi_value NapiGattClient::RefreshServices(napi_env env, napi_callback_info info
 
 napi_value NapiGattClient::Close(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.Close", validErrCodes);
     HILOGI("enter");
@@ -769,6 +785,7 @@ static napi_status CheckSetBLEMtuSize(napi_env env, napi_callback_info info,
 
 napi_value NapiGattClient::SetBLEMtuSize(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.SetBLEMtuSize", validErrCodes);
     HILOGI("enter");
@@ -789,6 +806,7 @@ napi_value NapiGattClient::SetBLEMtuSize(napi_env env, napi_callback_info info)
 
 napi_value NapiGattClient::SetBLEMtu(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
         BT_ERR_OPERATION_BUSY, BT_ERR_INTERNAL_ERROR, BT_ERR_GATT_CONNECTION_NOT_ESTABILISHED,
@@ -838,6 +856,7 @@ static napi_status ParseGattClientReadRssiValue(napi_env env, napi_callback_info
 
 napi_value NapiGattClient::GetRssiValue(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.GetRssiValue", validErrCodes);
     HILOGI("enter");
@@ -874,6 +893,7 @@ static napi_status CheckGattClientGetDeviceName(napi_env env, napi_callback_info
 
 napi_value NapiGattClient::GetDeviceName(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.GetDeviceName", validErrCodes);
     HILOGD("start");
@@ -1018,6 +1038,7 @@ napi_value NapiGattClient::WriteCharacteristicValueCommon(napi_env env, napi_cal
 
 napi_value NapiGattClient::WriteCharacteristicValueEx(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -1032,6 +1053,7 @@ napi_value NapiGattClient::WriteCharacteristicValueEx(napi_env env, napi_callbac
 
 napi_value NapiGattClient::WriteCharacteristicValueWithContext(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_SYSTEM_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -1067,6 +1089,7 @@ static napi_status CheckWriteDescriptorValueEx(napi_env env, napi_callback_info 
 
 napi_value NapiGattClient::WriteDescriptorValueEx(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, "ble.GattClientDevice.WriteDescriptorValueEx", validErrCodes);
     HILOGI("enter");
@@ -1163,6 +1186,7 @@ static napi_value setCharacteristicChangeInner(napi_env env, napi_callback_info 
 
 napi_value NapiGattClient::setCharacteristicChangeNotification(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string apiName = "ble.GattClientDevice.setCharacteristicChangeNotification";
     return setCharacteristicChangeInner(env, info, true, apiName);
@@ -1170,6 +1194,7 @@ napi_value NapiGattClient::setCharacteristicChangeNotification(napi_env env, nap
 
 napi_value NapiGattClient::setCharacteristicChangeIndication(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string apiName = "ble.GattClientDevice.setCharacteristicChangeIndication";
     return setCharacteristicChangeInner(env, info, false, apiName);
@@ -1195,6 +1220,7 @@ static napi_status ParseSetPhyValue(napi_env env, napi_callback_info info,
 
 napi_value NapiGattClient::SetPhy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     BlePhyInfo phyValue(static_cast<int32_t>(BLE_PHY_1M), static_cast<int32_t>(BLE_PHY_1M),
         BLE_PHY_CODED_NO_PREFERRED);
@@ -1222,6 +1248,7 @@ napi_value NapiGattClient::SetPhy(napi_env env, napi_callback_info info)
 
 napi_value NapiGattClient::ReadPhy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     NapiGattClient *client = nullptr;
     auto status = CheckGattClientNoArgc(env, info, &client);
@@ -1272,6 +1299,7 @@ static napi_status CheckWriteCharacteristicValue(napi_env env, napi_callback_inf
 
 napi_value NapiGattClient::WriteCharacteristicValue(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -1317,6 +1345,7 @@ static napi_status CheckWriteDescriptorValue(napi_env env, napi_callback_info in
 
 napi_value NapiGattClient::WriteDescriptorValue(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".GattClientDevice.WriteDescriptorValue", validErrCodes);
     HILOGI("enter");
@@ -1361,6 +1390,7 @@ static napi_status CheckSetNotifyCharacteristicChanged(napi_env env, napi_callba
 
 napi_value NapiGattClient::SetNotifyCharacteristicChanged(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     GattCharacteristic* characteristic = nullptr;
     bool enableNotify = false;

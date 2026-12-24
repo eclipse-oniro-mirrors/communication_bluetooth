@@ -68,6 +68,7 @@ napi_value NapiA2dpSink::DefineCreateProfile(napi_env env, napi_value exports)
 
 napi_value NapiA2dpSink::CreateA2dpSnkProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value profile;
     napi_value constructor = nullptr;
     napi_get_reference_value(env, g_napiProfile, &constructor);
@@ -84,6 +85,7 @@ napi_value NapiA2dpSink::A2dpSinkConstructor(napi_env env, napi_callback_info in
 
 napi_value NapiA2dpSink::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -98,6 +100,7 @@ napi_value NapiA2dpSink::On(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSink::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -107,6 +110,7 @@ napi_value NapiA2dpSink::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSink::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -124,6 +128,7 @@ napi_value NapiA2dpSink::GetConnectionDevices(napi_env env, napi_callback_info i
 
 napi_value NapiA2dpSink::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -156,6 +161,7 @@ napi_value NapiA2dpSink::GetDeviceState(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSink::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -188,6 +194,7 @@ napi_value NapiA2dpSink::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSink::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -220,6 +227,7 @@ napi_value NapiA2dpSink::Disconnect(napi_env env, napi_callback_info info)
 
 napi_value NapiA2dpSink::getPlayingState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;

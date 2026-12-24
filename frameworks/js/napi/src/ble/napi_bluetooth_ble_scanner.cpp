@@ -71,6 +71,7 @@ napi_value NapiBleScanner::BleScannerConstructor(napi_env env, napi_callback_inf
 
 napi_value NapiBleScanner::CreateBleScanner(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::vector<int32_t> validErrCodes = {};
     NAPI_BT_CONTEXT(env, BT_MODULE_NAME ".CreateBleScanner", validErrCodes);
     HILOGI("enter");
@@ -99,6 +100,7 @@ static NapiBleScanner *NapiGetBleScanner(napi_env env, napi_callback_info info)
 
 napi_value NapiBleScanner::StartScan(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::vector<int32_t> validErrCodes = {
         BT_ERR_PERMISSION_FAILED, BT_ERR_INVALID_PARAM, BT_ERR_API_NOT_SUPPORT,
@@ -138,6 +140,7 @@ napi_value NapiBleScanner::StartScan(napi_env env, napi_callback_info info)
 
 napi_value NapiBleScanner::StopScan(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::shared_ptr<NapiHaEventUtils> haUtils = std::make_shared<NapiHaEventUtils>(env, "ble.BleScanner.StopScan");
     auto status = CheckEmptyParam(env, info);
@@ -169,6 +172,7 @@ napi_value NapiBleScanner::StopScan(napi_env env, napi_callback_info info)
 
 napi_value NapiBleScanner::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiBleScanner *napiBleScanner = NapiGetBleScanner(env, info);
     if (napiBleScanner && napiBleScanner->GetCallback()) {
         auto status = napiBleScanner->GetCallback()->eventSubscribe_.Register(env, info);
@@ -179,6 +183,7 @@ napi_value NapiBleScanner::On(napi_env env, napi_callback_info info)
 
 napi_value NapiBleScanner::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     NapiBleScanner *napiBleScanner = NapiGetBleScanner(env, info);
     if (napiBleScanner && napiBleScanner->GetCallback()) {
         auto status = napiBleScanner->GetCallback()->eventSubscribe_.Deregister(env, info);

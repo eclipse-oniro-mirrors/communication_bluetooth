@@ -80,6 +80,7 @@ napi_value NapiBluetoothHidHost::DefineCreateProfile(napi_env env, napi_value ex
 
 napi_value NapiBluetoothHidHost::CreateHidHostProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value napiProfile;
     napi_value constructor = nullptr;
@@ -103,6 +104,7 @@ napi_value NapiBluetoothHidHost::HidHostConstructor(napi_env env, napi_callback_
 
 napi_value NapiBluetoothHidHost::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -112,6 +114,7 @@ napi_value NapiBluetoothHidHost::On(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothHidHost::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -121,6 +124,7 @@ napi_value NapiBluetoothHidHost::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothHidHost::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
 
     napi_value ret = nullptr;
@@ -147,6 +151,7 @@ napi_value NapiBluetoothHidHost::GetConnectionDevices(napi_env env, napi_callbac
 
 napi_value NapiBluetoothHidHost::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value result = nullptr;
     int32_t profileState = ProfileConnectionState::STATE_DISCONNECTED;
     if (napi_create_int32(env, profileState, &result) != napi_ok) {
@@ -172,6 +177,7 @@ napi_value NapiBluetoothHidHost::GetDeviceState(napi_env env, napi_callback_info
 
 napi_value NapiBluetoothHidHost::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr {};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -187,6 +193,7 @@ napi_value NapiBluetoothHidHost::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiBluetoothHidHost::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("Disconnect called");
     std::string remoteAddr {};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -202,6 +209,7 @@ napi_value NapiBluetoothHidHost::Disconnect(napi_env env, napi_callback_info inf
 
 napi_value NapiBluetoothHidHost::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr {};
     int32_t strategy = 0;
@@ -223,6 +231,7 @@ napi_value NapiBluetoothHidHost::SetConnectionStrategy(napi_env env, napi_callba
 
 napi_value NapiBluetoothHidHost::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("start");
     std::string remoteAddr {};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);

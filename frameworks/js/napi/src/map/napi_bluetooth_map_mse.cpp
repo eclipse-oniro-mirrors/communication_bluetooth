@@ -69,6 +69,7 @@ napi_value NapiMapMse::DefineCreateProfile(napi_env env, napi_value exports)
 
 napi_value NapiMapMse::CreateMapMseProfile(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     napi_value napiProfile;
     napi_value constructor = nullptr;
     napi_get_reference_value(env, g_consRef_, &constructor);
@@ -88,6 +89,7 @@ napi_value NapiMapMse::MapMseConstructor(napi_env env, napi_callback_info info)
 
 napi_value NapiMapMse::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -97,6 +99,7 @@ napi_value NapiMapMse::On(napi_env env, napi_callback_info info)
 
 napi_value NapiMapMse::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -106,6 +109,7 @@ napi_value NapiMapMse::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiMapMse::GetConnectedDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -130,6 +134,7 @@ napi_value NapiMapMse::GetConnectedDevices(napi_env env, napi_callback_info info
 
 napi_value NapiMapMse::GetConnectionState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     std::string remoteAddr {};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -150,6 +155,7 @@ napi_value NapiMapMse::GetConnectionState(napi_env env, napi_callback_info info)
 
 napi_value NapiMapMse::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     std::string remoteAddr{};
     bool checkRet = CheckDeivceIdParam(env, info, remoteAddr);
@@ -165,6 +171,7 @@ napi_value NapiMapMse::Disconnect(napi_env env, napi_callback_info info)
 
 napi_value NapiMapMse::SetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     std::string remoteAddr{};
     int32_t strategy = 0;
@@ -186,6 +193,7 @@ napi_value NapiMapMse::SetConnectionStrategy(napi_env env, napi_callback_info in
 
 napi_value NapiMapMse::GetConnectionStrategy(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGD("enter");
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
@@ -208,6 +216,7 @@ napi_value NapiMapMse::GetConnectionStrategy(napi_env env, napi_callback_info in
 
 napi_value NapiMapMse::SetMessageAccessAuthorization(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     int32_t accessAuthorization = 0;
     auto status = CheckAccessAuthorizationParam(env, info, remoteAddr, accessAuthorization);
@@ -228,6 +237,7 @@ napi_value NapiMapMse::SetMessageAccessAuthorization(napi_env env, napi_callback
 
 napi_value NapiMapMse::GetMessageAccessAuthorization(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     std::string remoteAddr{};
     auto status = CheckDeviceAddressParam(env, info, remoteAddr);
     NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);

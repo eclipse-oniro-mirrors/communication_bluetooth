@@ -59,6 +59,7 @@ napi_value NapiAvrcpController::AvrcpControllerConstructor(napi_env env, napi_ca
 
 napi_value NapiAvrcpController::On(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Register(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -75,6 +76,7 @@ napi_value NapiAvrcpController::On(napi_env env, napi_callback_info info)
 
 napi_value NapiAvrcpController::Off(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     if (observer_) {
         auto status = observer_->eventSubscribe_.Deregister(env, info);
         NAPI_BT_ASSERT_RETURN_UNDEF(env, status == napi_ok, BT_ERR_INVALID_PARAM);
@@ -84,6 +86,7 @@ napi_value NapiAvrcpController::Off(napi_env env, napi_callback_info info)
 
 napi_value NapiAvrcpController::GetConnectionDevices(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     napi_value ret = nullptr;
     napi_create_array(env, &ret);
@@ -101,6 +104,7 @@ napi_value NapiAvrcpController::GetConnectionDevices(napi_env env, napi_callback
 
 napi_value NapiAvrcpController::GetDeviceState(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -134,6 +138,7 @@ napi_value NapiAvrcpController::GetDeviceState(napi_env env, napi_callback_info 
 
 napi_value NapiAvrcpController::Connect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
@@ -166,6 +171,7 @@ napi_value NapiAvrcpController::Connect(napi_env env, napi_callback_info info)
 
 napi_value NapiAvrcpController::Disconnect(napi_env env, napi_callback_info info)
 {
+    NAPI_BT_ASSERT_NOT_EMULATOR(env);
     HILOGI("enter");
     size_t expectedArgsCount = ARGS_SIZE_ONE;
     size_t argc = expectedArgsCount;
