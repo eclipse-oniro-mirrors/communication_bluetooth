@@ -841,6 +841,10 @@ bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std:
     // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的session
     AVSession::AVControlCommand command;
     auto commandIter = avrcpToAvSessionCommondMap_.find(key);
+    if (commandIter == avrcpToAvSessionCommondMap_.end()) {
+        HILOGW("don't deal key %{public}x, fallback to common path", key);
+        return false;
+    }
     command.SetCommand(commandIter->second);
     int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
     HILOGI("send command for key %{public}x to %{public}zu uid, result: %{public}d", key, uidList.size(), result);
