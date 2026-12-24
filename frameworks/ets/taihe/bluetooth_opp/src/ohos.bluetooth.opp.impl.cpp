@@ -247,7 +247,8 @@ private:
 
 ::ohos::bluetooth::opp::OppServerProfile CreateOppServerProfile()
 {
-    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::make_holder<OppServerProfileImpl, ::ohos::bluetooth::opp::OppServerProfile>());
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        (taihe::make_holder<OppServerProfileImpl, ::ohos::bluetooth::opp::OppServerProfile>()));
     return taihe::make_holder<OppServerProfileImpl, ::ohos::bluetooth::opp::OppServerProfile>();
 }
 

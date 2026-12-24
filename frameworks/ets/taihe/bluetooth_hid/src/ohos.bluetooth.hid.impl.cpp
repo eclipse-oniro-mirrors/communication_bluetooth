@@ -174,7 +174,7 @@ private:
 
 ::ohos::bluetooth::hid::HidHostProfile CreateHidHostProfile()
 {
-    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::make_holder<HidHostProfileImpl, ::ohos::bluetooth::hid::HidHostProfile>());
+    TAIHE_BT_ASSERT_NOT_EMULATOR((taihe::make_holder<HidHostProfileImpl, ::ohos::bluetooth::hid::HidHostProfile>()));
     // The parameters in the make_holder function should be of the same type
     // as the parameters in the constructor of the actual implementation class.
     return taihe::make_holder<HidHostProfileImpl, ::ohos::bluetooth::hid::HidHostProfile>();
@@ -578,7 +578,8 @@ private:
 
 ::ohos::bluetooth::hid::HidDeviceProfile CreateHidDeviceProfile()
 {
-    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::make_holder<HidDeviceProfileImpl, ::ohos::bluetooth::hid::HidDeviceProfile>());
+    TAIHE_BT_ASSERT_NOT_EMULATOR(
+        (taihe::make_holder<HidDeviceProfileImpl, ::ohos::bluetooth::hid::HidDeviceProfile>()));
     return taihe::make_holder<HidDeviceProfileImpl, ::ohos::bluetooth::hid::HidDeviceProfile>();
 }
 }  // namespace Bluetooth

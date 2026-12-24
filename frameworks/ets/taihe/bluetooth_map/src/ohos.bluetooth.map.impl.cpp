@@ -212,7 +212,7 @@ private:
 
 ::ohos::bluetooth::map::MapMseProfile CreateMapMseProfile()
 {
-    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::make_holder<MapMseProfileImpl, ::ohos::bluetooth::map::MapMseProfile>());
+    TAIHE_BT_ASSERT_NOT_EMULATOR((taihe::make_holder<MapMseProfileImpl, ::ohos::bluetooth::map::MapMseProfile>()));
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "map.CreateMapMseProfile", {});
     return taihe::make_holder<MapMseProfileImpl, ::ohos::bluetooth::map::MapMseProfile>();
 }

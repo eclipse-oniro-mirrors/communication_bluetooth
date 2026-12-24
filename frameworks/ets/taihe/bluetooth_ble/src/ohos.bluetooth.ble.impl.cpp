@@ -144,14 +144,14 @@ ohos::bluetooth::ble::GattClientDevice CreateGattClientDeviceWithSetting(
 
 ohos::bluetooth::ble::GattServer CreateGattServer()
 {
-    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::make_holder<GattServerImpl, ohos::bluetooth::ble::GattServer>());
+    TAIHE_BT_ASSERT_NOT_EMULATOR((taihe::make_holder<GattServerImpl, ohos::bluetooth::ble::GattServer>()));
     HILOGI("enter");
     return taihe::make_holder<GattServerImpl, ohos::bluetooth::ble::GattServer>();
 }
 
 ohos::bluetooth::ble::BleScanner CreateBleScanner()
 {
-    TAIHE_BT_ASSERT_NOT_EMULATOR(taihe::make_holder<BleScannerImpl, ohos::bluetooth::ble::BleScanner>());
+    TAIHE_BT_ASSERT_NOT_EMULATOR((taihe::make_holder<BleScannerImpl, ohos::bluetooth::ble::BleScanner>()));
     HILOGI("enter");
     return taihe::make_holder<BleScannerImpl, ohos::bluetooth::ble::BleScanner>();
 }
