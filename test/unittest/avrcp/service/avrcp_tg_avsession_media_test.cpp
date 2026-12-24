@@ -540,21 +540,23 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
 }
 
 /**
- * @tc.name: AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001
- * @tc.desc: invalid device mac or unsupported key falls back to the common path
+ * @tc.name: AvrcpTgAvSessionMediaTest_IsSplitMode_001
+ * @tc.desc: invalid device mac falls back to the common path and unsupported key cannot be dispatched in split mode
  * @tc.type: FUNC
  */
-HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001, TestSize.Level1)
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_IsSplitMode_001, TestSize.Level1)
 {
-    HILOGI("AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001 enter");
+    HILOGI("AvrcpTgAvSessionMediaTest_IsSplitMode_001 enter");
     auto impl = g_mediaInterface.pimpl_;
     EXPECT_TRUE(impl != nullptr);
+    std::vector<int32_t> splitUids;
     // 无有效设备地址
-    EXPECT_FALSE(impl->TrySendKeyEventByUid(AVRC_ID_PAUSE, ""));
-    EXPECT_FALSE(impl->TrySendKeyEventByUid(AVRC_ID_PAUSE, "00:00:00:00:00:00"));
+    EXPECT_FALSE(impl->IsSplitMode("", splitUids));
+    EXPECT_FALSE(impl->IsSplitMode("00:00:00:00:00:00", splitUids));
     // 无对应播控命令的按键
-    EXPECT_FALSE(impl->TrySendKeyEventByUid(AVRC_ID_VENDOR, "AA:BB:CC:DD:EE:FF"));
-    HILOGI("AvrcpTgAvSessionMediaTest_TrySendKeyEventByUid_001 end");
+    EXPECT_FALSE(impl->SendControlCommandInSplitMode(
+        RawAddress("AA:BB:CC:DD:EE:FF"), AVRC_ID_VENDOR, splitUids));
+    HILOGI("AvrcpTgAvSessionMediaTest_IsSplitMode_001 end");
 }
 
 /**

@@ -240,7 +240,10 @@ public:
     };
 
 private:
-    bool TrySendKeyEventByUid(uint8_t key, const std::string &macAddress);
+    bool IsSplitMode(const std::string &macAddress, std::vector<int32_t> &splitUids);
+    bool SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
+        const std::vector<int32_t> &splitUids);
+    void SendControlCommandInNormalMode(int32_t keyCode);
     void RegisterAvSessionListener();
     // avrcp connect after music play, try create avsession controller
     void AttemptCreateAvSessionController();
@@ -817,14 +820,14 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
     activeAddress_ = rawAddr.GetAddress();
 }
 
-// 按本耳机上的应用 uid 下发按键对应的控制命令；返回 false：退化到原有流程
-bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std::string &macAddress)
+// 判断当前是否处于分流场景，并获取本耳机上的应用 uid；返回 false：非分流或查询异常
+bool AvrcpMediaInterfaceImpl::impl::IsSplitMode(const std::string &macAddress, std::vector<int32_t> &splitUids)
 {
+    splitUids.clear();
     if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
         HILOGW("invalid device mac, fallback to common path");
         return false;
     }
-
     // 查询当前所有音频播放流，用于获取每个流所属的应用 uid 和输出设备
     std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
     int32_t ret = AudioStandard::AudioStreamManager::GetInstance()->GetCurrentRendererChangeInfos(rendererInfos);
@@ -833,26 +836,64 @@ bool AvrcpMediaInterfaceImpl::impl::TrySendKeyEventByUid(uint8_t key, const std:
         return false;
     }
     // 只保留本耳机的应用 uid
-    std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, macAddress);
-    if (uidList.empty()) {
+    splitUids = CollectUidsOnBtDevice(rendererInfos, macAddress);
+    if (splitUids.empty()) {
         HILOGI("no rendering uid on device %{public}s, fallback to common path", GET_ENCRYPT_STR_ADDR(macAddress));
         return false;
     }
-    // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的session
-    AVSession::AVControlCommand command;
+    return true;
+}
+
+// 在分流场景按 uid 下发按键对应的控制命令；返回是否下发成功
+bool AvrcpMediaInterfaceImpl::impl::SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
+    const std::vector<int32_t> &splitUids)
+{
     auto commandIter = avrcpToAvSessionCommondMap_.find(key);
     if (commandIter == avrcpToAvSessionCommondMap_.end()) {
         HILOGW("don't deal key %{public}x, fallback to common path", key);
         return false;
     }
+    // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的session
+    AVSession::AVControlCommand command;
     command.SetCommand(commandIter->second);
-    int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, uidList);
-    HILOGI("send command for key %{public}x to %{public}zu uid, result: %{public}d", key, uidList.size(), result);
+    int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, splitUids);
+    HILOGI("SendSystemControlCommandForUid device=%{public}s cmd=%{public}d uidSize=%{public}zu ret=%{public}d",
+        GET_ENCRYPT_STR_ADDR(device.GetAddress()), commandIter->second, splitUids.size(), result);
     if (result != AVSession::AVSESSION_SUCCESS) {
-        HILOGE("excute SendSystemControlCommandForUid error, key: %{public}x", key);
+        HILOGE("execute SendSystemControlCommandForUid error, key: %{public}x, result: %{public}d", key, result);
         return false;
     }
     return true;
+}
+
+// 非分流场景发送按键对应的系统按键事件
+void AvrcpMediaInterfaceImpl::impl::SendControlCommandInNormalMode(int32_t keyCode)
+{
+    auto keyEvent = OHOS::MMI::KeyEvent::Create();
+    if (keyEvent == nullptr) {
+        HILOGE("KeyEvent::Create error.");
+        return;
+    }
+    keyEvent->SetKeyCode(keyCode);
+    keyEvent->SetKeyAction(MMI::KeyEvent::KEY_ACTION_DOWN);
+
+    auto keyItem = MMI::KeyEvent::KeyItem();
+    keyItem.SetKeyCode(keyCode);
+    keyItem.SetDownTime(1);
+    keyItem.SetPressed(true);
+    keyEvent->AddKeyItem(keyItem);
+    int32_t result;
+    if (activeAddress_ != "00:00:00:00:00:00") { // 判断激活设备是否为空
+        AAFwk::Want addressParams;
+        addressParams.SetParam("deviceId", activeAddress_);
+        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent, addressParams);
+    } else {
+        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent);
+    }
+    HILOGI("send avkey event status %{public}d.", result);
+    if (result != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("excute SendSystemAVKeyEvent error");
+    }
 }
 
 void AvrcpMediaInterfaceImpl::impl::AppSettingsSupport(AppSettingsCallback appCb)
@@ -1737,35 +1778,13 @@ void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
         HILOGW("don't deal key %{public}x.", key);
         return;
     }
-    // 优先按本耳机上的应用 uid 下发控制命令，uid 为空或接口异常时退化到系统按键事件
-    if (TrySendKeyEventByUid(key, activeAddress_)) {
-        HILOGI("key %{public}x already sent by uid, device: %{public}s", key, GET_ENCRYPT_STR_ADDR(activeAddress_));
-        return;
-    }
-    auto keyEvent = OHOS::MMI::KeyEvent::Create();
-    if (keyEvent == nullptr) {
-        HILOGE("KeyEvent::Create error.");
-        return;
-    }
-    keyEvent->SetKeyCode(iter->second);
-    keyEvent->SetKeyAction(MMI::KeyEvent::KEY_ACTION_DOWN);
-
-    auto keyItem = MMI::KeyEvent::KeyItem();
-    keyItem.SetKeyCode(iter->second);
-    keyItem.SetDownTime(1);
-    keyItem.SetPressed(true);
-    keyEvent->AddKeyItem(keyItem);
-    int32_t result;
-    if (activeAddress_ != "00:00:00:00:00:00") { // 判断激活设备是否为空
-        AAFwk::Want addressParams;
-        addressParams.SetParam("deviceId", activeAddress_);
-        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent, addressParams);
+    // 分流场景按本耳机上的应用 uid 下发控制命令，否则走系统按键事件
+    std::vector<int32_t> splitUids;
+    bool isSplitMode = IsSplitMode(activeAddress_, splitUids);
+    if (isSplitMode) {
+        SendControlCommandInSplitMode(RawAddress(activeAddress_), key, splitUids);
     } else {
-        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent);
-    }
-    HILOGI("send avkey event status %{public}d.", result);
-    if (result != AVSession::AVSESSION_SUCCESS) {
-        HILOGE("excute SendSystemAVKeyEvent error");
+        SendControlCommandInNormalMode(iter->second);
     }
 }
 
