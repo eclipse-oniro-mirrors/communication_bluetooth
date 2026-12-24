@@ -191,7 +191,7 @@ private:
 ::ohos::bluetooth::hfp::HandsFreeAudioGatewayProfile CreateHfpAgProfile()
 {
     TAIHE_BT_ASSERT_NOT_EMULATOR(
-        (taihe::make_holder<HandsFreeAudioGatewayProfileImpl, ohos::bluetooth::hfp::HandsFreeAudioGatewayProfile>())));
+        (taihe::make_holder<HandsFreeAudioGatewayProfileImpl, ohos::bluetooth::hfp::HandsFreeAudioGatewayProfile>()));
     return taihe::make_holder<HandsFreeAudioGatewayProfileImpl, ohos::bluetooth::hfp::HandsFreeAudioGatewayProfile>();
 }
 
@@ -349,7 +349,7 @@ private:
 ::ohos::bluetooth::hfp::HandsFreeHfProfile CreateHfpHfProfile()
 {
     TAIHE_BT_ASSERT_NOT_EMULATOR(
-        (taihe::make_holder<HandsFreeHfProfileImpl, ohos::bluetooth::hfp::HandsFreeHfProfile>())));
+        (taihe::make_holder<HandsFreeHfProfileImpl, ohos::bluetooth::hfp::HandsFreeHfProfile>()));
     TAIHE_BT_CONTEXT_HA(taihe::get_env(), "hfp.CreateHfpHfProfile", {});
     return taihe::make_holder<HandsFreeHfProfileImpl, ohos::bluetooth::hfp::HandsFreeHfProfile>();
 }
