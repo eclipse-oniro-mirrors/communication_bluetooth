@@ -823,7 +823,6 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
 // 判断当前是否处于分流场景，并获取本耳机上的应用 uid；返回 false：非分流或查询异常
 bool AvrcpMediaInterfaceImpl::impl::IsSplitMode(const std::string &macAddress, std::vector<int32_t> &splitUids)
 {
-    splitUids.clear();
     if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
         HILOGW("invalid device mac, fallback to common path");
         return false;
