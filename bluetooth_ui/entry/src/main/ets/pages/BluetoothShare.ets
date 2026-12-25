@@ -34,6 +34,8 @@ const CONTROL_TYPE_ALLOW_SEND_RECEIVE: string = '1';
 const CONTROL_TYPE_DISALLOW_SEND_ALLOW_RECEIVE: string = '2';
 const MAX_FILE_NUM: number = 300;
 const TRANSMIT_CONTROL_PROP_KEY: string = 'persist.distributed_scene.datafiles_trans_ctrl';
+
+// 与 base/account/os_account/services/accountmgr/os_account_constraint_definition.json 中字符串定义保持一致
 const CONSTRAINT_DISTRIBUTED_TRANSMISSION_OUTGOING: string = 'constraint.distributed.transmission.outgoing';
 
 @Entry
