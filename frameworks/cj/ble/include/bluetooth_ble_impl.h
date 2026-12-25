@@ -16,6 +16,7 @@
 #define BLUETOOTH_BLE_IMPL_H
 
 #include <cstdint>
+#include <mutex>
 
 #include "bluetooth_ble_advertiser.h"
 #include "bluetooth_ble_central_manager.h"
@@ -53,6 +54,7 @@ public:
     void RegisterBLEDeviceFindFunc(std::function<void(CArrScanResult)> cjCallback);
 
 private:
+    std::mutex mtx_;
     std::function<void(CArrScanResult)> bleDeviceFindFunc { nullptr };
 };
 
@@ -75,6 +77,7 @@ public:
     int32_t GetAdvHandleEvent();
 
 private:
+    std::mutex mtx_;
     int32_t handleEvent { -1 };
     std::function<void(CAdvertisingStateChangeInfo)> advertisingStateChangeFunc { nullptr };
 };

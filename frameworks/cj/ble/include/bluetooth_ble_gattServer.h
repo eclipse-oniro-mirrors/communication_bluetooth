@@ -16,6 +16,8 @@
 #ifndef BLUETOOTH_BLE_GATTSERVER_H
 #define BLUETOOTH_BLE_GATTSERVER_H
 
+#include <mutex>
+
 #include "bluetooth_ble_ffi.h"
 #include "bluetooth_gatt_server.h"
 #include "cj_common_ffi.h"
@@ -59,6 +61,7 @@ public:
     ~FfiGattServerCallback() override = default;
 
 private:
+    std::mutex mtx_;
     std::function<void(NativeCharacteristicReadRequest)> characteristicReadFunc { nullptr };
     std::function<void(NativeCharacteristicWriteRequest)> characteristicWriteFunc { nullptr };
     std::function<void(NativeDescriptorReadRequest)> descriptorReadFunc { nullptr };

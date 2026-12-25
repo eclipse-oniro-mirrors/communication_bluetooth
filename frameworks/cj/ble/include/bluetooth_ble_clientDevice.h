@@ -16,6 +16,8 @@
 #ifndef BLUETOOTH_BLE_CLIENTDEVICE_H
 #define BLUETOOTH_BLE_CLIENTDEVICE_H
 
+#include <mutex>
+
 #include "bluetooth_ble_ffi.h"
 #include "bluetooth_def.h"
 #include "bluetooth_gatt_client.h"
@@ -67,6 +69,7 @@ private:
 
     int remoteRssi { -1 };
 
+    std::mutex mtx_;
     std::function<void(NativeBLECharacteristic)> bleCharacteristicChangeFunc { nullptr };
     std::function<void(NativeBLEConnectionChangeState)> bleConnectionStateChangeFunc { nullptr };
     std::function<void(int32_t)> bleMtuChangeFunc { nullptr };
