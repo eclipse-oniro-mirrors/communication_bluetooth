@@ -43,8 +43,13 @@ void FfiGattServerCallback::OnCharacteristicReadRequest(
         request.serviceUuid = MallocCString(characteristic.GetService()->GetUuid().ToString().c_str());
     }
 
-    if (characteristicReadFunc != nullptr) {
-        characteristicReadFunc(request);
+    std::function<void(NativeCharacteristicReadRequest)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = characteristicReadFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(request);
     }
     free(request.deviceId);
     free(request.characteristicUuid);
@@ -79,8 +84,13 @@ void FfiGattServerCallback::OnCharacteristicWriteRequest(
     if (characteristic.GetService() != nullptr) {
         request.serviceUuid = MallocCString(characteristic.GetService()->GetUuid().ToString().c_str());
     }
-    if (characteristicWriteFunc != nullptr) {
-        characteristicWriteFunc(request);
+    std::function<void(NativeCharacteristicWriteRequest)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = characteristicWriteFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(request);
     }
     free(request.deviceId);
     free(request.characteristicUuid);
@@ -108,8 +118,13 @@ void FfiGattServerCallback::OnDescriptorReadRequest(
         request.serviceUuid = MallocCString(descriptor.GetCharacteristic()->GetService()->GetUuid().ToString().c_str());
     }
 
-    if (descriptorReadFunc != nullptr) {
-        descriptorReadFunc(request);
+    std::function<void(NativeDescriptorReadRequest)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = descriptorReadFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(request);
     }
     free(request.deviceId);
     free(request.descriptorUuid);
@@ -152,8 +167,13 @@ void FfiGattServerCallback::OnDescriptorWriteRequest(
         }
     }
 
-    if (descriptorWriteFunc != nullptr) {
-        descriptorWriteFunc(request);
+    std::function<void(NativeDescriptorWriteRequest)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = descriptorWriteFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(request);
     }
     free(request.deviceId);
     free(request.descriptorUuid);
@@ -202,8 +222,13 @@ void FfiGattServerCallback::OnConnectionStateUpdate(const BluetoothRemoteDevice&
     changeState.deviceId = MallocCString(deviceAddr_.c_str());
     changeState.state = connectState_;
 
-    if (connectionStateChangeFunc != nullptr) {
-        connectionStateChangeFunc(changeState);
+    std::function<void(NativeBLEConnectionChangeState)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = connectionStateChangeFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(changeState);
     }
     free(changeState.deviceId);
     changeState.deviceId = nullptr;
@@ -211,41 +236,52 @@ void FfiGattServerCallback::OnConnectionStateUpdate(const BluetoothRemoteDevice&
 
 void FfiGattServerCallback::OnMtuUpdate(const BluetoothRemoteDevice& device, int mtu)
 {
-    if (bleMtuChangeFunc != nullptr) {
-        bleMtuChangeFunc(mtu);
+    std::function<void(int32_t)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = bleMtuChangeFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(mtu);
     }
 }
 
 void FfiGattServerCallback::RegisterCharacteristicReadFunc(
     std::function<void(NativeCharacteristicReadRequest)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     characteristicReadFunc = cjCallback;
 }
 
 void FfiGattServerCallback::RegisterCharacteristicWriteFunc(
     std::function<void(NativeCharacteristicWriteRequest)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     characteristicWriteFunc = cjCallback;
 }
 
 void FfiGattServerCallback::RegisterDescriptorReadFunc(std::function<void(NativeDescriptorReadRequest)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     descriptorReadFunc = cjCallback;
 }
 
 void FfiGattServerCallback::RegisterDescriptorWriteFunc(std::function<void(NativeDescriptorWriteRequest)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     descriptorWriteFunc = cjCallback;
 }
 
 void FfiGattServerCallback::RegisterConnectionStateChangeFunc(
     std::function<void(NativeBLEConnectionChangeState)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     connectionStateChangeFunc = cjCallback;
 }
 
 void FfiGattServerCallback::RegisterBLEMtuChangeFunc(std::function<void(int32_t)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     bleMtuChangeFunc = cjCallback;
 }
 

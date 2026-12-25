@@ -32,6 +32,7 @@ std::shared_ptr<FfiBluetoothBleAdvertiseCallback> FfiBluetoothBleAdvertiseCallba
 void FfiBluetoothBleAdvertiseCallback::RegisterAdvertisingStateChangeFunc(
     std::function<void(CAdvertisingStateChangeInfo)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     advertisingStateChangeFunc = cjCallback;
 }
 
@@ -40,8 +41,13 @@ void FfiBluetoothBleAdvertiseCallback::OnStartResultEvent(int result, int advHan
     CAdvertisingStateChangeInfo info { 0 };
     info.advertisingId = advHandle;
     info.state = static_cast<int>(AdvertisingState::STARTED);
-    if (advertisingStateChangeFunc != nullptr) {
-        advertisingStateChangeFunc(info);
+    std::function<void(CAdvertisingStateChangeInfo)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = advertisingStateChangeFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(info);
     }
     return;
 }
@@ -51,8 +57,13 @@ void FfiBluetoothBleAdvertiseCallback::OnEnableResultEvent(int result, int advHa
     CAdvertisingStateChangeInfo info { 0 };
     info.advertisingId = advHandle;
     info.state = static_cast<int>(AdvertisingState::ENABLED);
-    if (advertisingStateChangeFunc != nullptr) {
-        advertisingStateChangeFunc(info);
+    std::function<void(CAdvertisingStateChangeInfo)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = advertisingStateChangeFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(info);
     }
     return;
 }
@@ -62,8 +73,13 @@ void FfiBluetoothBleAdvertiseCallback::OnDisableResultEvent(int result, int advH
     CAdvertisingStateChangeInfo info { 0 };
     info.advertisingId = advHandle;
     info.state = static_cast<int>(AdvertisingState::DISABLED);
-    if (advertisingStateChangeFunc != nullptr) {
-        advertisingStateChangeFunc(info);
+    std::function<void(CAdvertisingStateChangeInfo)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = advertisingStateChangeFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(info);
     }
     return;
 }
@@ -73,14 +89,20 @@ void FfiBluetoothBleAdvertiseCallback::OnStopResultEvent(int result, int advHand
     CAdvertisingStateChangeInfo info { 0 };
     info.advertisingId = advHandle;
     info.state = static_cast<int>(AdvertisingState::STOPPED);
-    if (advertisingStateChangeFunc != nullptr) {
-        advertisingStateChangeFunc(info);
+    std::function<void(CAdvertisingStateChangeInfo)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = advertisingStateChangeFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(info);
     }
     return;
 }
 
 void FfiBluetoothBleAdvertiseCallback::OnGetAdvHandleEvent(int result, int advHandle)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     handleEvent = advHandle;
     return;
 }
@@ -89,6 +111,7 @@ void FfiBluetoothBleAdvertiseCallback::OnChangeAdvResultEvent(int result, int ad
 
 int32_t FfiBluetoothBleAdvertiseCallback::GetAdvHandleEvent()
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     return handleEvent;
 }
 

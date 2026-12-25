@@ -30,12 +30,18 @@ FfiBluetoothBleCentralManagerCallback& FfiBluetoothBleCentralManagerCallback::Ge
 
 void FfiBluetoothBleCentralManagerCallback::RegisterBLEDeviceFindFunc(std::function<void(CArrScanResult)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     bleDeviceFindFunc = cjCallback;
 }
 
 void FfiBluetoothBleCentralManagerCallback::OnScanCallback(const BleScanResult& result)
 {
-    if (bleDeviceFindFunc == nullptr) {
+    std::function<void(CArrScanResult)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = bleDeviceFindFunc;
+    }
+    if (callbackCopy == nullptr) {
         return;
     }
     CArrScanResult outResults {};
@@ -55,7 +61,7 @@ void FfiBluetoothBleCentralManagerCallback::OnScanCallback(const BleScanResult& 
         resultValue[i] = nativeResult;
     }
     outResults.head = resultValue;
-    bleDeviceFindFunc(outResults);
+    callbackCopy(outResults);
 
     for (int i = 0; i < outResults.size; i++) {
         NativeScanResult nativeResult = outResults.head[i];

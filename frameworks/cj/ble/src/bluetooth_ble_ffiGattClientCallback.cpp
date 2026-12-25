@@ -25,16 +25,26 @@ FfiGattClientCallback::FfiGattClientCallback() {}
 
 void FfiGattClientCallback::OnReadRemoteRssiValueResult(int rssi, int status)
 {
-    if (getRssiValueFunc != nullptr) {
+    std::function<void(RetDataI32)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = getRssiValueFunc;
+    }
+    if (callbackCopy != nullptr) {
         RetDataI32 res {};
         res.code = status;
         res.data = rssi;
-        getRssiValueFunc(res);
+        callbackCopy(res);
     }
 }
 
 void FfiGattClientCallback::OnCharacteristicChanged(const GattCharacteristic& characteristic)
 {
+    std::function<void(NativeBLECharacteristic)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = bleCharacteristicChangeFunc;
+    }
     NativeBLECharacteristic outCharacteristic {};
 
     GattCharacteristic character_ = const_cast<GattCharacteristic&>(characteristic);
@@ -54,8 +64,8 @@ void FfiGattClientCallback::OnCharacteristicChanged(const GattCharacteristic& ch
     outCharacteristic.properties = ConvertGattPropertiesToCJ(character_.GetProperties());
     outCharacteristic.descriptors = Convert2CArrBLEDescriptor(character_.GetDescriptors());
 
-    if (bleCharacteristicChangeFunc != nullptr) {
-        bleCharacteristicChangeFunc(outCharacteristic);
+    if (callbackCopy != nullptr) {
+        callbackCopy(outCharacteristic);
     }
     FreeNativeBLECharacteristic(outCharacteristic);
 }
@@ -63,11 +73,16 @@ void FfiGattClientCallback::OnCharacteristicChanged(const GattCharacteristic& ch
 void FfiGattClientCallback::OnCharacteristicReadResult(const GattCharacteristic& characteristic, int ret)
 {
     HILOGI("UUID: %{public}s, ret: %{public}d", characteristic.GetUuid().ToString().c_str(), ret);
+    std::function<void(RetNativeBLECharacteristic)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = readCharacteristicFunc;
+    }
     RetNativeBLECharacteristic res {};
     res.data = ConvertBLECharacteristicToCJ(const_cast<GattCharacteristic&>(characteristic));
     res.code = ret;
-    if (readCharacteristicFunc != nullptr) {
-        readCharacteristicFunc(res);
+    if (callbackCopy != nullptr) {
+        callbackCopy(res);
     }
     FreeNativeBLECharacteristic(res.data);
 }
@@ -75,19 +90,29 @@ void FfiGattClientCallback::OnCharacteristicReadResult(const GattCharacteristic&
 void FfiGattClientCallback::OnCharacteristicWriteResult(const GattCharacteristic& characteristic, int ret)
 {
     HILOGI("UUID: %{public}s, ret: %{public}d", characteristic.GetUuid().ToString().c_str(), ret);
-    if (writeCharacteristicFunc != nullptr) {
-        writeCharacteristicFunc(ret);
+    std::function<void(int32_t)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = writeCharacteristicFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(ret);
     }
 }
 
 void FfiGattClientCallback::OnDescriptorReadResult(const GattDescriptor& descriptor, int ret)
 {
     HILOGI("UUID: %{public}s, ret: %{public}d", descriptor.GetUuid().ToString().c_str(), ret);
+    std::function<void(RetNativeBLEDescriptor)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = readDescriptorFunc;
+    }
     RetNativeBLEDescriptor res {};
     res.data = ConvertBLEDescriptorToCJ(const_cast<GattDescriptor&>(descriptor));
     res.code = ret;
-    if (readDescriptorFunc != nullptr) {
-        readDescriptorFunc(res);
+    if (callbackCopy != nullptr) {
+        callbackCopy(res);
     }
     FreeNativeBLEDescriptor(res.data);
 }
@@ -95,13 +120,23 @@ void FfiGattClientCallback::OnDescriptorReadResult(const GattDescriptor& descrip
 void FfiGattClientCallback::OnDescriptorWriteResult(const GattDescriptor& descriptor, int ret)
 {
     HILOGI("UUID: %{public}s, ret: %{public}d", descriptor.GetUuid().ToString().c_str(), ret);
-    if (writeDescriptorValueFunc != nullptr) {
-        writeDescriptorValueFunc(ret);
+    std::function<void(int32_t)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = writeDescriptorValueFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(ret);
     }
 }
 
 void FfiGattClientCallback::OnConnectionStateChanged(int connectionState, int ret)
 {
+    std::function<void(NativeBLEConnectionChangeState)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = bleConnectionStateChangeFunc;
+    }
     int connectState_ = connectionState;
 
     NativeBLEConnectionChangeState outState {};
@@ -109,8 +144,8 @@ void FfiGattClientCallback::OnConnectionStateChanged(int connectionState, int re
     outState.deviceId = MallocCString(deviceAddr_.c_str());
     outState.state = GetProfileConnectionState(connectState_);
 
-    if (bleConnectionStateChangeFunc != nullptr) {
-        bleConnectionStateChangeFunc(outState);
+    if (callbackCopy != nullptr) {
+        callbackCopy(outState);
     }
     free(outState.deviceId);
     outState.deviceId = nullptr;
@@ -118,69 +153,91 @@ void FfiGattClientCallback::OnConnectionStateChanged(int connectionState, int re
 
 void FfiGattClientCallback::OnMtuUpdate(int mtu, int ret)
 {
-    if (bleMtuChangeFunc != nullptr) {
-        bleMtuChangeFunc(mtu);
+    std::function<void(int32_t)> callbackCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        callbackCopy = bleMtuChangeFunc;
+    }
+    if (callbackCopy != nullptr) {
+        callbackCopy(mtu);
     }
 }
 void FfiGattClientCallback::OnSetNotifyCharacteristic(const GattCharacteristic& characteristic, int status)
 {
     HILOGI("UUID: %{public}s, ret: %{public}d", characteristic.GetUuid().ToString().c_str(), status);
-    if (characteristicChangeNotificationFunc != nullptr) {
-        characteristicChangeNotificationFunc(status);
+    std::function<void(int32_t)> notificationCopy;
+    std::function<void(int32_t)> indicationCopy;
+    {
+        std::lock_guard<std::mutex> lock(mtx_);
+        notificationCopy = characteristicChangeNotificationFunc;
+        indicationCopy = characteristicChangeIndicationFunc;
     }
-    if (characteristicChangeIndicationFunc != nullptr) {
-        characteristicChangeIndicationFunc(status);
+    if (notificationCopy != nullptr) {
+        notificationCopy(status);
+    }
+    if (indicationCopy != nullptr) {
+        indicationCopy(status);
     }
 }
 
 void FfiGattClientCallback::RegisterBLECharacteristicChangeFunc(std::function<void(NativeBLECharacteristic)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     bleCharacteristicChangeFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterBLEConnectionStateChangeFunc(
     std::function<void(NativeBLEConnectionChangeState)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     bleConnectionStateChangeFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterBLEMtuChangeFunc(std::function<void(int32_t)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     bleMtuChangeFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterGetRemoteRssicallback(std::function<void(RetDataI32)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     getRssiValueFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterReadCharacteristicCallback(
     std::function<void(RetNativeBLECharacteristic)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     readCharacteristicFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterReadDescriptorCallback(std::function<void(RetNativeBLEDescriptor)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     readDescriptorFunc = cjCallback;
 }
 void FfiGattClientCallback::RegisterWriteCharacteristicCallback(std::function<void(int32_t)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     writeCharacteristicFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterWriteDescriptorCallback(std::function<void(int32_t)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     writeDescriptorValueFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterCharacteristicChangeNotificationCallback(std::function<void(int32_t)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     characteristicChangeNotificationFunc = cjCallback;
 }
 
 void FfiGattClientCallback::RegisterCharacteristicChangeIndicationCallback(std::function<void(int32_t)> cjCallback)
 {
+    std::lock_guard<std::mutex> lock(mtx_);
     characteristicChangeIndicationFunc = cjCallback;
 }
 
