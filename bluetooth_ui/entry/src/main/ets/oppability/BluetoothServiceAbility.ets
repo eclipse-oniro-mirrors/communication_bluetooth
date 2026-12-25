@@ -55,9 +55,12 @@ export default class BluetoothServiceAbility extends ShareExtensionAbility {
                     console.log(`${TAG} share txt content`);
                     filePath = this.context.filesDir + '/' + (i + 1) + '.txt';
                     let file = fs.openSync(filePath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
-                    let writeLen = fs.writeSync(file.fd, records[i].content);
-                    console.log(`${TAG} write data to file success and size is:` + writeLen);
-                    fs.closeSync(file);
+                    try {
+                        let writeLen = fs.writeSync(file.fd, records[i].content);
+                        console.log(`${TAG} write data to file success and size is:` + writeLen);
+                    } finally {
+                        fs.closeSync(file);
+                    }
                 } else if (records[i].uri == undefined) { 
                     console.log(`${TAG} records[i].uri is undefined`);
                 } else {
