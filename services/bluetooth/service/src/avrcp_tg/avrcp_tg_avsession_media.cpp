@@ -243,7 +243,7 @@ public:
 
 private:
     bool IsSplitMode(const std::string &macAddress, std::vector<int32_t> &splitUids);
-    bool SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
+    void SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
         const std::vector<int32_t> &splitUids);
     void SendControlCommandInNormalMode(uint8_t key);
     void RegisterAvSessionListener();
@@ -845,14 +845,14 @@ bool AvrcpMediaInterfaceImpl::impl::IsSplitMode(const std::string &macAddress, s
     return true;
 }
 
-// 在分流场景按 uid 下发按键对应的控制命令；返回是否下发成功
-bool AvrcpMediaInterfaceImpl::impl::SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
+// 在分流场景按 uid 下发按键对应的控制命令
+void AvrcpMediaInterfaceImpl::impl::SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
     const std::vector<int32_t> &splitUids)
 {
     auto commandIter = avrcpToAvSessionCommondMap_.find(key);
     if (commandIter == avrcpToAvSessionCommondMap_.end()) {
-        HILOGW("don't deal key %{public}x, fallback to common path", key);
-        return false;
+        HILOGW("don't deal key %{public}x", key);
+        return;
     }
     // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的session
     AVSession::AVControlCommand command;
@@ -862,9 +862,7 @@ bool AvrcpMediaInterfaceImpl::impl::SendControlCommandInSplitMode(const RawAddre
         GET_ENCRYPT_STR_ADDR(device.GetAddress()), commandIter->second, splitUids.size(), result);
     if (result != AVSession::AVSESSION_SUCCESS) {
         HILOGE("execute SendSystemControlCommandForUid error, key: %{public}x, result: %{public}d", key, result);
-        return false;
     }
-    return true;
 }
 
 // 非分流场景发送按键对应的系统按键事件

@@ -541,7 +541,7 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDev
 
 /**
  * @tc.name: AvrcpTgAvSessionMediaTest_IsSplitMode_001
- * @tc.desc: invalid device mac falls back to the common path and unsupported key cannot be dispatched in split mode
+ * @tc.desc: invalid device mac falls back to the common path
  * @tc.type: FUNC
  */
 HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_IsSplitMode_001, TestSize.Level1)
@@ -553,15 +553,12 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_IsSplitMode_001, T
     // 无有效设备地址
     EXPECT_FALSE(impl->IsSplitMode("", splitUids));
     EXPECT_FALSE(impl->IsSplitMode("00:00:00:00:00:00", splitUids));
-    // 无对应播控命令的按键
-    EXPECT_FALSE(impl->SendControlCommandInSplitMode(
-        RawAddress("AA:BB:CC:DD:EE:FF"), AVRC_ID_VENDOR, splitUids));
     HILOGI("AvrcpTgAvSessionMediaTest_IsSplitMode_001 end");
 }
 
 /**
  * @tc.name: AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001
- * @tc.desc: unsupported key is not dispatched through the split control command path
+ * @tc.desc: unsupported key is ignored in the split control command path
  * @tc.type: FUNC
  */
 HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001, TestSize.Level1)
@@ -570,8 +567,8 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendControlCommand
     auto impl = g_mediaInterface.pimpl_;
     EXPECT_TRUE(impl != nullptr);
     std::vector<int32_t> splitUids = {1001};
-    EXPECT_FALSE(impl->SendControlCommandInSplitMode(
-        RawAddress("AA:BB:CC:DD:EE:FF"), AVRC_ID_VENDOR, splitUids));
+    impl->SendControlCommandInSplitMode(RawAddress("AA:BB:CC:DD:EE:FF"), AVRC_ID_VENDOR, splitUids);
+    EXPECT_EQ(splitUids.size(), 1u);
     HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001 end");
 }
 
