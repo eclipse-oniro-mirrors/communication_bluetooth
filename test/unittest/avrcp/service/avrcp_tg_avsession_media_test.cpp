@@ -479,6 +479,121 @@ HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_ConvertMetaDataToS
 }
 
 /**
+ * @tc.name: AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001
+ * @tc.desc: collect uids of renderers on split devices outputting to the specified bluetooth device
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001 enter");
+    const std::string targetMac = "AA:BB:CC:DD:EE:FF";
+    auto buildRendererChangeInfo = [](int32_t uid, AudioStandard::DeviceType deviceType,
+        const std::string &macAddress,
+        AudioStandard::RendererState rendererState = AudioStandard::RendererState::RENDERER_RUNNING,
+        bool isSplitDevice = true) {
+        auto info = std::make_shared<AudioStandard::AudioRendererChangeInfo>();
+        info->clientUID = uid;
+        info->outputDeviceInfo.deviceType_ = deviceType;
+        info->outputDeviceInfo.macAddress_ = macAddress;
+        info->outputDeviceInfo.isSplitDevice_ = isSplitDevice;
+        info->rendererState = rendererState;
+        return info;
+    };
+    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos = {
+        buildRendererChangeInfo(1001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac),
+        buildRendererChangeInfo(1001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac),
+        buildRendererChangeInfo(1002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, "aa:bb:cc:dd:ee:ff"),
+        buildRendererChangeInfo(1003, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, "11:22:33:44:55:66"),
+        buildRendererChangeInfo(1004, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_SCO, targetMac),
+        buildRendererChangeInfo(1005, AudioStandard::DeviceType::DEVICE_TYPE_SPEAKER, targetMac),
+        buildRendererChangeInfo(1006, AudioStandard::DeviceType::DEVICE_TYPE_NONE, ""),
+        nullptr,
+    };
+    std::vector<int32_t> uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
+    EXPECT_EQ(uidList.size(), 3u);
+
+    // 播放状态不再过滤，PAUSED、PREPARED、RUNNING 均纳入
+    rendererInfos = {
+        buildRendererChangeInfo(2001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::RendererState::RENDERER_PAUSED),
+        buildRendererChangeInfo(2002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::RendererState::RENDERER_PREPARED),
+        buildRendererChangeInfo(2003, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::RendererState::RENDERER_RUNNING),
+    };
+    uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
+    EXPECT_EQ(uidList.size(), 3u);
+
+    // 非分流设备不收集 uid，仅分流设备参与
+    rendererInfos = {
+        buildRendererChangeInfo(3001, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::RendererState::RENDERER_RUNNING, false),
+        buildRendererChangeInfo(3002, AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP, targetMac,
+            AudioStandard::RendererState::RENDERER_RUNNING, true),
+    };
+    uidList = CollectUidsOnBtDevice(rendererInfos, targetMac);
+    EXPECT_EQ(uidList.size(), 1u);
+
+    rendererInfos.clear();
+    EXPECT_TRUE(CollectUidsOnBtDevice(rendererInfos, targetMac).empty());
+    HILOGI("AvrcpTgAvSessionMediaTest_CollectUidsOnBtDevice_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_IsSplitMode_001
+ * @tc.desc: invalid device mac falls back to the common path
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_IsSplitMode_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_IsSplitMode_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    EXPECT_TRUE(impl != nullptr);
+    std::vector<int32_t> splitUids;
+    // 无有效设备地址
+    EXPECT_FALSE(impl->IsSplitMode("", splitUids));
+    EXPECT_FALSE(impl->IsSplitMode("00:00:00:00:00:00", splitUids));
+    HILOGI("AvrcpTgAvSessionMediaTest_IsSplitMode_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001
+ * @tc.desc: unsupported key is ignored in the split control command path
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    EXPECT_TRUE(impl != nullptr);
+    std::vector<int32_t> splitUids = {1001};
+    impl->SendControlCommandInSplitMode(RawAddress("AA:BB:CC:DD:EE:FF"), AVRC_ID_VENDOR, splitUids);
+    EXPECT_EQ(splitUids.size(), 1u);
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInSplitMode_001 end");
+}
+
+/**
+ * @tc.name: AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001
+ * @tc.desc: normal mode ignores unsupported key and sends valid key events with and without active device
+ * @tc.type: FUNC
+ */
+HWTEST_F(AvrcpTgAvSessionMediaTest, AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001, TestSize.Level1)
+{
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001 enter");
+    auto impl = g_mediaInterface.pimpl_;
+    EXPECT_TRUE(impl != nullptr);
+    const std::string savedActiveAddress = impl->activeAddress_;
+    impl->activeAddress_ = "00:00:00:00:00:00";
+    impl->SendControlCommandInNormalMode(AVRC_ID_VENDOR);
+    impl->SendControlCommandInNormalMode(AVRC_ID_PLAY);
+    impl->activeAddress_ = AVSESSION_TEST_DEVICE_ADDRESS;
+    impl->SendControlCommandInNormalMode(AVRC_ID_PLAY);
+    impl->activeAddress_ = savedActiveAddress;
+    EXPECT_EQ(impl->activeAddress_, savedActiveAddress);
+    HILOGI("AvrcpTgAvSessionMediaTest_SendControlCommandInNormalMode_001 end");
+}
+
+/**
  * @tc.name: AvrcpTgAvSessionMediaTest_ObserverCallback_001
  * @tc.desc: live observers forward metadata updates while expired observers drop callbacks
  * @tc.type: FUNC

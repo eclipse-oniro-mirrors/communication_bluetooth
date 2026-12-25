@@ -16,6 +16,8 @@
 #define LOG_TAG "bt_service_avrcp_tg_media"
 #endif
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <unordered_map>
 #include "avrcp_tg_avsession_media.h"
@@ -38,6 +40,7 @@
 #include "avsession_pixel_map_adapter.h"
 #include "avrcp_cover_art_storage.h"
 #include "system_ability_subscriber.h"
+#include "audio_stream_manager.h"
 #ifdef AUDIO_FRAMEWORK
 #include "play_helper.h"
 #endif
@@ -49,6 +52,34 @@ constexpr int32_t COVER_ART_STORAGE_MAX_ITEMS = 32;
 constexpr std::chrono::seconds AVRCP_TG_MEDIA_HOP_TIMEOUT {2};
 namespace OHOS {
 namespace bluetooth {
+namespace {
+const std::string INVALID_BT_MAC = "00:00:00:00:00:00";
+}  // namespace
+
+// 忽略大小写比较两个设备地址，避免上层传入的 mac 与音频侧返回的格式不一致导致漏匹配
+static bool IsMacEqualsIgnoreCase(const std::string &lhs, const std::string &rhs)
+{
+    return lhs.size() == rhs.size() && std::equal(lhs.begin(), lhs.end(), rhs.begin(),
+        [](unsigned char left, unsigned char right) { return std::tolower(left) == std::tolower(right); });
+}
+
+// 从音频播放流信息中筛选出输出到本耳机（指定 mac 的分流 A2DP 设备）的应用 uid
+static std::vector<int32_t> CollectUidsOnBtDevice(
+    const std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> &rendererInfos,
+    const std::string &macAddress)
+{
+    std::vector<int32_t> uidList;
+    for (const auto &info : rendererInfos) {
+        // 只收集输出到本耳机分流 A2DP 设备的流
+        if (info != nullptr &&
+            info->outputDeviceInfo.deviceType_ == AudioStandard::DeviceType::DEVICE_TYPE_BLUETOOTH_A2DP &&
+            info->outputDeviceInfo.isSplitDevice_ &&
+            IsMacEqualsIgnoreCase(info->outputDeviceInfo.macAddress_, macAddress)) {
+            uidList.push_back(info->clientUID);
+        }
+    }
+    return uidList;
+}
 
 // Runs task on the media thread; false means it did not run within the bound.
 static bool RunOnAvrcpMediaThread(const std::function<void()> &task)
@@ -211,6 +242,10 @@ public:
     };
 
 private:
+    bool IsSplitMode(const std::string &macAddress, std::vector<int32_t> &splitUids);
+    void SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
+        const std::vector<int32_t> &splitUids);
+    void SendControlCommandInNormalMode(uint8_t key);
     void RegisterAvSessionListener();
     // avrcp connect after music play, try create avsession controller
     void AttemptCreateAvSessionController();
@@ -785,6 +820,84 @@ void AvrcpMediaInterfaceImpl::impl::SetActiveDevice(const STACK::RawAddress &add
         return;
     }
     activeAddress_ = rawAddr.GetAddress();
+}
+
+// 判断当前是否处于分流场景，并获取本耳机上的应用 uid；返回 false：非分流或查询异常
+bool AvrcpMediaInterfaceImpl::impl::IsSplitMode(const std::string &macAddress, std::vector<int32_t> &splitUids)
+{
+    if (macAddress.empty() || macAddress == INVALID_BT_MAC) {
+        HILOGW("invalid device mac, fallback to common path");
+        return false;
+    }
+    // 查询当前所有音频播放流，用于获取每个流所属的应用 uid 和输出设备
+    std::vector<std::shared_ptr<AudioStandard::AudioRendererChangeInfo>> rendererInfos;
+    int32_t ret = AudioStandard::AudioStreamManager::GetInstance()->GetCurrentRendererChangeInfos(rendererInfos);
+    if (ret != 0) {
+        HILOGE("GetCurrentRendererChangeInfos failed, ret: %{public}d", ret);
+        return false;
+    }
+    // 只保留本耳机的应用 uid
+    splitUids = CollectUidsOnBtDevice(rendererInfos, macAddress);
+    if (splitUids.empty()) {
+        HILOGI("no rendering uid on device %{public}s, fallback to common path", GET_ENCRYPT_STR_ADDR(macAddress));
+        return false;
+    }
+    return true;
+}
+
+// 在分流场景按 uid 下发按键对应的控制命令
+void AvrcpMediaInterfaceImpl::impl::SendControlCommandInSplitMode(const RawAddress &device, uint8_t key,
+    const std::vector<int32_t> &splitUids)
+{
+    auto commandIter = avrcpToAvSessionCommondMap_.find(key);
+    if (commandIter == avrcpToAvSessionCommondMap_.end()) {
+        HILOGW("don't deal key %{public}x", key);
+        return;
+    }
+    // 按 uid 下发按键对应的控制命令，播控只处理 uid 匹配的session
+    AVSession::AVControlCommand command;
+    command.SetCommand(commandIter->second);
+    int32_t result = AVSession::AVSessionManager::GetInstance().SendSystemControlCommandForUid(command, splitUids);
+    HILOGI("SendSystemControlCommandForUid device=%{public}s cmd=%{public}d uidSize=%{public}zu ret=%{public}d",
+        GET_ENCRYPT_STR_ADDR(device.GetAddress()), commandIter->second, splitUids.size(), result);
+    if (result != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("execute SendSystemControlCommandForUid error, key: %{public}x, result: %{public}d", key, result);
+    }
+}
+
+// 非分流场景发送按键对应的系统按键事件
+void AvrcpMediaInterfaceImpl::impl::SendControlCommandInNormalMode(uint8_t key)
+{
+    auto iter = avrcpToAKeyEventCodeMap_.find(key);
+    if (iter == avrcpToAKeyEventCodeMap_.end()) {
+        HILOGW("don't deal key %{public}x.", key);
+        return;
+    }
+    auto keyEvent = OHOS::MMI::KeyEvent::Create();
+    if (keyEvent == nullptr) {
+        HILOGE("KeyEvent::Create error.");
+        return;
+    }
+    keyEvent->SetKeyCode(iter->second);
+    keyEvent->SetKeyAction(MMI::KeyEvent::KEY_ACTION_DOWN);
+
+    auto keyItem = MMI::KeyEvent::KeyItem();
+    keyItem.SetKeyCode(iter->second);
+    keyItem.SetDownTime(1);
+    keyItem.SetPressed(true);
+    keyEvent->AddKeyItem(keyItem);
+    int32_t result;
+    if (activeAddress_ != "00:00:00:00:00:00") { // 判断激活设备是否为空
+        AAFwk::Want addressParams;
+        addressParams.SetParam("deviceId", activeAddress_);
+        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent, addressParams);
+    } else {
+        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent);
+    }
+    HILOGI("send avkey event status %{public}d.", result);
+    if (result != AVSession::AVSESSION_SUCCESS) {
+        HILOGE("excute SendSystemAVKeyEvent error");
+    }
 }
 
 void AvrcpMediaInterfaceImpl::impl::AppSettingsSupport(AppSettingsCallback appCb)
@@ -1664,35 +1777,13 @@ bool AvrcpMediaInterfaceImpl::impl::CheckLoopModeChangedByAddr(const AVSession::
 void AvrcpMediaInterfaceImpl::impl::SendKeyEventToAvSession(uint8_t key)
 {
     HITRACE_METER(BT_TRACE_TAG);
-    auto iter = avrcpToAKeyEventCodeMap_.find(key);
-    if (iter == avrcpToAKeyEventCodeMap_.end()) {
-        HILOGW("don't deal key %{public}x.", key);
-        return;
-    }
-    auto keyEvent = OHOS::MMI::KeyEvent::Create();
-    if (keyEvent == nullptr) {
-        HILOGE("KeyEvent::Create error.");
-        return;
-    }
-    keyEvent->SetKeyCode(iter->second);
-    keyEvent->SetKeyAction(MMI::KeyEvent::KEY_ACTION_DOWN);
-
-    auto keyItem = MMI::KeyEvent::KeyItem();
-    keyItem.SetKeyCode(iter->second);
-    keyItem.SetDownTime(1);
-    keyItem.SetPressed(true);
-    keyEvent->AddKeyItem(keyItem);
-    int32_t result;
-    if (activeAddress_ != "00:00:00:00:00:00") { // 判断激活设备是否为空
-        AAFwk::Want addressParams;
-        addressParams.SetParam("deviceId", activeAddress_);
-        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent, addressParams);
+    // 分流场景按本耳机上的应用 uid 下发控制命令，否则走系统按键事件
+    std::vector<int32_t> splitUids;
+    bool isSplitMode = IsSplitMode(activeAddress_, splitUids);
+    if (isSplitMode) {
+        SendControlCommandInSplitMode(RawAddress(activeAddress_), key, splitUids);
     } else {
-        result = AVSession::AVSessionManager::GetInstance().SendSystemAVKeyEvent(*keyEvent);
-    }
-    HILOGI("send avkey event status %{public}d.", result);
-    if (result != AVSession::AVSESSION_SUCCESS) {
-        HILOGE("excute SendSystemAVKeyEvent error");
+        SendControlCommandInNormalMode(key);
     }
 }
 
