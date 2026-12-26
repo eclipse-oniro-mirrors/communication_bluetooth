@@ -141,6 +141,19 @@ export default class BluetoothReceiveUIAbility extends UIAbility {
 
     onDestroy(): void {
         console.info(TAG, 'BluetoothReceiveUIAbility onDestroy');
+        try {
+            this.stopContinuousTask();
+            this.oppProfile.off('transferStateChange');
+            if (this.subscriber !== null) {
+                commonEventManager.unsubscribe(this.subscriber);
+                this.subscriber = null;
+            }
+            clearTimeout(this.timerIdCreate);
+            clearTimeout(this.timerIdReceive);
+        } catch (error) {
+            let err: BusinessError = error as BusinessError;
+            console.error(TAG, `onDestroy cleanup failed. code ${err.code}, message ${err.message}`);
+        }
     }
 
     onForeground(): void {
@@ -155,8 +168,21 @@ export default class BluetoothReceiveUIAbility extends UIAbility {
             let err: BusinessError = error as BusinessError;
             console.error(TAG, `Operation offContinuousTaskCancel failed. code ${err.code}, message ${err.message}`);
         }
-        this.stopContinuousTask();
-        this.context.terminateSelf();
+        try {
+            this.stopContinuousTask();
+            if (this.subscriber !== null) {
+                commonEventManager.unsubscribe(this.subscriber);
+                this.subscriber = null;
+            }
+            this.oppProfile.off('transferStateChange');
+            clearTimeout(this.timerIdCreate);
+            clearTimeout(this.timerIdReceive);
+        } catch (error) {
+            let err: BusinessError = error as BusinessError;
+            console.error(TAG, `handleTerminate cleanup failed. code ${err.code}, message ${err.message}`);
+        } finally {
+            this.context.terminateSelf();
+        }
     }
 
     unlinkFile() {

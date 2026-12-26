@@ -250,21 +250,27 @@ export struct BtServicesComponent {
         let file = fs.openSync(fileUris[i], fs.OpenMode.READ_ONLY);
         let filePath = decodeURIComponent(fileUris[i]);
         console.log(`${TAG} deal file: ${file.fd}`);
-        let stat: fs.Stat = fs.statSync(file.fd);
-        let fileHolder: opp.FileHolder = {
-          filePath: filePath,
-          fileSize: stat.size,
-          fileFd: file.fd
-        };
-        this.fileHolders.push(fileHolder);
+        try {
+          let stat: fs.Stat = fs.statSync(file.fd);
+          let fileHolder: opp.FileHolder = {
+            filePath: filePath,
+            fileSize: stat.size,
+            fileFd: file.fd
+          };
+          this.fileHolders.push(fileHolder);
+        } catch (err) {
+          fs.close(file.fd);
+          console.error(`${TAG} statSync failed, code is ${err.code}, message is ${err.message}`);
+        }
       }
       if (this.fileHolders.length <= 0) {
         console.log(TAG, 'fileHolders is undefined');
         return;
       }
       await oppProfile.sendFile(this.serverMac, this.fileHolders);
-      const session: UIExtensionContentSession | undefined =
-        LocalStorage.getShared()?.get<UIExtensionContentSession>('session');
+    } catch (err) {
+      console.error(`${TAG} sendData err, code is ${err.code}, message is ${err.message}`);
+    } finally {
       for (let i = 0; i < this.fileHolders.length; i++) {
         console.log(TAG, 'close fileHolders fd.');
         if (this.fileHolders[i].fileFd != -1) {
@@ -272,8 +278,6 @@ export struct BtServicesComponent {
           this.fileHolders[i].fileFd = -1;
         }
       }
-    } catch (err) {
-      console.error(`${TAG} sendData err, code is ${err.code}, message is ${err.message}`);
     }
     const session: UIExtensionContentSession | undefined =
       LocalStorage.getShared()?.get<UIExtensionContentSession>('session');
